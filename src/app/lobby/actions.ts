@@ -26,7 +26,7 @@ import {
   validateRoomCode,
 } from "@/lib/lobby/rules";
 import type { ActionResult, LobbySettings } from "@/lib/lobby/types";
-import { getErrorMessage } from "@/lib/supabase/errors";
+import { getErrorMessage } from "@/lib/errors";
 
 async function requireLobbyUser(): Promise<LobbyUser> {
   const { userId } = await auth();

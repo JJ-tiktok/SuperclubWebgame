@@ -3,9 +3,12 @@ import Link from "next/link";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
-import { DRAFT_PLAYER_SELECT, mapDbPlayerToPlayerCardData } from "@/lib/lobby/draft";
+import { DRAFT_PLAYER_COLUMNS, mapDbPlayerToPlayerCardData } from "@/lib/lobby/draft";
 import type { DraftPlayerRow } from "@/lib/lobby/types";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { desc, inArray } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { pick } from "@/db/query-helpers";
+import { players } from "@/db/schema";
 import { calculateCardChemistryBonus } from "@/types/player-card";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +28,7 @@ export default async function PlayerDbTestPage() {
                 <Badge>players</Badge>
                 <Badge>{result.ok ? `${result.players.length} geladen` : "Fehler"}</Badge>
               </div>
-              <h1 className="mt-3 text-2xl font-semibold text-zinc-50">Spielerkarten aus Supabase</h1>
+              <h1 className="mt-3 text-2xl font-semibold text-zinc-50">Spielerkarten aus der Datenbank</h1>
               <p className="mt-1 text-sm text-zinc-400">
                 Diese Seite lädt echte Datensätze aus `public.players` und rendert daraus unsere dynamischen Karten.
               </p>
@@ -133,26 +136,18 @@ function ChemistryBridge() {
   );
 }
 
-async function loadPlayers(): Promise<{ ok: true; players: DraftPlayerRow[] } | { ok: false; error: string }> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    return { ok: false, error: "Supabase Service Client ist nicht konfiguriert." };
+async function loadPlayers() {
+  try {
+    const rows = await getDb()
+      .select(pick(players, DRAFT_PLAYER_COLUMNS))
+      .from(players)
+      .where(inArray(players.visibility, ["public", "room"]))
+      .orderBy(desc(players.created_at))
+      .limit(48);
+    return { ok: true as const, players: rows as unknown as DraftPlayerRow[] };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
   }
-
-  const { data, error } = await supabase
-    .from("players")
-    .select(DRAFT_PLAYER_SELECT)
-    .in("visibility", ["public", "room"])
-    .order("created_at", { ascending: false })
-    .limit(48)
-    .returns<DraftPlayerRow[]>();
-
-  if (error) {
-    return { ok: false, error: error.message };
-  }
-
-  return { ok: true, players: data ?? [] };
 }
 
 function ErrorPanel({ message }: { message: string }) {

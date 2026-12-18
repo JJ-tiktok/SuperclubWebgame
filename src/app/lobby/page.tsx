@@ -7,7 +7,7 @@ import { getDb } from "@/db/client";
 import { getSavedGamesForCurrentUser } from "@/lib/lobby/data";
 import { DEFAULT_LOBBY_SETTINGS } from "@/lib/lobby/rules";
 import type { SavedGameSummary } from "@/lib/lobby/types";
-import { getErrorMessage } from "@/lib/supabase/errors";
+import { getErrorMessage } from "@/lib/errors";
 import { isDevEnvironment } from "@/lib/dev/dev-tools";
 
 export const dynamic = "force-dynamic";

@@ -1,7 +1,10 @@
 import { DbDraftTestBoard } from "@/components/draft/DbDraftTestBoard";
-import { DRAFT_PLAYER_SELECT, mapDbPlayerToPlayerCardData } from "@/lib/lobby/draft";
+import { DRAFT_PLAYER_COLUMNS, mapDbPlayerToPlayerCardData } from "@/lib/lobby/draft";
 import type { DraftPlayerRow } from "@/lib/lobby/types";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { desc, inArray } from "drizzle-orm";
+import { getDb } from "@/db/client";
+import { pick } from "@/db/query-helpers";
+import { players } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -12,26 +15,15 @@ export default async function DraftDbTestPage() {
 }
 
 async function loadDraftPlayers() {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    return { ok: false as const, error: "Supabase Service Client ist nicht konfiguriert." };
+  try {
+    const rows = await getDb()
+      .select(pick(players, DRAFT_PLAYER_COLUMNS))
+      .from(players)
+      .where(inArray(players.visibility, ["public", "room"]))
+      .orderBy(desc(players.created_at))
+      .limit(300);
+    return { ok: true as const, players: (rows as unknown as DraftPlayerRow[]).map(mapDbPlayerToPlayerCardData) };
+  } catch (error) {
+    return { ok: false as const, error: error instanceof Error ? error.message : String(error) };
   }
-
-  const { data, error } = await supabase
-    .from("players")
-    .select(DRAFT_PLAYER_SELECT)
-    .in("visibility", ["public", "room"])
-    .order("created_at", { ascending: false })
-    .limit(300)
-    .returns<DraftPlayerRow[]>();
-
-  if (error) {
-    return { ok: false as const, error: error.message };
-  }
-
-  return {
-    ok: true as const,
-    players: (data ?? []).map(mapDbPlayerToPlayerCardData),
-  };
 }

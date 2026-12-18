@@ -26,7 +26,7 @@ export function getDevToolLinks(options?: { roomCode?: string }): DevToolLink[] 
     {
       href: "/player-db-test",
       label: "Spieler-DB",
-      description: "Dynamische Karten aus Supabase",
+      description: "Dynamische Karten aus der Datenbank",
     },
     {
       href: "/draft-test",

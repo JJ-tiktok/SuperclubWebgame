@@ -126,6 +126,11 @@ export async function refetchGameSnapshot(params: {
   }
 }
 
+/** Sequence number of the last applied live event. */
+export function getGameStoreSeq() {
+  return state.seq;
+}
+
 export function setGamePresence(presence: Record<string, GamePresenceEntry>) {
   state = { ...state, presence };
   emit();

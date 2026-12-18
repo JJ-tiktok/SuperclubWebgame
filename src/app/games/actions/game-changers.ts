@@ -7,4 +7,3 @@ export {
   resolveGameChangerChoiceAction,
 } from "@/app/games/actions";
 
-export { dispatchGameChangerEffects } from "@/lib/game/dispatch-game-changer-effects";

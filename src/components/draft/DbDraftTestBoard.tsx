@@ -155,7 +155,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
                   <Metric icon={Users} label="Aktueller Club" value={currentClub?.name ?? "Runde fertig"} />
                   <Metric icon={Sparkles} label="Sternlimit" value={`max ${maxStars}`} />
                   <Metric icon={Shuffle} label="Chemistry Board" value={`+${chemistryBonus}`} />
-                  <Metric icon={Database} label="Quelle" value="Supabase" />
+                  <Metric icon={Database} label="Quelle" value="Neon" />
                 </div>
               </Panel>
 

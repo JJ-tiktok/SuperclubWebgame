@@ -1,8 +1,7 @@
 /**
  * Shared infrastructure types for the games server actions.
  *
- * This module collects the common Supabase service-client type and the
- * row-shape types that are passed between phase-specific action modules.
+ * This module collects the row-shape types that are passed between phase-specific action modules.
  * Each phase module (lobby, draft, offseason, scouting, deadline, staff,
  * match, game-changers) imports from here.
  *
@@ -13,10 +12,6 @@
  * in a single commit. A follow-up refactor can physically move the code
  * into these modules once the consumers are stable on the new paths.
  */
-
-import type { createSupabaseServiceClient } from "@/lib/supabase/server";
-
-export type SupabaseServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 export type FixtureActionRow = {
   away_cpu_lineup_id?: string | null;

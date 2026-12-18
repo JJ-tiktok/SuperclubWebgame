@@ -8,6 +8,12 @@ import { createLobbyGame } from "../../src/lib/lobby/lobby-server";
 import { DEFAULT_LOBBY_SETTINGS } from "../../src/lib/lobby/rules";
 import { buyScoutedPlayer, drawScoutingPlayer, passScoutedPlayer } from "../../src/lib/lobby/scouting-server";
 import { signSponsorDeal } from "../../src/lib/lobby/sponsoring-server";
+import {
+  healInjuredPlayerByMedicalCenter,
+  healInjuredPlayerByStaff,
+  openStaffOffer,
+  resolveStaffOffer,
+} from "../../src/lib/lobby/staff-server";
 import { trainPlayer } from "../../src/lib/lobby/training-server";
 import { openTestDb } from "./_db";
 
@@ -128,5 +134,46 @@ describe("offseason", () => {
     assert.ok(results.some((r) => !r.ok && r.error === "Bereits ein aktiver Sponsorenvertrag"));
     const contracts = await db.select().from(schema.clubSponsorContracts).where(eq(schema.clubSponsorContracts.club_id, ctx.club.id));
     assert.equal(contracts.length, 1);
+  });
+
+  it("öffnet ein Staff-Angebot einmal und stellt die gewählte Karte einmal ein", async () => {
+    const staffCtx = await offseasonGame();
+    const base = { gameId: staffCtx.game.id, userId: user.userId, clubId: staffCtx.club.id };
+    const opened = await Promise.all([openStaffOffer(db, base), openStaffOffer(db, base)]);
+    assert.deepEqual(opened.sort(), [false, true]);
+
+    const [offer] = await db.select().from(schema.staffOffers).where(eq(schema.staffOffers.club_id, staffCtx.club.id));
+    assert.equal(offer.offered_card_ids.length, 2);
+    assert.notEqual(offer.offered_card_ids[0], offer.offered_card_ids[1]);
+    const slots = await db.select().from(schema.investments).where(eq(schema.investments.club_id, staffCtx.club.id));
+    assert.deepEqual(slots.map((row) => row.action), ["staff"]);
+
+    assert.equal(await resolveStaffOffer(db, { ...base, offerId: offer.id, chosenCardId: staffCtx.club.id }), false, "nur angebotene Karten");
+
+    const moneyBefore = Number((await clubRow(staffCtx.club.id)).money);
+    const chosenCardId = offer.offered_card_ids[0];
+    const resolved = await Promise.all([1, 2, 3].map(() => resolveStaffOffer(db, { ...base, offerId: offer.id, chosenCardId })));
+    assert.equal(resolved.filter(Boolean).length, 1);
+
+    const hired = await db.select().from(schema.clubStaff).where(eq(schema.clubStaff.club_id, staffCtx.club.id));
+    assert.equal(hired.length, 1);
+    const [card] = await db.select().from(schema.staffCards).where(eq(schema.staffCards.id, chosenCardId));
+    assert.equal(Number((await clubRow(staffCtx.club.id)).money), moneyBefore - Number(card.price));
+  });
+
+  it("heilt nur mit Mira bzw. freien Heilungen des Medical Centers", async () => {
+    const healCtx = await offseasonGame();
+    const base = { gameId: healCtx.game.id, userId: user.userId, clubId: healCtx.club.id, clubPlayerId: healCtx.ownedIds[0] };
+    await db.update(schema.clubPlayers).set({ injured: true, injured_until_matchday: 3 }).where(eq(schema.clubPlayers.id, base.clubPlayerId));
+
+    assert.equal(await healInjuredPlayerByStaff(db, base), false, "ohne Mira keine Heilung");
+    assert.equal(await healInjuredPlayerByMedicalCenter(db, base), false, "ohne Medical Center keine Heilung");
+
+    await db.update(schema.clubs).set({ medical_center_level: 1 }).where(eq(schema.clubs.id, healCtx.club.id));
+    const heals = await Promise.all([healInjuredPlayerByMedicalCenter(db, base), healInjuredPlayerByMedicalCenter(db, base)]);
+    assert.equal(heals.filter(Boolean).length, 1);
+    const [player] = await db.select().from(schema.clubPlayers).where(eq(schema.clubPlayers.id, base.clubPlayerId));
+    assert.equal(player.injured, false);
+    assert.equal((await clubRow(healCtx.club.id)).medical_heals_used_season, 1);
   });
 });

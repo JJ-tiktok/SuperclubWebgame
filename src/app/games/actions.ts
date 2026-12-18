@@ -13,10 +13,18 @@ import {
   getNextDeadlineBidClubId,
 } from "@/lib/lobby/deadline";
 import { DRAFT_PLAYER_SELECT } from "@/lib/lobby/draft";
-import { areArchetypesEnabled, normalizeApplicablePlayerArchetype, normalizePlayerArchetype } from "@/lib/lobby/archetypes";
+import { areArchetypesEnabled, normalizeApplicablePlayerArchetype } from "@/lib/lobby/archetypes";
 import { makeDraftPick } from "@/lib/lobby/draft-server";
 import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { upgradeInvestment } from "@/lib/lobby/investments-server";
+import {
+  dismissStaff,
+  healInjuredPlayerByMedicalCenter,
+  healInjuredPlayerByStaff,
+  openStaffOffer,
+  resolveStaffOffer,
+  respecPlayerArchetype,
+} from "@/lib/lobby/staff-server";
 import { trainPlayer } from "@/lib/lobby/training-server";
 import {
   buyScoutedPlayer,
@@ -34,23 +42,21 @@ import {
   transitionPendingEffectsToOffseason,
 } from "@/lib/lobby/pending-effects-server";
 import { getActiveCpuTeams, pickCpuTeamsForSeason } from "@/lib/lobby/cpu-teams";
-import { canRecruitStaff } from "@/lib/lobby/investments";
 import {
-  getMedicalHealsRemaining,
   hasAutoMedicalCenter,
   getNlzTalentCountPerOffseason,
 } from "@/lib/lobby/endgame-facilities";
 import { buildLineupSnapshotFromPlayers, type LineupSnapshotClubPlayerRow } from "@/lib/lobby/lineup-snapshot";
 import { applyDefaultGivenKeeperToLineupPowerPlayers, shouldUseDefaultGivenKeeper } from "@/lib/lobby/lineup-assignments";
 import { getLineupLockValidation, getLineupValidationAfterSave } from "@/lib/lobby/lineup-lock-validation";
-import { buildYouthPlayerSeed, isNlzOriginPlayer } from "@/lib/lobby/youth-generator";
+import { buildYouthPlayerSeed } from "@/lib/lobby/youth-generator";
 import { calculateLineupPower, type CaptainBoost } from "@/lib/lobby/lineup-power";
 import {
   ensureContinentalTournament,
   hasContinentalQualifiers,
   isContinentalTournamentComplete,
 } from "@/app/games/actions/continental";
-import { getNextLobbyPhase, getSettingsForNextPhase, isInvestmentPhase, shouldAdvanceSeason } from "@/lib/lobby/phases";
+import { getNextLobbyPhase, getSettingsForNextPhase, shouldAdvanceSeason } from "@/lib/lobby/phases";
 import { resolvePoachAttractivenessStars } from "@/lib/lobby/club-status";
 import {
   maybeTriggerFinalSeason,
@@ -5569,415 +5575,71 @@ async function touchGameSave(supabase: SupabaseServiceClient, gameId: string, us
 
 // ─── Staff Recruitment ────────────────────────────────────────────────────────
 
+function formFields(formData: FormData, ...names: string[]) {
+  return names.map((name) => String(formData.get(name) || ""));
+}
+
 export async function recruitStaffOpenAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !supabase) {
-    redirect(`/games/${roomCode}?view=grounds`);
+  const [gameId, roomCode, clubId] = formFields(formData, "game_id", "room_code", "club_id");
+  if (userId && gameId && roomCode && clubId && (await openStaffOffer(getDb(), { gameId, userId, clubId }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ data: game, error: gameError }, { data: club, error: clubError }] = await Promise.all([
-    supabase.from("games").select("id, room_code, phase, settings").eq("id", gameId).single<{ id: string; phase: LobbyPhase; room_code: string; settings: { seasonNumber?: number } }>(),
-    supabase.from("clubs").select("id, game_id, clerk_user_id, money").eq("id", clubId).eq("game_id", gameId).single<{ id: string; game_id: string; clerk_user_id: string; money: number }>(),
-  ]);
-
-  if (gameError) throw gameError;
-  if (clubError) throw clubError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-  if (!isInvestmentPhase(game.phase)) redirect(`/games/${roomCode}?view=grounds`);
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-
-  const [{ data: investments }, { data: existingStaff }, { data: openOffer }, { data: staffEffectRows }] = await Promise.all([
-    supabase.from("investments").select("action").eq("club_id", clubId).eq("season_number", seasonNumber).returns<Array<{ action: string }>>(),
-    supabase.from("club_staff").select("id").eq("club_id", clubId).returns<Array<{ id: string }>>(),
-    supabase.from("staff_offers").select("id").eq("club_id", clubId).eq("season_number", seasonNumber).eq("status", "open").limit(1).returns<Array<{ id: string }>>(),
-    supabase.from("club_staff").select("card:staff_cards(effects)").eq("club_id", clubId).returns<Array<{ card: { effects: Array<Record<string, unknown>> } }>>(),
-  ]);
-
-  const extraBonus = (staffEffectRows ?? [])
-    .flatMap((s) => s.card?.effects ?? [])
-    .filter((e) => e.type === "investment_action_bonus")
-    .reduce((sum, e) => sum + Number(e.extra ?? 0), 0);
-
-  // Free staff offer: no investment row, but still requires a free investment slot this offseason.
-  const staffPendingEffects = await getActivePendingEffects(getDb(), clubId, "current_offseason");
-  const freeOfferEffect = staffPendingEffects.find((eff) => eff.effect_type === "free_staff_offer");
-
-  const check = canRecruitStaff({
-    actionsThisSeason: (investments ?? []).map((i) => i.action),
-    currentStaffCount: existingStaff?.length ?? 0,
-    hasOpenOffer: (openOffer?.length ?? 0) > 0,
-    extraActionBonus: extraBonus,
-  });
-
-  if (!check.ok) redirect(`/games/${roomCode}?view=grounds`);
-
-  // Build pool: all staff_cards not yet hired by any club in this game
-  const { data: allHired } = await supabase
-    .from("club_staff")
-    .select("staff_card_id, clubs!inner(game_id)")
-    .eq("clubs.game_id", gameId)
-    .returns<Array<{ staff_card_id: string }>>();
-
-  const hiredIds = (allHired ?? []).map((r) => r.staff_card_id);
-
-  let cardsQuery = supabase.from("staff_cards").select("id").eq("visibility", "room");
-  if (hiredIds.length > 0) {
-    // PostgREST expects UUIDs without quotes: (uuid1,uuid2)
-    cardsQuery = cardsQuery.not("id", "in", `(${hiredIds.join(",")})`);
-  }
-  const { data: availableCards, error: cardsError } = await cardsQuery.returns<Array<{ id: string }>>();
-
-  if (cardsError) throw cardsError;
-
-  const pool = [...(availableCards ?? [])];
-  if (pool.length === 0) redirect(`/games/${roomCode}?view=grounds`);
-
-  const shuffled = pool.sort(() => Math.random() - 0.5);
-  const offeredIds = shuffled.slice(0, Math.min(2, shuffled.length)).map((c) => c.id);
-
-  const { error: offerError } = await supabase.from("staff_offers").insert({
-    game_id: gameId,
-    club_id: clubId,
-    season_number: seasonNumber,
-    offered_card_ids: offeredIds,
-    status: "open",
-  });
-
-  if (offerError) throw offerError;
-
-  if (freeOfferEffect) {
-    // Consume the free_staff_offer pending effect; no investment row.
-    await consumePendingEffects(getDb(), [freeOfferEffect.id]);
-  } else {
-    const { error: investmentError } = await supabase.from("investments").insert({
-      action: "staff",
-      club_id: clubId,
-      cost: 0,
-      game_id: gameId,
-      season_number: seasonNumber,
-    });
-
-    if (investmentError) throw investmentError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=grounds`);
 }
 
 export async function recruitStaffResolveAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const offerId = String(formData.get("offer_id") || "");
-  const chosenCardId = String(formData.get("chosen_card_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !offerId || !supabase) {
-    redirect(`/games/${roomCode}?view=grounds`);
+  const [gameId, roomCode, clubId, offerId, chosenCardId] = formFields(formData, "game_id", "room_code", "club_id", "offer_id", "chosen_card_id");
+  if (
+    userId && gameId && roomCode && clubId && offerId &&
+    (await resolveStaffOffer(getDb(), { gameId, userId, clubId, offerId, chosenCardId: chosenCardId || null }))
+  ) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { data: club, error: clubError } = await supabase
-    .from("clubs")
-    .select("id, clerk_user_id, money")
-    .eq("id", clubId)
-    .eq("game_id", gameId)
-    .single<{ id: string; clerk_user_id: string; money: number }>();
-
-  if (clubError) throw clubError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-
-  const { data: offer, error: offerError } = await supabase
-    .from("staff_offers")
-    .select("id, offered_card_ids, status")
-    .eq("id", offerId)
-    .eq("club_id", clubId)
-    .eq("status", "open")
-    .single<{ id: string; offered_card_ids: string[]; status: string }>();
-
-  if (offerError || !offer) redirect(`/games/${roomCode}?view=grounds`);
-
-  let freeSigningEffectId: string | null = null;
-  if (chosenCardId && offer.offered_card_ids.includes(chosenCardId)) {
-    const { data: card, error: cardError } = await supabase
-      .from("staff_cards")
-      .select("id, price, effects")
-      .eq("id", chosenCardId)
-      .single<{ id: string; price: number; effects: unknown[] }>();
-
-    if (cardError || !card) redirect(`/games/${roomCode}?view=grounds`);
-
-    // Apply free_staff_signing pending effect if available
-    const staffPendingEffects = await getActivePendingEffects(getDb(), clubId, "current_offseason");
-    const freeSigning = staffPendingEffects.find((eff) => eff.effect_type === "free_staff_signing");
-    const effectivePrice = freeSigning ? 0 : card.price;
-    if (freeSigning) freeSigningEffectId = freeSigning.id;
-
-    if (Number(club.money) < effectivePrice) redirect(`/games/${roomCode}?view=grounds`);
-
-    const { error: hireError } = await supabase.from("club_staff").insert({
-      club_id: clubId,
-      staff_card_id: chosenCardId,
-    });
-
-    if (hireError) throw hireError;
-
-    if (effectivePrice > 0) {
-      const { error: moneyError } = await supabase
-        .from("clubs")
-        .update({ money: Number(club.money) - effectivePrice })
-        .eq("id", clubId);
-
-      if (moneyError) throw moneyError;
-    }
-  }
-
-  if (freeSigningEffectId) {
-    await consumePendingEffects(getDb(), [freeSigningEffectId]);
-  }
-
-  const { error: resolveError } = await supabase
-    .from("staff_offers")
-    .update({
-      status: chosenCardId ? "resolved" : "declined",
-      chosen_card_id: chosenCardId || null,
-      resolved_at: new Date().toISOString(),
-    })
-    .eq("id", offerId);
-
-  if (resolveError) throw resolveError;
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=grounds`);
 }
 
 export async function dismissStaffAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const clubStaffId = String(formData.get("club_staff_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !clubStaffId || !supabase) {
-    redirect(`/games/${roomCode}?view=grounds`);
+  const [gameId, roomCode, clubId, clubStaffId] = formFields(formData, "game_id", "room_code", "club_id", "club_staff_id");
+  if (userId && gameId && roomCode && clubId && clubStaffId) {
+    await dismissStaff(getDb(), { gameId, userId, clubId, clubStaffId });
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { data: club, error: clubError } = await supabase
-    .from("clubs")
-    .select("id, clerk_user_id")
-    .eq("id", clubId)
-    .eq("game_id", gameId)
-    .single<{ id: string; clerk_user_id: string }>();
-
-  if (clubError) throw clubError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-
-  const { error: deleteError } = await supabase
-    .from("club_staff")
-    .delete()
-    .eq("id", clubStaffId)
-    .eq("club_id", clubId);
-
-  if (deleteError) throw deleteError;
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=grounds`);
 }
 
 export async function healInjuredPlayerAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const clubPlayerId = String(formData.get("club_player_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !clubPlayerId || !supabase) {
-    redirect(`/games/${roomCode}`);
+  const [gameId, roomCode, clubId, clubPlayerId] = formFields(formData, "game_id", "room_code", "club_id", "club_player_id");
+  if (userId && gameId && roomCode && clubId && clubPlayerId && (await healInjuredPlayerByStaff(getDb(), { gameId, userId, clubId, clubPlayerId }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { data: club, error: clubError } = await supabase
-    .from("clubs")
-    .select("id, clerk_user_id")
-    .eq("id", clubId)
-    .eq("game_id", gameId)
-    .single<{ id: string; clerk_user_id: string }>();
-
-  if (clubError) throw clubError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-
-  const { error: healError } = await supabase
-    .from("club_players")
-    .update({ injured: false, injured_until_matchday: null })
-    .eq("id", clubPlayerId)
-    .eq("club_id", clubId);
-
-  if (healError) throw healError;
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}`);
 }
 
 export async function healPlayerMedicalAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const clubPlayerId = String(formData.get("club_player_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !clubPlayerId || !supabase) {
-    redirect(`/games/${roomCode}?view=squad`);
-  }
-
-  const [{ data: club, error: clubError }, { data: ownedPlayer, error: playerError }] = await Promise.all([
-    supabase
-      .from("clubs")
-      .select("id, clerk_user_id, medical_center_level, medical_heals_used_season")
-      .eq("id", clubId)
-      .eq("game_id", gameId)
-      .single<{
-        id: string;
-        clerk_user_id: string;
-        medical_center_level: number | null;
-        medical_heals_used_season: number | null;
-      }>(),
-    supabase
-      .from("club_players")
-      .select("id, injured")
-      .eq("id", clubPlayerId)
-      .eq("club_id", clubId)
-      .single<{ id: string; injured: boolean }>(),
-  ]);
-
-  if (clubError) throw clubError;
-  if (playerError) throw playerError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-
-  const medicalLevel = club.medical_center_level ?? 0;
-  const healsUsed = club.medical_heals_used_season ?? 0;
+  const [gameId, roomCode, clubId, clubPlayerId] = formFields(formData, "game_id", "room_code", "club_id", "club_player_id");
   if (
-    medicalLevel <= 0 ||
-    hasAutoMedicalCenter(medicalLevel) ||
-    getMedicalHealsRemaining(medicalLevel, healsUsed) <= 0 ||
-    !ownedPlayer.injured
+    userId && gameId && roomCode && clubId && clubPlayerId &&
+    (await healInjuredPlayerByMedicalCenter(getDb(), { gameId, userId, clubId, clubPlayerId }))
   ) {
-    redirect(`/games/${roomCode}?view=squad`);
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { error: healError } = await supabase
-    .from("club_players")
-    .update({ injured: false, injured_until_matchday: null })
-    .eq("id", clubPlayerId)
-    .eq("club_id", clubId);
-
-  if (healError) throw healError;
-
-  const { error: clubUpdateError } = await supabase
-    .from("clubs")
-    .update({ medical_heals_used_season: healsUsed + 1 })
-    .eq("id", clubId);
-
-  if (clubUpdateError) throw clubUpdateError;
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=squad`);
 }
 
 export async function respecPlayerArchetypeAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubId = String(formData.get("club_id") || "");
-  const clubPlayerId = String(formData.get("club_player_id") || "");
-  const archetype = String(formData.get("archetype") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubId || !clubPlayerId || !archetype || !supabase) {
-    redirect(`/games/${roomCode}?view=squad`);
+  const [gameId, roomCode, clubId, clubPlayerId, archetype] = formFields(formData, "game_id", "room_code", "club_id", "club_player_id", "archetype");
+  if (
+    userId && gameId && roomCode && clubId && clubPlayerId && archetype &&
+    (await respecPlayerArchetype(getDb(), { gameId, userId, clubId, clubPlayerId, archetype }))
+  ) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ data: game, error: gameError }, { data: club, error: clubError }, { data: ownedPlayer, error: playerError }] =
-    await Promise.all([
-      supabase.from("games").select("id, phase").eq("id", gameId).single<{ id: string; phase: LobbyPhase }>(),
-      supabase
-        .from("clubs")
-        .select("id, clerk_user_id, youth_academy_level, nlz_archetype_respecs_used_season")
-        .eq("id", clubId)
-        .eq("game_id", gameId)
-        .single<{
-          id: string;
-          clerk_user_id: string;
-          youth_academy_level: number | null;
-          nlz_archetype_respecs_used_season: number | null;
-        }>(),
-      supabase
-        .from("club_players")
-        .select("id, player:players(id, position, metadata, attacker_archetype, defender_archetype)")
-        .eq("id", clubPlayerId)
-        .eq("club_id", clubId)
-        .single<{
-          id: string;
-          player: {
-            id: string;
-            position: string;
-            metadata: Record<string, unknown> | null;
-            attacker_archetype: string | null;
-            defender_archetype: string | null;
-          };
-        }>(),
-    ]);
-
-  if (gameError) throw gameError;
-  if (clubError) throw clubError;
-  if (playerError) throw playerError;
-  if (club.clerk_user_id !== userId) throw new Error("Unauthorized");
-  if (!isOffseasonPhase(game.phase)) {
-    redirect(`/games/${roomCode}?view=squad`);
-  }
-  if ((club.youth_academy_level ?? 0) < 2 || (club.nlz_archetype_respecs_used_season ?? 0) >= 1) {
-    redirect(`/games/${roomCode}?view=squad`);
-  }
-  if (!isNlzOriginPlayer(ownedPlayer.player.metadata)) {
-    redirect(`/games/${roomCode}?view=squad`);
-  }
-
-  const normalizedArchetype = normalizePlayerArchetype(archetype);
-  if (!normalizedArchetype) {
-    redirect(`/games/${roomCode}?view=squad`);
-  }
-
-  const position = ownedPlayer.player.position;
-  const playerUpdate =
-    position === "ATT" || position === "MID"
-      ? { attacker_archetype: normalizedArchetype }
-      : { defender_archetype: normalizedArchetype };
-
-  const { error: updatePlayerError } = await supabase
-    .from("players")
-    .update(playerUpdate)
-    .eq("id", ownedPlayer.player.id);
-
-  if (updatePlayerError) throw updatePlayerError;
-
-  const { error: clubUpdateError } = await supabase
-    .from("clubs")
-    .update({ nlz_archetype_respecs_used_season: (club.nlz_archetype_respecs_used_season ?? 0) + 1 })
-    .eq("id", clubId);
-
-  if (clubUpdateError) throw clubUpdateError;
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=squad`);
 }
 

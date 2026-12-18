@@ -22,6 +22,17 @@ import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { getMatchPointsMode, resolveFixture, type FixtureSideInput } from "@/lib/lobby/season";
 import type { LobbyGame, SeasonStandingSnapshot } from "@/lib/lobby/types";
 import type { SupabaseServiceClient } from "@/app/games/actions/_shared";
+import { and, asc, eq } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import {
+  clubs,
+  continentalCpuTeams,
+  continentalFixtures,
+  continentalParticipants,
+  continentalTournaments,
+  seasonParticipants,
+  seasonStandings,
+} from "@/db/schema";
 
 export type ContinentalParticipantRow = {
   id: string;
@@ -149,110 +160,73 @@ export async function computeClubLockedPower(supabase: SupabaseServiceClient, cl
   return { DEF: powers.DEF.total, MID: powers.MID.total, ATT: powers.ATT.total };
 }
 
-async function loadSeasonStandingsForContinental(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  seasonNumber: number,
-): Promise<SeasonStandingSnapshot[]> {
-  const { data: standings, error: standingsError } = await supabase
-    .from("season_standings")
-    .select(
-      `participant_id, season_number, played, wins, draws, losses, match_points, third_points_for, third_points_against,
-      fixture_points_for, fixture_points_against, rank,
-      participant:season_participants(id, game_id, season_number, kind, club_id, cpu_team_id, display_name)`,
-    )
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .order("rank", { ascending: true })
-    .returns<SeasonStandingSnapshot[]>();
-
-  if (standingsError) {
-    throw standingsError;
-  }
-
-  return standings ?? [];
+async function loadSeasonStandingsForContinental(db: Queryable, gameId: string, seasonNumber: number): Promise<SeasonStandingSnapshot[]> {
+  const rows = await db
+    .select({ standing: seasonStandings, participant: seasonParticipants })
+    .from(seasonStandings)
+    .innerJoin(seasonParticipants, eq(seasonParticipants.id, seasonStandings.participant_id))
+    .where(and(eq(seasonStandings.game_id, gameId), eq(seasonStandings.season_number, seasonNumber)))
+    .orderBy(asc(seasonStandings.rank));
+  return rows.map(({ standing, participant }) => ({ ...standing, participant })) as unknown as SeasonStandingSnapshot[];
 }
 
-export async function hasContinentalQualifiers(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  seasonNumber: number,
-) {
-  const { data: clubs, error } = await supabase
-    .from("clubs")
-    .select("id, status, status_override, status_override_until_season")
-    .eq("game_id", gameId);
-  if (error) throw error;
-
-  return (clubs ?? []).some((club) =>
-    isContinentalQualified(resolveEffectiveClubStatus(club, seasonNumber)),
-  );
+export async function hasContinentalQualifiers(db: Queryable, gameId: string, seasonNumber: number) {
+  const clubRows = await db
+    .select({ status: clubs.status, status_override: clubs.status_override, status_override_until_season: clubs.status_override_until_season })
+    .from(clubs)
+    .where(eq(clubs.game_id, gameId));
+  return clubRows.some((club) => isContinentalQualified(resolveEffectiveClubStatus(club, seasonNumber)));
 }
 
-export async function ensureContinentalTournament(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  seasonNumber: number,
-): Promise<string | null> {
-  const { data: existing } = await supabase
-    .from("continental_tournaments")
-    .select("id")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .maybeSingle<{ id: string }>();
-  if (existing?.id) {
+/** Creates this season's tournament with 32 teams and the first round (once). */
+export async function ensureContinentalTournament(db: Queryable, gameId: string, seasonNumber: number): Promise<string | null> {
+  const [existing] = await db
+    .select({ id: continentalTournaments.id })
+    .from(continentalTournaments)
+    .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
+  if (existing) {
     return existing.id;
   }
 
-  const qualified = await hasContinentalQualifiers(supabase, gameId, seasonNumber);
-  if (!qualified) {
+  const [clubRows, standings] = await Promise.all([
+    db
+      .select({
+        id: clubs.id,
+        club_name: clubs.club_name,
+        status: clubs.status,
+        status_override: clubs.status_override,
+        status_override_until_season: clubs.status_override_until_season,
+      })
+      .from(clubs)
+      .where(eq(clubs.game_id, gameId))
+      .orderBy(asc(clubs.created_at)),
+    loadSeasonStandingsForContinental(db, gameId, seasonNumber),
+  ]);
+  const qualifiedClubs = clubRows
+    .filter((club) => isContinentalQualified(resolveEffectiveClubStatus(club, seasonNumber)))
+    .map((club) => ({ club_id: club.id, display_name: club.club_name }));
+  if (qualifiedClubs.length === 0) {
     return null;
   }
-
-  const [{ data: clubs, error: clubsError }, standings] = await Promise.all([
-    supabase
-      .from("clubs")
-      .select("id, club_name, created_at, status, status_override, status_override_until_season")
-      .eq("game_id", gameId)
-      .order("created_at", { ascending: true }),
-    loadSeasonStandingsForContinental(supabase, gameId, seasonNumber),
-  ]);
-  if (clubsError) throw clubsError;
-
-  const qualifiedClubs = (clubs ?? [])
-    .filter((club) => isContinentalQualified(resolveEffectiveClubStatus(club, seasonNumber)))
-    .map((club) => ({ club_id: club.id as string, display_name: club.club_name as string }));
 
   const qualifiedHumans = classifyQualifiedHumans(qualifiedClubs, standings);
   const cpuNeeded = requiredContinentalCpuCount(qualifiedHumans.length);
   if (qualifiedHumans.length + cpuNeeded !== 32) {
-    throw new Error(
-      `Continental Cup benötigt 32 Teams, aber ${qualifiedHumans.length} Qualifikanten + ${cpuNeeded} CPU ergibt nicht 32.`,
-    );
+    throw new Error(`Continental Cup benötigt 32 Teams, aber ${qualifiedHumans.length} Qualifikanten + ${cpuNeeded} CPU ergibt nicht 32.`);
   }
 
-  const { data: cpuPool, error: cpuError } = await supabase
-    .from("continental_cpu_teams")
-    .select("id, display_name")
-    .eq("active", true);
-  if (cpuError) throw cpuError;
-
-  const catalogSize = cpuPool?.length ?? 0;
-  if (catalogSize < cpuNeeded) {
-    throw new Error(
-      `Zu wenige Continental-CPU-Teams im Katalog (${catalogSize}/${cpuNeeded}). ` +
-        "Bitte in Supabase `supabase/continental_cpu_catalog_expand.sql` (oder `champions_league_upgrade.sql`) ausführen.",
-    );
+  const cpuPool = await db
+    .select({ id: continentalCpuTeams.id, display_name: continentalCpuTeams.display_name })
+    .from(continentalCpuTeams)
+    .where(eq(continentalCpuTeams.active, true));
+  if (cpuPool.length < cpuNeeded) {
+    throw new Error(`Zu wenige Continental-CPU-Teams im Katalog (${cpuPool.length}/${cpuNeeded}).`);
   }
+  const cpuSlots = assignContinentalCpuSlots(qualifiedHumans, cpuPool);
 
-  const cpuSlots = assignContinentalCpuSlots(
-    qualifiedHumans,
-    (cpuPool ?? []).map((cpu) => ({ id: cpu.id as string, display_name: cpu.display_name as string })),
-  );
-
-  const { data: tournament, error: tournamentError } = await supabase
-    .from("continental_tournaments")
-    .insert({
+  const [tournament] = await db
+    .insert(continentalTournaments)
+    .values({
       game_id: gameId,
       season_number: seasonNumber,
       status: "in_progress",
@@ -260,92 +234,68 @@ export async function ensureContinentalTournament(
       prize_amount: CONTINENTAL_PRIZE_WINNER,
       current_round: 32,
     })
-    .select("id")
-    .single<{ id: string }>();
-  if (tournamentError) throw tournamentError;
+    .returning({ id: continentalTournaments.id });
 
-  const tournamentId = tournament.id;
-  const participantRows = [
-    ...qualifiedHumans.map((human) => ({
-      tournament_id: tournamentId,
-      kind: "human" as const,
-      club_id: human.club_id,
-      continental_cpu_team_id: null,
-      display_name: human.display_name,
-      bracket_seed: human.human_league_rank,
-      cpu_strength_tier: null,
-    })),
-    ...cpuSlots.map((cpu, index) => ({
-      tournament_id: tournamentId,
-      kind: "cpu" as const,
-      club_id: null,
-      continental_cpu_team_id: cpu.catalog_team_id,
-      display_name: cpu.display_name,
-      bracket_seed: qualifiedHumans.length + index + 1,
-      cpu_strength_tier: cpu.tier,
-    })),
-  ];
-
-  const { data: participants, error: participantsError } = await supabase
-    .from("continental_participants")
-    .insert(participantRows)
-    .select("id, kind, club_id, continental_cpu_team_id, cpu_strength_tier")
-    .returns<
-      Array<{
-        id: string;
-        kind: string;
-        club_id: string | null;
-        continental_cpu_team_id: string | null;
-        cpu_strength_tier: ContinentalCpuTier | null;
-      }>
-    >();
-  if (participantsError) throw participantsError;
+  const participants = await db
+    .insert(continentalParticipants)
+    .values([
+      ...qualifiedHumans.map((human) => ({
+        tournament_id: tournament.id,
+        kind: "human" as const,
+        club_id: human.club_id,
+        continental_cpu_team_id: null,
+        display_name: human.display_name,
+        bracket_seed: human.human_league_rank,
+        cpu_strength_tier: null,
+      })),
+      ...cpuSlots.map((cpu, index) => ({
+        tournament_id: tournament.id,
+        kind: "cpu" as const,
+        club_id: null,
+        continental_cpu_team_id: cpu.catalog_team_id,
+        display_name: cpu.display_name,
+        bracket_seed: qualifiedHumans.length + index + 1,
+        cpu_strength_tier: cpu.tier,
+      })),
+    ])
+    .returning({
+      id: continentalParticipants.id,
+      kind: continentalParticipants.kind,
+      club_id: continentalParticipants.club_id,
+      cpu_strength_tier: continentalParticipants.cpu_strength_tier,
+    });
 
   const humanParticipantIds = new Map<string, string>();
   const cpuParticipants: Array<{ participant_id: string; tier: ContinentalCpuTier }> = [];
-  for (const participant of participants ?? []) {
+  for (const participant of participants) {
     if (participant.kind === "human" && participant.club_id) {
       humanParticipantIds.set(participant.club_id, participant.id);
     }
     if (participant.kind === "cpu" && participant.cpu_strength_tier) {
-      cpuParticipants.push({
-        participant_id: participant.id,
-        tier: participant.cpu_strength_tier,
-      });
+      cpuParticipants.push({ participant_id: participant.id, tier: participant.cpu_strength_tier as ContinentalCpuTier });
     }
   }
 
-  const roundPairs = buildSeededRound32Fixtures({
-    humanParticipantIds,
-    cpuParticipants,
-    qualifiedHumans,
-  });
-
-  const participantById = new Map((participants ?? []).map((participant) => [participant.id, participant]));
-  const fixtureRows = roundPairs.map((pair) => {
-    const home = participantById.get(pair.home_participant_id);
-    const away = participantById.get(pair.away_participant_id);
-    const homeFormation = home?.kind === "cpu" ? pickRandomLineupIndex(3) : null;
-    const awayFormation = away?.kind === "cpu" ? pickRandomLineupIndex(3) : null;
+  const byId = new Map(participants.map((participant) => [participant.id, participant]));
+  const fixtureRows = buildSeededRound32Fixtures({ humanParticipantIds, cpuParticipants, qualifiedHumans }).map((pair) => {
+    const home = byId.get(pair.home_participant_id);
+    const away = byId.get(pair.away_participant_id);
     return {
-      tournament_id: tournamentId,
+      tournament_id: tournament.id,
       round: pair.round,
       match_index: pair.match_index,
       home_participant_id: pair.home_participant_id,
       away_participant_id: pair.away_participant_id,
       home_continental_cpu_lineup_id: null,
       away_continental_cpu_lineup_id: null,
-      home_cpu_formation_index: homeFormation,
-      away_cpu_formation_index: awayFormation,
+      home_cpu_formation_index: home?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
+      away_cpu_formation_index: away?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
       home_lineup_locked: home?.kind === "cpu",
       away_lineup_locked: away?.kind === "cpu",
     };
   });
-
-  const { error: fixtureError } = await supabase.from("continental_fixtures").insert(fixtureRows);
-  if (fixtureError) throw fixtureError;
-
-  return tournamentId;
+  await db.insert(continentalFixtures).values(fixtureRows);
+  return tournament.id;
 }
 
 export async function getContinentalParticipants(
@@ -671,19 +621,10 @@ export async function autoSimulateContinentalCpuFixtures(
   }
 }
 
-export async function isContinentalTournamentComplete(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  seasonNumber: number,
-) {
-  const { data } = await supabase
-    .from("continental_tournaments")
-    .select("status")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .maybeSingle<{ status: string }>();
-  if (!data) {
-    return true;
-  }
-  return data.status === "completed";
+export async function isContinentalTournamentComplete(db: Queryable, gameId: string, seasonNumber: number) {
+  const [tournament] = await db
+    .select({ status: continentalTournaments.status })
+    .from(continentalTournaments)
+    .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
+  return !tournament || tournament.status === "completed";
 }

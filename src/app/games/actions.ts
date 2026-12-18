@@ -4,13 +4,10 @@ import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { setReadyAction, startGameAction } from "@/app/lobby/actions";
-import { applyStatusTierUp, calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getPlacementReward, getScoutingCapacity, getStadiumIncome, getTrainingCapacity } from "@/lib/game/rules";
 import { makeDraftPick } from "@/lib/lobby/draft-server";
-import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { upgradeInvestment } from "@/lib/lobby/investments-server";
+import { advancePhase, deleteGame, setPhaseDone, updateGameSettings } from "@/lib/lobby/season-server";
 import {
-  autoSimulateCpuOnlyFixtures,
-  ensureSeasonSchedule,
   initializeSeasonSchedule,
   lockFixtureLineup,
   markReadyForNextThird,
@@ -22,7 +19,6 @@ import {
   setCaptain,
 } from "@/lib/lobby/match-server";
 import {
-  areDeadlineAuctionsComplete,
   initializeDeadlineDay,
   passDeadlineBid,
   placeDeadlineBid,
@@ -36,7 +32,6 @@ import {
   counterTransferOffer,
   createPoachRequest,
   createTransferOffer,
-  expireOpenTransferOffers,
   renameClubPlayer,
   sellClubPlayer,
 } from "@/lib/lobby/transfers-server";
@@ -56,29 +51,7 @@ import {
   passScoutedPlayer,
   type ScoutingResult,
 } from "@/lib/lobby/scouting-server";
-import {
-  expireCurrentOffseasonEffects,
-  transitionPendingEffectsToOffseason,
-} from "@/lib/lobby/pending-effects-server";
-import {
-  getNlzTalentCountPerOffseason,
-} from "@/lib/lobby/endgame-facilities";
-import { buildYouthPlayerSeed } from "@/lib/lobby/youth-generator";
-import {
-  ensureContinentalTournament,
-  hasContinentalQualifiers,
-  isContinentalTournamentComplete,
-} from "@/app/games/actions/continental";
-import { getNextLobbyPhase, getSettingsForNextPhase, shouldAdvanceSeason } from "@/lib/lobby/phases";
-import {
-  maybeTriggerFinalSeason,
-  processContinentalPrestigeAtCupEnd,
-  processPrestigeAtSeasonEnd,
-  processLastPlaceManagerAtSeasonEnd,
-  snapshotSeasonStartSquadStars,
-} from "@/lib/lobby/prestige-server";
-import { isPrestigeEnabled, normalizePrestigeState } from "@/lib/lobby/prestige";
-import { incrementPlayerTenureForGame } from "@/lib/lobby/player-tenure";
+import { normalizePrestigeState } from "@/lib/lobby/prestige";
 import {
   applyLastPlaceMoneyBonus,
   applyLastPlaceTrainingBonus,
@@ -89,14 +62,6 @@ import {
   markLastPlaceBonusClaimed,
   type LastPlaceBonusType,
 } from "@/lib/lobby/last-place-bonus";
-import {
-  onSponsorOffseasonBudgetCheck,
-  processSponsorContractsAtSeasonEnd,
-} from "@/lib/lobby/sponsoring-server";
-import { isSponsoringEnabled } from "@/lib/lobby/sponsoring";
-import {
-  shouldPromoteOffseasonEffectsOnPhaseAdvance,
-} from "@/lib/lobby/offseason-pending-effects";
 import {
   applyImmediateEffect,
   buildPendingChoice,
@@ -114,18 +79,13 @@ import {
   isOffseasonPhase,
 } from "@/lib/lobby/scouting";
 import {
-  syncOwnedPlayerRowMarketValues,
-} from "@/lib/lobby/player-market";
-import {
   normalizeTransferCashAmount,
 } from "@/lib/lobby/transfers";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
-import { cleanupGameHistory } from "@/lib/lobby/cleanup-history";
 import type {
   LobbyClub,
   LobbyGame,
-  LobbyPhase,
 } from "@/lib/lobby/types";
 import { getDb } from "@/db/client";
 
@@ -525,318 +485,25 @@ export async function initializeSeasonScheduleAction(formData: FormData) {
 
 export async function setPhaseDoneAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
+  const [gameId, roomCode] = formFields(formData, "game_id", "room_code");
   const done = String(formData.get("done") || "") === "true";
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !supabase) {
-    redirect(`/games/${roomCode}`);
+  if (userId && gameId && roomCode && (await setPhaseDone(getDb(), { gameId, userId, done }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { error } = await supabase
-    .from("game_members")
-    .update({
-      phase_done: done,
-      phase_done_at: done ? new Date().toISOString() : null,
-    })
-    .eq("game_id", gameId)
-    .eq("clerk_user_id", userId);
-
-  if (error) {
-    throw error;
-  }
-
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: { clerkUserId: userId, phaseDone: done },
-    type: "MEMBER_READY_CHANGED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}`);
-}
-
-async function snapshotOffseasonCapacities(supabase: SupabaseServiceClient, gameId: string) {
-  const { data: gameClubs } = await supabase
-    .from("clubs")
-    .select("id, scouting_level, training_level, youth_academy_level")
-    .eq("game_id", gameId)
-    .returns<Array<{ id: string; scouting_level: number; training_level: number; youth_academy_level?: number }>>();
-
-  if (!gameClubs?.length) return;
-
-  const { data: staffRows } = await supabase
-    .from("club_staff")
-    .select("club_id, staff_card:staff_cards(effects)")
-    .in("club_id", gameClubs.map((c) => c.id))
-    .returns<Array<{ club_id: string; staff_card: { effects: Array<{ type: string; cards?: number; players?: number }> } | null }>>();
-
-  await Promise.all(
-    gameClubs.map(async (club) => {
-      const clubStaff = (staffRows ?? []).filter((s) => s.club_id === club.id);
-      const allEffects = clubStaff.flatMap((s) => s.staff_card?.effects ?? []);
-      const scoutingBonus = allEffects
-        .filter((e) => e.type === "scouting_extra_cards")
-        .reduce((sum, e) => sum + Number(e.cards ?? 0), 0);
-      const trainingBonus = allEffects
-        .filter((e) => e.type === "training_player_bonus")
-        .reduce((sum, e) => sum + Number(e.players ?? 0), 0);
-      const scoutingCap = getScoutingCapacity(club.scouting_level ?? 1).players + scoutingBonus;
-      const trainingCap = getTrainingCapacity(club.training_level ?? 1).players + trainingBonus;
-      await supabase
-        .from("clubs")
-        .update({
-          offseason_scouting_capacity: scoutingCap,
-          offseason_training_capacity: trainingCap,
-          medical_heals_used_season: 0,
-          nlz_archetype_respecs_used_season: 0,
-        })
-        .eq("id", club.id);
-
-      const talentCount = getNlzTalentCountPerOffseason(club.youth_academy_level ?? 0);
-      for (let index = 0; index < talentCount; index += 1) {
-        await insertNlzTalentForClub(supabase, gameId, club.id);
-      }
-    }),
-  );
-}
-
-async function insertNlzTalentForClub(supabase: SupabaseServiceClient, gameId: string, clubId: string) {
-  const seed = buildYouthPlayerSeed();
-  const { data: player, error: playerError } = await supabase
-    .from("players")
-    .insert(seed)
-    .select("id")
-    .single<{ id: string }>();
-
-  if (playerError) {
-    throw playerError;
-  }
-
-  const { error: clubPlayerError } = await supabase.from("club_players").insert({
-    club_id: clubId,
-    current_stars: seed.base_stars,
-    current_zone: "bench",
-    player_id: player.id,
-    stars_at_acquisition: seed.base_stars,
-  });
-
-  if (clubPlayerError) {
-    throw clubPlayerError;
-  }
-
-  await syncClubSquadCache(getDb(), clubId);
-
-  await syncOwnedPlayerRowMarketValues(getDb(), player.id, {
-    current_stars: seed.base_stars,
-    player: {
-      base_stars: seed.base_stars,
-      potential_stars: seed.potential_stars,
-      skill_max: seed.skill_max,
-    },
-  });
 }
 
 export async function advancePhaseAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !supabase) {
+  const [gameId, roomCode] = formFields(formData, "game_id", "room_code");
+  if (!userId || !gameId || !roomCode) {
     redirect(`/games/${roomCode}`);
   }
 
-  const [{ data: game, error: gameError }, { data: members, error: membersError }] = await Promise.all([
-    supabase
-      .from("games")
-      .select("id, phase, host_clerk_user_id, settings")
-      .eq("id", gameId)
-      .maybeSingle<{ id: string; phase: LobbyPhase; host_clerk_user_id: string; settings: LobbyGame["settings"] }>(),
-    supabase
-      .from("game_members")
-      .select("phase_done")
-      .eq("game_id", gameId)
-      .returns<Array<{ phase_done: boolean }>>(),
-  ]);
-
-  if (gameError) {
-    throw new Error(gameError.message ?? "Spielstand konnte nicht geladen werden.");
+  const result = await advancePhase(getDb(), { gameId, userId });
+  if (!result.ok) {
+    redirect(result.view ? `/games/${roomCode}?view=${result.view}` : `/games/${roomCode}`);
   }
-
-  if (membersError) {
-    throw new Error(membersError.message ?? "Mitglieder konnten nicht geladen werden.");
-  }
-
-  if (!game || game.host_clerk_user_id !== userId) {
-    redirect(`/games/${roomCode}`);
-  }
-
-  if (!members?.length || members.some((member) => !member.phase_done)) {
-    redirect(`/games/${roomCode}`);
-  }
-
-  if (game.phase === "deadline_day") {
-    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const deadlineComplete = await areDeadlineAuctionsComplete(getDb(), gameId, seasonNumber);
-
-    if (!deadlineComplete) {
-      redirect(`/games/${roomCode}?view=deadline`);
-    }
-  }
-
-  if (game.phase === "season" || game.phase === "match") {
-    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const seasonComplete = await areSeasonFixturesComplete(supabase, gameId, seasonNumber);
-
-    if (!seasonComplete) {
-      redirect(`/games/${roomCode}?view=matchday`);
-    }
-  }
-
-  let nextPhase = getNextLobbyPhase(game.phase, game.settings);
-  if (game.phase === "season_end" && nextPhase === "champions_league") {
-    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const qualified = await hasContinentalQualifiers(supabase, gameId, seasonNumber);
-    if (!qualified) {
-      nextPhase = game.settings.final_season_number === seasonNumber ? "completed" : "off_season";
-    }
-  }
-  const now = new Date().toISOString();
-  // Scouting is now parallel — no turn concept needed; keep null for all phases that don't need a turn
-  const nextTurnClubId = null;
-  let nextSettings = getSettingsForNextPhase(game.settings, game.phase, nextPhase);
-
-  if (nextPhase === "season" || nextPhase === "prematch") {
-    await ensureSeasonSchedule(getDb(), gameId, nextSettings);
-  }
-
-  if ((game.phase === "season" || game.phase === "match") && nextPhase === "season_end") {
-    if (isSponsoringEnabled(game.settings)) {
-      await processSponsorContractsAtSeasonEnd(getDb(), gameId, Number(game.settings?.seasonNumber ?? 1));
-    }
-    await finalizeSeasonEnd(supabase, gameId, Number(game.settings?.seasonNumber ?? 1));
-    await processLastPlaceManagerAtSeasonEnd(
-      supabase,
-      gameId,
-      Number(game.settings?.seasonNumber ?? 1),
-      game.settings,
-    );
-    if (isPrestigeEnabled(game.settings)) {
-      await processPrestigeAtSeasonEnd(supabase, gameId, Number(game.settings?.seasonNumber ?? 1), game.settings);
-    }
-  }
-
-  if (
-    game.phase === "season_end" &&
-    (nextPhase === "off_season" || nextPhase === "champions_league" || nextPhase === "offseason_finance" || nextPhase === "completed")
-  ) {
-    await bookSeasonFinance(supabase, gameId, Number(game.settings?.seasonNumber ?? 1), {
-      sponsoringEnabled: isSponsoringEnabled(game.settings),
-    });
-    if (isPrestigeEnabled(game.settings)) {
-      nextSettings = await maybeTriggerFinalSeason(
-        supabase,
-        gameId,
-        nextSettings,
-        Number(game.settings?.seasonNumber ?? 1),
-      );
-    }
-  }
-
-  if (game.phase === "champions_league" && (nextPhase === "off_season" || nextPhase === "completed")) {
-    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const complete = await isContinentalTournamentComplete(supabase, gameId, seasonNumber);
-    if (!complete) {
-      redirect(`/games/${roomCode}?view=continental`);
-    }
-    if (isPrestigeEnabled(game.settings)) {
-      await processContinentalPrestigeAtCupEnd(supabase, gameId, seasonNumber, game.settings);
-      nextSettings = await maybeTriggerFinalSeason(supabase, gameId, nextSettings, seasonNumber);
-    }
-  }
-
-  if (nextPhase === "season" || nextPhase === "prematch") {
-    if (isPrestigeEnabled(nextSettings)) {
-      await snapshotSeasonStartSquadStars(supabase, gameId, Number(nextSettings.seasonNumber ?? 1));
-    }
-  }
-
-  if (shouldAdvanceSeason(game.phase, nextPhase)) {
-    await incrementPlayerTenureForGame(getDb(), gameId);
-  }
-
-  if (nextPhase === "champions_league") {
-    await ensureContinentalTournament(supabase, gameId, Number(game.settings?.seasonNumber ?? 1));
-  }
-
-  if (nextPhase === "season" || nextPhase === "prematch" || nextPhase === "match") {
-    await expireOpenTransferOffers(getDb(), gameId, Number(game.settings?.seasonNumber ?? 1));
-  }
-
-  if (shouldPromoteOffseasonEffectsOnPhaseAdvance(game.phase, nextPhase)) {
-    await transitionPendingEffectsToOffseason(getDb(), gameId);
-    await snapshotOffseasonCapacities(supabase, gameId);
-  }
-
-  // Consume any remaining current_offseason effects when leaving off_season
-  if (game.phase === "off_season" && nextPhase !== "off_season") {
-    if (isSponsoringEnabled(game.settings)) {
-      await onSponsorOffseasonBudgetCheck(getDb(), gameId, Number(game.settings?.seasonNumber ?? 1));
-    }
-    await expireCurrentOffseasonEffects(getDb(), gameId);
-  }
-
-  const { error: updateGameError } = await supabase
-    .from("games")
-    .update({
-      current_turn_club_id: nextTurnClubId,
-      phase: nextPhase,
-      settings: nextSettings,
-      last_saved_at: now,
-      last_saved_by_clerk_user_id: userId,
-      save_status: nextPhase === "completed" ? "completed" : "active",
-      save_version: (await getNextSaveVersion(supabase, gameId)) + 1,
-    })
-    .eq("id", gameId);
-
-  if (updateGameError) {
-    throw new Error(updateGameError.message ?? "Phase konnte nicht aktualisiert werden.");
-  }
-
-  const { error: resetError } = await supabase
-    .from("game_members")
-    .update({ phase_done: false, phase_done_at: null })
-    .eq("game_id", gameId);
-
-  if (resetError) {
-    throw new Error(resetError.message ?? "Phase-Status konnte nicht zurueckgesetzt werden.");
-  }
-
-  // Auto-simulate CPU-vs-CPU fixtures when entering the season phase
-  if (nextPhase === "season" || nextPhase === "prematch") {
-    await autoSimulateCpuOnlyFixtures(getDb(), {
-      gameId,
-      settings: nextSettings,
-      userId,
-      seasonNumber: Number(nextSettings?.seasonNumber ?? 1),
-    });
-  }
-
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      currentTurnClubId: nextTurnClubId,
-      phase: nextPhase,
-      previousPhase: game.phase,
-    },
-    type: "PHASE_CHANGED",
-  });
-  // Prune non-rule-critical live/UI history each phase advance so long sessions
-  // (4-5h) stay responsive. Best-effort: never blocks the phase transition.
-  await cleanupGameHistory(getDb(), gameId);
   revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}`);
 }
@@ -844,112 +511,29 @@ export async function advancePhaseAction(formData: FormData) {
 export async function deleteGameAction(formData: FormData) {
   const { userId } = await auth();
   const gameId = String(formData.get("game_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !supabase) {
-    redirect("/lobby");
+  if (userId && gameId && (await deleteGame(getDb(), { gameId, userId }))) {
+    revalidatePath("/lobby");
   }
-
-  const { data: game, error: gameError } = await supabase
-    .from("games")
-    .select("id, host_clerk_user_id")
-    .eq("id", gameId)
-    .maybeSingle<{ id: string; host_clerk_user_id: string }>();
-
-  if (gameError) {
-    throw gameError;
-  }
-
-  if (!game || game.host_clerk_user_id !== userId) {
-    redirect("/lobby");
-  }
-
-  const { error } = await supabase.from("games").delete().eq("id", gameId);
-
-  if (error) {
-    throw error;
-  }
-
-  revalidatePath("/lobby");
   redirect("/lobby");
 }
 
-async function getNextSaveVersion(supabase: NonNullable<ReturnType<typeof createSupabaseServiceClient>>, gameId: string) {
-  const { data, error } = await supabase
-    .from("games")
-    .select("save_version")
-    .eq("id", gameId)
-    .single<{ save_version: number }>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data.save_version ?? 1;
-}
-
-type SupabaseServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
-
 export async function updateGameSettingsAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !supabase) {
-    redirect(`/games/${roomCode}?view=settings`);
+  const [gameId, roomCode] = formFields(formData, "game_id", "room_code");
+  // Checkboxes come with a hidden fallback field; the last value wins.
+  const flag = (name: string) => formData.getAll(name).map(String).at(-1) === "1";
+  if (
+    userId && gameId && roomCode &&
+    (await updateGameSettings(getDb(), {
+      gameId,
+      userId,
+      continentalCupEnabled: flag("continental_cup_enabled"),
+      sponsoringEnabled: flag("sponsoring_enabled"),
+      archetypesEnabled: flag("archetypes_enabled"),
+    }))
+  ) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { data: game, error } = await supabase
-    .from("games")
-    .select("id, room_code, host_clerk_user_id, settings")
-    .eq("id", gameId)
-    .single<LobbyGame>();
-
-  if (error || !game || game.host_clerk_user_id !== userId) {
-    redirect(`/games/${roomCode}?view=settings`);
-  }
-
-  const getBooleanFormValue = (name: string) => {
-    const values = formData.getAll(name).map(String);
-    return values.at(-1) === "1";
-  };
-
-  const nextSettings = {
-    ...(game.settings ?? {}),
-    continental_cup_enabled: getBooleanFormValue("continental_cup_enabled"),
-    sponsoring_enabled: getBooleanFormValue("sponsoring_enabled"),
-    archetypes_enabled: getBooleanFormValue("archetypes_enabled"),
-  };
-
-  const { error: updateError } = await supabase
-    .from("games")
-    .update({
-      last_saved_at: new Date().toISOString(),
-      last_saved_by_clerk_user_id: userId,
-      save_status: "active",
-      settings: nextSettings,
-    })
-    .eq("id", gameId);
-
-  if (updateError) {
-    throw updateError;
-  }
-
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      settings: {
-        archetypes_enabled: nextSettings.archetypes_enabled,
-        continental_cup_enabled: nextSettings.continental_cup_enabled,
-        sponsoring_enabled: nextSettings.sponsoring_enabled,
-      },
-    },
-    type: "SAVE_UPDATED",
-  });
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=settings`);
 }
 
@@ -1009,294 +593,7 @@ export async function playMatchCardAction(formData: FormData) {
   redirect(`/games/${roomCode}?view=${result.ok ? result.view : "matchday"}`);
 }
 
-type ManagerScoreRow = {
-  attractiveness_stars: number;
-  club_id: string;
-  club_name: string;
-  match_points: number;
-  rank: number;
-  season_score: number;
-  squad_stars: number;
-  stage_score: number;
-  status: string;
-};
-
-async function finalizeSeasonEnd(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  // status + attractiveness_stars are frozen for the entire offseason (poaching, display).
-  const rows = await getManagerScoreRows(supabase, gameId, seasonNumber);
-
-  for (const row of rows) {
-    const { error } = await supabase
-      .from("clubs")
-      .update({
-        attractiveness_stars: row.attractiveness_stars,
-        points: row.stage_score,
-        season_rank: row.rank,
-        status: row.status,
-      })
-      .eq("id", row.club_id)
-      .eq("game_id", gameId);
-
-    if (error) {
-      throw error;
-    }
-  }
-}
-
-async function bookSeasonFinance(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  seasonNumber: number,
-  opts: { sponsoringEnabled?: boolean } = {},
-) {
-  const rows = await getManagerScoreRows(supabase, gameId, seasonNumber);
-  const humanClubCount = rows.length;
-
-  for (const row of rows) {
-    const { data: existing, error: existingError } = await supabase
-      .from("transactions")
-      .select("id")
-      .eq("game_id", gameId)
-      .eq("club_id", row.club_id)
-      .eq("reason", "season_finance")
-      .contains("metadata", { season_number: seasonNumber })
-      .limit(1)
-      .returns<Array<{ id: string }>>();
-
-    if (existingError) {
-      throw existingError;
-    }
-
-    if (existing?.length) {
-      continue;
-    }
-
-    const [clubResultV3, { data: staffRows }] = await Promise.all([
-      supabase
-        .from("clubs")
-        .select("id, money, stadium_level, status, status_override, status_override_until_season, stadium_level_cap, stadium_level_cap_until_season, season_rank")
-        .eq("id", row.club_id)
-        .eq("game_id", gameId)
-        .single<{ id: string; money: number | string; season_rank: number | null; stadium_level: number | null; status: string | null; status_override: string | null; status_override_until_season: number | null; stadium_level_cap: number | null; stadium_level_cap_until_season: number | null }>(),
-      supabase
-        .from("club_staff")
-        .select("id, card:staff_cards(effects)")
-        .eq("club_id", row.club_id)
-        .returns<Array<{ id: string; card: { effects: unknown[] } }>>(),
-    ]);
-
-    let club = clubResultV3.data;
-    let clubError = clubResultV3.error;
-    if (clubError && (clubError as { code?: string }).code === "42703") {
-      const legacy = await supabase
-        .from("clubs")
-        .select("id, money, stadium_level, status, season_rank")
-        .eq("id", row.club_id)
-        .eq("game_id", gameId)
-        .single<{ id: string; money: number | string; season_rank: number | null; stadium_level: number | null; status: string | null }>();
-      if (legacy.data) {
-        club = { ...legacy.data, status_override: null, status_override_until_season: null, stadium_level_cap: null, stadium_level_cap_until_season: null };
-        clubError = null;
-      } else {
-        clubError = legacy.error;
-      }
-    }
-
-    if (clubError) {
-      throw clubError;
-    }
-    if (!club) {
-      throw new Error("Club not found while booking season finance");
-    }
-
-    const staffEffects = (staffRows ?? []).flatMap((s) => s.card?.effects ?? []) as Array<Record<string, unknown>>;
-    const tierUp = staffEffects.filter((e) => e.type === "status_tier_up").reduce((sum, e) => sum + Number(e.tiers ?? 0), 0);
-    const staffIncomeBonus = staffEffects.filter((e) => e.type === "season_income_bonus").reduce((sum, e) => sum + Number(e.amount ?? 0), 0);
-    const staffAttrBonus = staffEffects.filter((e) => e.type === "attractiveness_bonus").reduce((sum, e) => sum + Number(e.stars ?? 0), 0);
-    const wageMultiplier = staffEffects.filter((e) => e.type === "wage_multiplier").reduce((min, e) => Math.min(min, Number(e.factor ?? 1)), 1);
-
-    // Game Changer effects: status_override (Fanmarsch / Pressekonferenz) and stadium_level_cap (Sicherheitsluecke)
-    const statusOverrideActive = club.status_override && (club.status_override_until_season == null || club.status_override_until_season >= seasonNumber);
-    const stadiumCapActive = club.stadium_level_cap != null && (club.stadium_level_cap_until_season == null || club.stadium_level_cap_until_season >= seasonNumber);
-
-    const baseStatusKey = (statusOverrideActive ? club.status_override : row.status) as "established" | "mid_table" | "newly_promoted" | "title_contender";
-    const baseStatus = baseStatusKey ?? (row.status as "established" | "mid_table" | "newly_promoted" | "title_contender");
-    const effectiveStatus = applyStatusTierUp(baseStatus, tierUp);
-    const stadiumLevelEffective = stadiumCapActive
-      ? Math.min(Number(club.stadium_level ?? 1), Number(club.stadium_level_cap ?? 1))
-      : Number(club.stadium_level ?? 1);
-
-    const baseStadiumIncome = getStadiumIncome(stadiumLevelEffective, effectiveStatus);
-    const { data: sponsorIncomeEffects } = opts.sponsoringEnabled === false
-      ? { data: [] as Array<{ payload: { factor?: number } | null }> }
-      : await supabase
-          .from("club_pending_effects")
-          .select("payload")
-          .eq("club_id", row.club_id)
-          .eq("season_number", seasonNumber)
-          .eq("effect_type", "sponsor_stadium_income_multiplier")
-          .is("consumed_at", null)
-          .returns<Array<{ payload: { factor?: number } | null }>>();
-    const stadiumIncomeFactor = (sponsorIncomeEffects ?? []).reduce(
-      (max, row) => Math.max(max, Number(row.payload?.factor ?? 1)),
-      1,
-    );
-    const stadiumIncome = Math.round(baseStadiumIncome * stadiumIncomeFactor);
-    const placementReward = getPlacementReward(row.rank, humanClubCount);
-    const wages = Math.round(row.squad_stars * 1_000_000 * wageMultiplier);
-    const net = stadiumIncome + placementReward + staffIncomeBonus - wages;
-
-    const finalAttractivenessStars = Math.min(6, row.attractiveness_stars + staffAttrBonus);
-
-    // Final offseason snapshot: not recomputed when the squad grows during scouting/transfers.
-    const clubUpdate: Record<string, unknown> = {
-      attractiveness_stars: finalAttractivenessStars,
-      money: Number(club.money ?? 0) + net,
-      points: row.season_score,
-      season_rank: row.rank,
-      status: row.status,
-      // Captain boost for the upcoming season: best placement +1 ... last place +N.
-      // Only human managers reach this loop; recomputed every season end (one season only).
-      captain_boost_rank: row.rank,
-    };
-    let { error: updateClubError } = await supabase
-      .from("clubs")
-      .update(clubUpdate)
-      .eq("id", row.club_id)
-      .eq("game_id", gameId);
-
-    if ((updateClubError as { code?: string } | null)?.code === "42703") {
-      delete clubUpdate.captain_boost_rank;
-      const retry = await supabase
-        .from("clubs")
-        .update(clubUpdate)
-        .eq("id", row.club_id)
-        .eq("game_id", gameId);
-      updateClubError = retry.error;
-    }
-
-    if (updateClubError) {
-      throw updateClubError;
-    }
-
-    const { error: transactionError } = await supabase.from("transactions").insert({
-      amount: Math.max(0, net),
-      club_id: row.club_id,
-      game_id: gameId,
-      metadata: {
-        attractiveness_stars: finalAttractivenessStars,
-        net,
-        placement_reward: placementReward,
-        season_match_points: row.match_points,
-        season_number: seasonNumber,
-        season_rank: row.rank,
-        season_score: row.season_score,
-        squad_stars: row.squad_stars,
-        stage_score: row.stage_score,
-        staff_income_bonus: staffIncomeBonus,
-        stadium_income: stadiumIncome,
-        status: row.status,
-        wages,
-      },
-      reason: "season_finance",
-    });
-
-    if (transactionError) {
-      throw transactionError;
-    }
-  }
-
-  const clubIds = rows.map((row) => row.club_id);
-  if (clubIds.length > 0) {
-    const { error: injuryResetError } = await supabase.from("club_players").update({ injured: false }).in("club_id", clubIds);
-
-    if (injuryResetError) {
-      throw injuryResetError;
-    }
-  }
-}
-
-async function getManagerScoreRows(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number): Promise<ManagerScoreRow[]> {
-  const [{ data: standings, error: standingsError }, { data: squadRows, error: squadError }] = await Promise.all([
-    supabase
-      .from("season_standings")
-      .select("match_points, manager_match_points, participant:season_participants(id, kind, club_id, display_name)")
-      .eq("game_id", gameId)
-      .eq("season_number", seasonNumber)
-      .returns<
-        Array<{
-          manager_match_points?: number | string | null;
-          match_points: number | string;
-          participant: { club_id?: string | null; display_name: string; id: string; kind: string };
-        }>
-      >(),
-    supabase
-      .from("club_players")
-      .select("club_id, current_stars, club:clubs!club_players_club_id_fkey!inner(game_id)")
-      .eq("club.game_id", gameId)
-      .returns<Array<{ club_id: string; current_stars: number | string }>>(),
-  ]);
-
-  if (standingsError) {
-    throw standingsError;
-  }
-
-  if (squadError) {
-    throw squadError;
-  }
-
-  const starsByClubId = new Map<string, number>();
-  for (const row of squadRows ?? []) {
-    starsByClubId.set(row.club_id, (starsByClubId.get(row.club_id) ?? 0) + Number(row.current_stars ?? 0));
-  }
-
-  const rows = (standings ?? [])
-    .filter((standing) => standing.participant.kind === "human" && standing.participant.club_id)
-    .map((standing) => {
-      const clubId = standing.participant.club_id as string;
-      const squadStars = starsByClubId.get(clubId) ?? 0;
-      const matchPoints = Number(standing.manager_match_points ?? standing.match_points ?? 0);
-      const seasonScore = calculateManagerStandingScore(matchPoints);
-      const stageScore = calculateManagerStageScore(squadStars, matchPoints);
-      const band = getManagerScoreBand(stageScore);
-
-      return {
-        attractiveness_stars: band.attractivenessStars,
-        club_id: clubId,
-        club_name: standing.participant.display_name,
-        match_points: matchPoints,
-        rank: 1,
-        season_score: seasonScore,
-        squad_stars: squadStars,
-        stage_score: stageScore,
-        status: band.status,
-      };
-    })
-    .sort((a, b) => {
-      const scoreDiff = b.season_score - a.season_score;
-      if (scoreDiff !== 0) return scoreDiff;
-      const squadDiff = b.squad_stars - a.squad_stars;
-      if (squadDiff !== 0) return squadDiff;
-      return a.club_name.localeCompare(b.club_name);
-    });
-
-  return rows.map((row, index) => ({ ...row, rank: index + 1 }));
-}
-
-async function areSeasonFixturesComplete(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  const { data, error } = await supabase
-    .from("fixtures")
-    .select("status")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .returns<Array<{ status: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  return Boolean(data?.length) && data.every((fixture) => fixture.status === "completed");
-}
+type SupabaseServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
 async function getGameClubContext(supabase: SupabaseServiceClient, gameId: string, userId: string) {
   const [{ data: game, error: gameError }, { data: clubs, error: clubsError }] = await Promise.all([

@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@clerk/nextjs/server";
+import { getDb } from "@/db/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -17,8 +18,6 @@ import {
   finalizeContinentalTournament,
   FIXTURE_SELECT,
   getContinentalParticipants,
-  hasContinentalQualifiers,
-  isContinentalTournamentComplete,
   resolveContinentalFixtureServer,
   touchGameSave,
   type ContinentalFixtureRow,
@@ -27,11 +26,6 @@ import type { LobbyGame } from "@/lib/lobby/types";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import type { SupabaseServiceClient } from "@/app/games/actions/_shared";
 
-export {
-  ensureContinentalTournament,
-  hasContinentalQualifiers,
-  isContinentalTournamentComplete,
-};
 
 async function getGameClubContext(supabase: SupabaseServiceClient, gameId: string, userId: string) {
   const { data: game, error: gameError } = await supabase
@@ -67,7 +61,7 @@ export async function initializeContinentalCupAction(formData: FormData) {
     redirect(`/games/${roomCode}?view=continental`);
   }
   const seasonNumber = Number((game.settings as LobbyGame["settings"])?.seasonNumber ?? 1);
-  await ensureContinentalTournament(supabase, gameId, seasonNumber);
+  await ensureContinentalTournament(getDb(), gameId, seasonNumber);
   revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=continental`);
 }

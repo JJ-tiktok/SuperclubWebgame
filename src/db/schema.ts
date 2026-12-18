@@ -959,7 +959,6 @@ export const clubs = pgTable("clubs", {
 	check("clubs_medical_center_level_check", sql`(medical_center_level >= 0) AND (medical_center_level <= 3)`),
 	check("clubs_medical_heals_used_season_check", sql`medical_heals_used_season >= 0`),
 	check("clubs_nlz_archetype_respecs_used_season_check", sql`nlz_archetype_respecs_used_season >= 0`),
-	check("clubs_prestige_points_check", sql`prestige_points >= 0`),
 	check("clubs_scouting_level_check", sql`(scouting_level >= 1) AND (scouting_level <= 4)`),
 	check("clubs_stadium_level_check", sql`(stadium_level >= 1) AND (stadium_level <= 4)`),
 	check("clubs_training_level_check", sql`(training_level >= 1) AND (training_level <= 4)`),

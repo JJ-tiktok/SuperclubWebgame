@@ -15,6 +15,13 @@
       "when": 1797631353665,
       "tag": "0001_functions_and_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797636078485,
+      "tag": "0002_allow_negative_prestige",
+      "breakpoints": true
     }
   ]
 }

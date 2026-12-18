@@ -1,9 +1,19 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
-import { clubs } from "@/db/schema";
+import {
+  clubPlayers,
+  clubs,
+  clubSponsorContracts,
+  continentalParticipants,
+  continentalTournaments,
+  players,
+  prestigeAwards,
+  seasonParticipants,
+  seasonStandings,
+  transactions,
+} from "@/db/schema";
 import type { ClubStatus } from "@/lib/game/types";
 import { calculateManagerStandingScore } from "@/lib/game/rules";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   addSponsorPrestigeToState,
   addTrainingStarsToState,
@@ -35,96 +45,56 @@ import {
   type PhilosophyId,
   type PrestigeState,
 } from "@/lib/lobby/prestige";
-import type { ClubPlayerSnapshot, LobbyClub, LobbyGame } from "@/lib/lobby/types";
+import type { ClubPlayerSnapshot, LobbyGame } from "@/lib/lobby/types";
 import { isNlzOriginPlayer } from "@/lib/lobby/youth-generator";
 
-type ServiceClient = SupabaseClient;
-
-type PrestigeClubRow = LobbyClub & {
-  prestige_points: number;
-  continental_wins: number;
-  philosophy_id: string | null;
-  philosophy_fulfilled: boolean;
-  prestige_state: Record<string, unknown>;
-};
-
-type SeasonStandingRow = {
-  participant_id: string;
-  rank: number;
-  participant: { club_id: string | null; kind: string } | null;
-};
+type PrestigeClubRow = Awaited<ReturnType<typeof loadHumanPrestigeClubs>>[number];
 
 type ManagerScoreRow = {
   club_id: string;
   rank: number;
 };
 
-type SponsorContractRow = {
-  club_id: string;
-  prestige_tier: ClubStatus;
-  resolved_season: number | null;
-  status: string;
-};
-
-type ClubPlayerDbRow = {
-  id: string;
-  club_id: string;
-  player_id: string;
-  custom_name?: string | null;
-  current_stars: number | string;
-  seasons_at_club?: number | null;
-  current_zone: string;
-  injured: boolean;
-  lineup_slot: number | null;
-  player: {
-    id: string;
-    metadata?: Record<string, unknown> | null;
-    skill_max?: number | string | null;
-    potential_stars?: number | string | null;
-    base_stars?: number | string | null;
-    position?: string;
-    display_name?: string;
-    region?: string | null;
-  };
-};
-
-async function loadHumanPrestigeClubs(supabase: ServiceClient, gameId: string): Promise<PrestigeClubRow[]> {
-  const { data, error } = await supabase
-    .from("clubs")
-    .select(
-      "id, game_id, clerk_user_id, club_name, club_color, manager_name, season_rank, prestige_points, continental_wins, philosophy_id, philosophy_fulfilled, prestige_state, training_level, scouting_level, stadium_level, medical_center_level, analytics_hub_level, youth_academy_level, construction_yard_built, squad_stars",
-    )
-    .eq("game_id", gameId)
-    .returns<PrestigeClubRow[]>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data ?? [];
+async function loadHumanPrestigeClubs(db: Queryable, gameId: string) {
+  return db
+    .select({
+      id: clubs.id,
+      game_id: clubs.game_id,
+      clerk_user_id: clubs.clerk_user_id,
+      club_name: clubs.club_name,
+      season_rank: clubs.season_rank,
+      prestige_points: clubs.prestige_points,
+      continental_wins: clubs.continental_wins,
+      philosophy_id: clubs.philosophy_id,
+      philosophy_fulfilled: clubs.philosophy_fulfilled,
+      prestige_state: clubs.prestige_state,
+      training_level: clubs.training_level,
+      scouting_level: clubs.scouting_level,
+      stadium_level: clubs.stadium_level,
+      medical_center_level: clubs.medical_center_level,
+      analytics_hub_level: clubs.analytics_hub_level,
+      youth_academy_level: clubs.youth_academy_level,
+      construction_yard_built: clubs.construction_yard_built,
+      squad_stars: clubs.squad_stars,
+    })
+    .from(clubs)
+    .where(eq(clubs.game_id, gameId));
 }
 
-async function loadExistingAwardRefs(
-  supabase: ServiceClient,
-  clubId: string,
-  category: string,
-): Promise<Set<string>> {
-  const { data, error } = await supabase
-    .from("prestige_awards")
-    .select("ref")
-    .eq("club_id", clubId)
-    .eq("category", category)
-    .returns<Array<{ ref: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  return new Set((data ?? []).map((row) => row.ref));
+async function loadExistingAwardRefs(db: Queryable, clubId: string, category: string): Promise<Set<string>> {
+  const rows = await db
+    .select({ ref: prestigeAwards.ref })
+    .from(prestigeAwards)
+    .where(and(eq(prestigeAwards.club_id, clubId), eq(prestigeAwards.category, category)));
+  return new Set(rows.map((row) => row.ref));
 }
 
-async function awardPrestigePoints(params: {
-  supabase: ServiceClient;
+/**
+ * Records a prestige award once per (club, category, ref) and adjusts the club's
+ * points atomically. Returns the points applied (0 if the award already existed).
+ */
+async function recordPrestigeAward(params: {
+  db: Queryable;
   gameId: string;
   clubId: string;
   seasonNumber: number;
@@ -134,270 +104,149 @@ async function awardPrestigePoints(params: {
   metadata?: Record<string, unknown>;
   existingRefs?: Set<string>;
 }): Promise<number> {
-  const { supabase, gameId, clubId, seasonNumber, category, ref, points, metadata = {} } = params;
-  if (points <= 0) {
+  const { db, gameId, clubId, seasonNumber, category, ref, points, metadata = {} } = params;
+  if (points === 0 || params.existingRefs?.has(ref)) {
     return 0;
   }
 
-  if (params.existingRefs?.has(ref)) {
-    return 0;
-  }
-
-  const { error: insertError } = await supabase.from("prestige_awards").insert({
-    game_id: gameId,
-    club_id: clubId,
-    season_number: seasonNumber,
-    category,
-    ref,
-    points,
-    metadata,
-  });
-
-  if (insertError) {
-    if ((insertError as { code?: string }).code === "23505") {
-      return 0;
-    }
-    throw insertError;
-  }
-
-  const { data: club, error: clubError } = await supabase
-    .from("clubs")
-    .select("prestige_points")
-    .eq("id", clubId)
-    .single<{ prestige_points: number }>();
-
-  if (clubError) {
-    throw clubError;
-  }
-
-  const nextPoints = Number(club.prestige_points ?? 0) + points;
-  const { error: updateError } = await supabase.from("clubs").update({ prestige_points: nextPoints }).eq("id", clubId);
-  if (updateError) {
-    throw updateError;
-  }
-
+  const inserted = await db
+    .insert(prestigeAwards)
+    .values({ game_id: gameId, club_id: clubId, season_number: seasonNumber, category, ref, points, metadata })
+    .onConflictDoNothing({ target: [prestigeAwards.club_id, prestigeAwards.category, prestigeAwards.ref] })
+    .returning({ id: prestigeAwards.id });
   params.existingRefs?.add(ref);
+  if (inserted.length === 0) {
+    return 0;
+  }
+
+  const [club] = await db.select({ prestige_points: clubs.prestige_points }).from(clubs).where(eq(clubs.id, clubId));
+  const current = Number(club?.prestige_points ?? 0);
+  const next = points > 0 ? current + points : applyPrestigeDeductionFloor(current, points);
+  await db.update(clubs).set({ prestige_points: next }).where(eq(clubs.id, clubId));
   return points;
 }
 
-async function deductPrestigePoints(params: {
-  supabase: ServiceClient;
-  gameId: string;
-  clubId: string;
-  seasonNumber: number;
-  category: string;
-  ref: string;
-  points: number;
-  metadata?: Record<string, unknown>;
-  existingRefs?: Set<string>;
-}): Promise<number> {
-  const { supabase, gameId, clubId, seasonNumber, category, ref, points, metadata = {} } = params;
-  if (points >= 0) {
-    return 0;
-  }
+type AwardParams = Omit<Parameters<typeof recordPrestigeAward>[0], never>;
 
-  if (params.existingRefs?.has(ref)) {
-    return 0;
-  }
+async function awardPrestigePoints(params: AwardParams): Promise<number> {
+  return params.points > 0 ? recordPrestigeAward(params) : 0;
+}
 
-  const { error: insertError } = await supabase.from("prestige_awards").insert({
-    game_id: gameId,
-    club_id: clubId,
-    season_number: seasonNumber,
-    category,
-    ref,
-    points,
-    metadata,
-  });
-
-  if (insertError) {
-    if ((insertError as { code?: string }).code === "23505") {
-      return 0;
-    }
-    throw insertError;
-  }
-
-  const { data: club, error: clubError } = await supabase
-    .from("clubs")
-    .select("prestige_points")
-    .eq("id", clubId)
-    .single<{ prestige_points: number }>();
-
-  if (clubError) {
-    throw clubError;
-  }
-
-  const nextPoints = applyPrestigeDeductionFloor(Number(club.prestige_points ?? 0), points);
-  const { error: updateError } = await supabase.from("clubs").update({ prestige_points: nextPoints }).eq("id", clubId);
-  if (updateError) {
-    throw updateError;
-  }
-
-  params.existingRefs?.add(ref);
-  return points;
+async function deductPrestigePoints(params: AwardParams): Promise<number> {
+  return params.points < 0 ? recordPrestigeAward(params) : 0;
 }
 
 export async function processLastPlaceManagerAtSeasonEnd(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
-  settings: LobbyGame["settings"],
 ) {
-  const managerRows = await loadManagerScoreRows(supabase, gameId, seasonNumber);
+  const managerRows = await loadManagerScoreRows(db, gameId, seasonNumber);
   if (managerRows.length < 2) {
     return;
   }
 
   const lastRank = managerRows.length;
-  const lastClubId = managerRows.find((row) => row.rank === lastRank)?.club_id ?? null;
-  const clubs = await loadHumanPrestigeClubs(supabase, gameId);
-  const prestigeEnabled = isPrestigeEnabled(settings);
-
-  for (const club of clubs) {
-    let state = normalizePrestigeState(club.prestige_state);
-    const managerRow = managerRows.find((row) => row.club_id === club.id);
-    const wasLast = managerRow?.rank === lastRank;
-
-    state = updateConsecutiveLastManagerSeasons(state, wasLast);
+  for (const club of await loadHumanPrestigeClubs(db, gameId)) {
+    const wasLast = managerRows.find((row) => row.club_id === club.id)?.rank === lastRank;
+    let state = updateConsecutiveLastManagerSeasons(normalizePrestigeState(club.prestige_state), wasLast);
 
     if (wasLast) {
       const consecutive = state.consecutive_last_manager_seasons ?? 0;
       if (consecutive === 1) {
-        state = {
-          ...state,
-          last_place_bonus_season: seasonNumber + 1,
-        };
+        state = { ...state, last_place_bonus_season: seasonNumber + 1 };
       } else if (consecutive >= 2) {
-        state = {
-          ...state,
-          last_place_bonus_season: null,
-        };
+        state = { ...state, last_place_bonus_season: null };
       }
-
     }
 
-    await updateClubPrestigeState(supabase, club.id, state);
+    await updateClubPrestigeState(db, club.id, state);
   }
 }
 
-async function updateClubPrestigeState(
-  supabase: ServiceClient,
-  clubId: string,
-  state: PrestigeState,
-  extra?: Partial<Pick<PrestigeClubRow, "philosophy_fulfilled">>,
-) {
-  const { error } = await supabase
-    .from("clubs")
-    .update({
-      prestige_state: state,
-      ...(extra ?? {}),
+async function updateClubPrestigeState(db: Queryable, clubId: string, state: PrestigeState, extra?: { philosophy_fulfilled?: boolean }) {
+  await db
+    .update(clubs)
+    .set({ prestige_state: state as unknown as Record<string, unknown>, ...(extra ?? {}) })
+    .where(eq(clubs.id, clubId));
+}
+
+async function loadSeasonStandings(db: Queryable, gameId: string, seasonNumber: number) {
+  const rows = await db
+    .select({ participant_id: seasonStandings.participant_id, rank: seasonStandings.rank, club_id: seasonParticipants.club_id, kind: seasonParticipants.kind })
+    .from(seasonStandings)
+    .innerJoin(seasonParticipants, eq(seasonParticipants.id, seasonStandings.participant_id))
+    .where(and(eq(seasonStandings.game_id, gameId), eq(seasonStandings.season_number, seasonNumber)));
+  return rows.map((row) => ({ participant_id: row.participant_id, rank: row.rank, participant: { club_id: row.club_id, kind: row.kind } }));
+}
+
+async function loadManagerScoreRows(db: Queryable, gameId: string, seasonNumber: number): Promise<ManagerScoreRow[]> {
+  const humans = await db
+    .select({
+      club_id: seasonParticipants.club_id,
+      match_points: seasonStandings.match_points,
+      manager_match_points: seasonStandings.manager_match_points,
     })
-    .eq("id", clubId);
-
-  if (error) {
-    throw error;
-  }
-}
-
-async function loadSeasonStandings(supabase: ServiceClient, gameId: string, seasonNumber: number) {
-  const { data, error } = await supabase
-    .from("season_standings")
-    .select("participant_id, rank, participant:season_participants(club_id, kind)")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .returns<SeasonStandingRow[]>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data ?? [];
-}
-
-async function loadManagerScoreRows(supabase: ServiceClient, gameId: string, seasonNumber: number): Promise<ManagerScoreRow[]> {
-  const { data: participants, error: participantsError } = await supabase
-    .from("season_participants")
-    .select("id, club_id, kind")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .returns<Array<{ id: string; club_id: string | null; kind: string }>>();
-
-  if (participantsError) {
-    throw participantsError;
-  }
-
-  const humanParticipants = (participants ?? []).filter((participant) => participant.kind === "human" && participant.club_id);
-  if (humanParticipants.length === 0) {
+    .from(seasonParticipants)
+    .leftJoin(
+      seasonStandings,
+      and(
+        eq(seasonStandings.participant_id, seasonParticipants.id),
+        eq(seasonStandings.game_id, gameId),
+        eq(seasonStandings.season_number, seasonNumber),
+      ),
+    )
+    .where(and(eq(seasonParticipants.game_id, gameId), eq(seasonParticipants.season_number, seasonNumber), eq(seasonParticipants.kind, "human")));
+  const clubIds = humans.flatMap((row) => (row.club_id ? [row.club_id] : []));
+  if (clubIds.length === 0) {
     return [];
   }
 
-  const participantIds = humanParticipants.map((participant) => participant.id);
-  const { data: standings, error: standingsError } = await supabase
-    .from("season_standings")
-    .select("participant_id, match_points, manager_match_points")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .in("participant_id", participantIds)
-    .returns<Array<{ manager_match_points?: number | string | null; participant_id: string; match_points: number | string }>>();
-
-  if (standingsError) {
-    throw standingsError;
+  const squadRows = await db
+    .select({ club_id: clubPlayers.club_id, current_stars: clubPlayers.current_stars })
+    .from(clubPlayers)
+    .where(inArray(clubPlayers.club_id, clubIds));
+  const squadStars = new Map<string, number>();
+  for (const row of squadRows) {
+    squadStars.set(row.club_id, (squadStars.get(row.club_id) ?? 0) + Number(row.current_stars ?? 0));
   }
 
-  const clubIds = humanParticipants.map((participant) => participant.club_id as string);
-  const { data: squadRows, error: squadError } = await supabase
-    .from("club_players")
-    .select("club_id, current_stars")
-    .in("club_id", clubIds)
-    .returns<Array<{ club_id: string; current_stars: number | string }>>();
-
-  if (squadError) {
-    throw squadError;
-  }
-
-  const squadStarsByClub = new Map<string, number>();
-  for (const row of squadRows ?? []) {
-    squadStarsByClub.set(row.club_id, (squadStarsByClub.get(row.club_id) ?? 0) + Number(row.current_stars ?? 0));
-  }
-
-  const rows = humanParticipants.map((participant) => {
-    const standing = standings?.find((entry) => entry.participant_id === participant.id);
-    const squadStars = squadStarsByClub.get(participant.club_id as string) ?? 0;
-    const matchPoints = Number(standing?.manager_match_points ?? standing?.match_points ?? 0);
-    return {
-      club_id: participant.club_id as string,
-      season_score: calculateManagerStandingScore(matchPoints),
-      squad_stars: squadStars,
-    };
-  });
-
-  rows.sort((left, right) => {
-    if (right.season_score !== left.season_score) {
-      return right.season_score - left.season_score;
-    }
-    return right.squad_stars - left.squad_stars;
-  });
-
-  return rows.map((row, index) => ({
-    club_id: row.club_id,
-    rank: index + 1,
-  }));
+  const rows = humans
+    .filter((row) => row.club_id)
+    .map((row) => ({
+      club_id: row.club_id as string,
+      season_score: calculateManagerStandingScore(Number(row.manager_match_points ?? row.match_points ?? 0)),
+      squad_stars: squadStars.get(row.club_id as string) ?? 0,
+    }));
+  rows.sort((left, right) => right.season_score - left.season_score || right.squad_stars - left.squad_stars);
+  return rows.map((row, index) => ({ club_id: row.club_id, rank: index + 1 }));
 }
 
-async function loadClubSquad(supabase: ServiceClient, clubId: string): Promise<ClubPlayerSnapshot[]> {
-  const { data, error } = await supabase
-    .from("club_players")
-    .select(
-      "id, club_id, player_id, current_stars, seasons_at_club, current_zone, injured, lineup_slot, custom_name, player:players(id, display_name, position, metadata, skill_max, potential_stars, base_stars, region)",
-    )
-    .eq("club_id", clubId)
-    .returns<ClubPlayerDbRow[]>();
+async function loadClubSquad(db: Queryable, clubId: string): Promise<ClubPlayerSnapshot[]> {
+  const rows = await db
+    .select({
+      id: clubPlayers.id,
+      club_id: clubPlayers.club_id,
+      player_id: clubPlayers.player_id,
+      current_stars: clubPlayers.current_stars,
+      seasons_at_club: clubPlayers.seasons_at_club,
+      current_zone: clubPlayers.current_zone,
+      injured: clubPlayers.injured,
+      lineup_slot: clubPlayers.lineup_slot,
+      custom_name: clubPlayers.custom_name,
+      display_name: players.display_name,
+      position: players.position,
+      metadata: players.metadata,
+      skill_max: players.skill_max,
+      potential_stars: players.potential_stars,
+      base_stars: players.base_stars,
+      region: players.region,
+    })
+    .from(clubPlayers)
+    .innerJoin(players, eq(players.id, clubPlayers.player_id))
+    .where(eq(clubPlayers.club_id, clubId));
 
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []).map((row) => ({
+  return rows.map((row) => ({
     id: row.id,
     club_id: row.club_id,
     player_id: row.player_id,
@@ -408,63 +257,46 @@ async function loadClubSquad(supabase: ServiceClient, clubId: string): Promise<C
     lineup_slot: row.lineup_slot,
     custom_name: row.custom_name ?? null,
     player: {
-      id: row.player.id,
-      display_name: row.player.display_name ?? "Spieler",
-      position: row.player.position ?? "MID",
-      metadata: row.player.metadata ?? null,
-      skill_max: row.player.skill_max != null ? Number(row.player.skill_max) : null,
-      potential_stars: Number(row.player.potential_stars ?? 0),
-      base_stars: Number(row.player.base_stars ?? 0),
-      region: row.player.region ?? null,
+      id: row.player_id,
+      display_name: row.display_name ?? "Spieler",
+      position: row.position ?? "MID",
+      metadata: (row.metadata as Record<string, unknown> | null) ?? null,
+      skill_max: row.skill_max != null ? Number(row.skill_max) : null,
+      potential_stars: Number(row.potential_stars ?? 0),
+      base_stars: Number(row.base_stars ?? 0),
+      region: row.region ?? null,
     },
-  }));
+  })) as ClubPlayerSnapshot[];
 }
 
-async function loadTrainingTransactions(supabase: ServiceClient, gameId: string, clubId: string) {
-  const { data, error } = await supabase
-    .from("transactions")
-    .select("metadata")
-    .eq("game_id", gameId)
-    .eq("club_id", clubId)
-    .eq("reason", "training")
-    .returns<Array<{ metadata: unknown }>>();
+async function loadTrainingTransactions(db: Queryable, gameId: string, clubId: string) {
+  return db
+    .select({ metadata: transactions.metadata })
+    .from(transactions)
+    .where(and(eq(transactions.game_id, gameId), eq(transactions.club_id, clubId), eq(transactions.reason, "training")));
+}
 
-  if (error) {
-    throw error;
+async function loadFulfilledSponsorContracts(db: Queryable, gameId: string, seasonNumber: number) {
+  return db
+    .select({ club_id: clubSponsorContracts.club_id, prestige_tier: clubSponsorContracts.prestige_tier })
+    .from(clubSponsorContracts)
+    .where(
+      and(
+        eq(clubSponsorContracts.game_id, gameId),
+        eq(clubSponsorContracts.resolved_season, seasonNumber),
+        inArray(clubSponsorContracts.status, ["completed", "awaiting_reward_pick"]),
+      ),
+    );
+}
+
+export async function snapshotSeasonStartSquadStars(db: Queryable, gameId: string, seasonNumber: number) {
+  for (const club of await loadHumanPrestigeClubs(db, gameId)) {
+    const state = normalizePrestigeState(club.prestige_state);
+    await updateClubPrestigeState(db, club.id, {
+      ...state,
+      season_start_squad_stars: { ...(state.season_start_squad_stars ?? {}), [String(seasonNumber)]: Number(club.squad_stars ?? 0) },
+    });
   }
-
-  return data ?? [];
-}
-
-async function loadFulfilledSponsorContracts(supabase: ServiceClient, gameId: string, seasonNumber: number) {
-  const { data, error } = await supabase
-    .from("club_sponsor_contracts")
-    .select("club_id, prestige_tier, resolved_season, status")
-    .eq("game_id", gameId)
-    .eq("resolved_season", seasonNumber)
-    .in("status", ["completed", "awaiting_reward_pick"])
-    .returns<SponsorContractRow[]>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data ?? [];
-}
-
-export async function snapshotSeasonStartSquadStars(supabase: ServiceClient, gameId: string, seasonNumber: number) {
-  const clubs = await loadHumanPrestigeClubs(supabase, gameId);
-  await Promise.all(
-    clubs.map(async (club) => {
-      const state = normalizePrestigeState(club.prestige_state);
-      const seasonStarts = { ...(state.season_start_squad_stars ?? {}) };
-      seasonStarts[String(seasonNumber)] = Number(club.squad_stars ?? 0);
-      await updateClubPrestigeState(supabase, club.id, {
-        ...state,
-        season_start_squad_stars: seasonStarts,
-      });
-    }),
-  );
 }
 
 export async function recordQualifiedTransferSale(
@@ -487,7 +319,7 @@ export async function recordQualifiedTransferSale(
 }
 
 async function evaluatePhilosophyFulfillment(params: {
-  supabase: ServiceClient;
+  db: Queryable;
   gameId: string;
   club: PrestigeClubRow;
   state: PrestigeState;
@@ -496,7 +328,7 @@ async function evaluatePhilosophyFulfillment(params: {
   wasUnderdog: boolean;
   traditionsvereinMet: boolean;
 }) {
-  const { supabase, gameId, club, state, seasonNumber, wonLeague, wasUnderdog, traditionsvereinMet } = params;
+  const { db, gameId, club, state, seasonNumber, wonLeague, wasUnderdog, traditionsvereinMet } = params;
   if (!club.philosophy_id || club.philosophy_fulfilled) {
     return;
   }
@@ -514,9 +346,9 @@ async function evaluatePhilosophyFulfillment(params: {
 
   const philosophy = getPhilosophyById(philosophyId);
   const points = philosophy?.reward ?? 0;
-  const existingRefs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.philosophy);
+  const existingRefs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.philosophy);
   const awarded = await awardPrestigePoints({
-    supabase,
+    db,
     gameId,
     clubId: club.id,
     seasonNumber,
@@ -528,12 +360,12 @@ async function evaluatePhilosophyFulfillment(params: {
   });
 
   if (awarded > 0) {
-    await updateClubPrestigeState(supabase, club.id, state, { philosophy_fulfilled: true });
+    await updateClubPrestigeState(db, club.id, state, { philosophy_fulfilled: true });
   }
 }
 
 export async function processPrestigeAtSeasonEnd(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
   settings: LobbyGame["settings"],
@@ -542,10 +374,10 @@ export async function processPrestigeAtSeasonEnd(
     return;
   }
 
-  const clubs = await loadHumanPrestigeClubs(supabase, gameId);
-  const standings = await loadSeasonStandings(supabase, gameId, seasonNumber);
-  const managerRows = await loadManagerScoreRows(supabase, gameId, seasonNumber);
-  const sponsorContracts = await loadFulfilledSponsorContracts(supabase, gameId, seasonNumber);
+  const clubs = await loadHumanPrestigeClubs(db, gameId);
+  const standings = await loadSeasonStandings(db, gameId, seasonNumber);
+  const managerRows = await loadManagerScoreRows(db, gameId, seasonNumber);
+  const sponsorContracts = await loadFulfilledSponsorContracts(db, gameId, seasonNumber);
 
   const leagueWinnerClubId = standings.find((row) => row.rank === 1 && row.participant?.kind === "human")?.participant?.club_id ?? null;
   const humanSeasonStarts = new Map<string, number>();
@@ -563,9 +395,9 @@ export async function processPrestigeAtSeasonEnd(
     const wasUnderdog = wonLeague && humanSeasonStarts.get(club.id) === minSeasonStartSquad;
 
     if (standing?.rank === 1) {
-      const refs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.league_champion);
+      const refs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.league_champion);
       await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -577,9 +409,9 @@ export async function processPrestigeAtSeasonEnd(
     }
 
     if (standing?.rank === 2) {
-      const refs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.league_runner_up);
+      const refs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.league_runner_up);
       await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -591,9 +423,9 @@ export async function processPrestigeAtSeasonEnd(
     }
 
     if (managerRow?.rank === 1) {
-      const refs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.manager_rank_1);
+      const refs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.manager_rank_1);
       await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -609,10 +441,10 @@ export async function processPrestigeAtSeasonEnd(
 
     for (const contract of sponsorContracts.filter((entry) => entry.club_id === club.id)) {
       const tier = contract.prestige_tier;
-      const points = sponsorPointsForTier(tier);
-      const refs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.sponsor_tier);
+      const points = sponsorPointsForTier(tier as ClubStatus);
+      const refs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.sponsor_tier);
       const awarded = await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -628,9 +460,9 @@ export async function processPrestigeAtSeasonEnd(
     }
 
     for (const facility of getFacilitiesAtMax(club)) {
-      const refs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.facility_max);
+      const refs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.facility_max);
       await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -642,10 +474,10 @@ export async function processPrestigeAtSeasonEnd(
       });
     }
 
-    const squad = await loadClubSquad(supabase, club.id);
+    const squad = await loadClubSquad(db, club.id);
     state = syncTalentschmiedeState(state, squad);
 
-    const youthRefs = await loadExistingAwardRefs(supabase, club.id, PRESTIGE_CATEGORY.youth_max);
+    const youthRefs = await loadExistingAwardRefs(db, club.id, PRESTIGE_CATEGORY.youth_max);
     let youthAwardsThisSeason = 0;
     for (const player of squad) {
       if (!isNlzPlayerAtMax(player)) {
@@ -655,7 +487,7 @@ export async function processPrestigeAtSeasonEnd(
         break;
       }
       const awarded = await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: club.id,
         seasonNumber,
@@ -670,16 +502,16 @@ export async function processPrestigeAtSeasonEnd(
       }
     }
 
-    const trainingTransactions = await loadTrainingTransactions(supabase, gameId, club.id);
+    const trainingTransactions = await loadTrainingTransactions(db, gameId, club.id);
     const seasonTrainingStars = sumTrainingStarsForSeason(trainingTransactions, seasonNumber);
     state = addTrainingStarsToState(state, seasonTrainingStars);
 
     const lineupIds = getStrongestElevenPlayerIds(squad);
     const traditionsvereinMet = checkTraditionsverein(squad, lineupIds);
 
-    await updateClubPrestigeState(supabase, club.id, state);
+    await updateClubPrestigeState(db, club.id, state);
     await evaluatePhilosophyFulfillment({
-      supabase,
+      db,
       gameId,
       club,
       state,
@@ -690,12 +522,12 @@ export async function processPrestigeAtSeasonEnd(
     });
   }
 
-  await applyManagerRankLastPrestigeDeductions(supabase, gameId, seasonNumber, managerRows);
-  await syncPrestigePointsForGameClubs(supabase, gameId);
+  await applyManagerRankLastPrestigeDeductions(db, gameId, seasonNumber, managerRows);
+  await syncPrestigePointsForGameClubs(db, gameId);
 }
 
 async function applyManagerRankLastPrestigeDeductions(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
   managerRows: ManagerScoreRow[],
@@ -710,9 +542,9 @@ async function applyManagerRankLastPrestigeDeductions(
     return;
   }
 
-  const refs = await loadExistingAwardRefs(supabase, lastClubId, PRESTIGE_CATEGORY.manager_rank_last);
+  const refs = await loadExistingAwardRefs(db, lastClubId, PRESTIGE_CATEGORY.manager_rank_last);
   await deductPrestigePoints({
-    supabase,
+    db,
     gameId,
     clubId: lastClubId,
     seasonNumber,
@@ -723,40 +555,18 @@ async function applyManagerRankLastPrestigeDeductions(
   });
 }
 
-async function syncPrestigePointsForGameClubs(supabase: ServiceClient, gameId: string) {
-  const clubs = await loadHumanPrestigeClubs(supabase, gameId);
-
-  await Promise.all(
-    clubs.map(async (club) => {
-      const { data: awards, error } = await supabase
-        .from("prestige_awards")
-        .select("points")
-        .eq("club_id", club.id)
-        .returns<Array<{ points: number }>>();
-
-      if (error) {
-        throw error;
-      }
-
-      const total = normalizePrestigeTotalFromAwards(sumPrestigeAwardPoints(awards ?? []));
-      if (total === Number(club.prestige_points ?? 0)) {
-        return;
-      }
-
-      const { error: updateError } = await supabase
-        .from("clubs")
-        .update({ prestige_points: total })
-        .eq("id", club.id);
-
-      if (updateError) {
-        throw updateError;
-      }
-    }),
-  );
+async function syncPrestigePointsForGameClubs(db: Queryable, gameId: string) {
+  for (const club of await loadHumanPrestigeClubs(db, gameId)) {
+    const awards = await db.select({ points: prestigeAwards.points }).from(prestigeAwards).where(eq(prestigeAwards.club_id, club.id));
+    const total = normalizePrestigeTotalFromAwards(sumPrestigeAwardPoints(awards));
+    if (total !== Number(club.prestige_points ?? 0)) {
+      await db.update(clubs).set({ prestige_points: total }).where(eq(clubs.id, club.id));
+    }
+  }
 }
 
 export async function processContinentalPrestigeAtCupEnd(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
   settings: LobbyGame["settings"],
@@ -765,32 +575,21 @@ export async function processContinentalPrestigeAtCupEnd(
     return;
   }
 
-  const { data: tournament, error: tournamentError } = await supabase
-    .from("continental_tournaments")
-    .select("id, winner_club_id, status")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .maybeSingle<{ id: string; winner_club_id: string | null; status: string }>();
-
-  if (tournamentError) {
-    throw tournamentError;
-  }
+  const [tournament] = await db
+    .select({ id: continentalTournaments.id, winner_club_id: continentalTournaments.winner_club_id, status: continentalTournaments.status })
+    .from(continentalTournaments)
+    .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
 
   if (!tournament || tournament.status !== "completed") {
     return;
   }
 
-  const { data: participants, error: participantsError } = await supabase
-    .from("continental_participants")
-    .select("club_id, eliminated_round")
-    .eq("tournament_id", tournament.id)
-    .returns<Array<{ club_id: string | null; eliminated_round: number | null }>>();
+  const participants = await db
+    .select({ club_id: continentalParticipants.club_id, eliminated_round: continentalParticipants.eliminated_round })
+    .from(continentalParticipants)
+    .where(eq(continentalParticipants.tournament_id, tournament.id));
 
-  if (participantsError) {
-    throw participantsError;
-  }
-
-  for (const participant of participants ?? []) {
+  for (const participant of participants) {
     if (!participant.club_id) {
       continue;
     }
@@ -799,9 +598,9 @@ export async function processContinentalPrestigeAtCupEnd(
     const lostFinal = !isWinner && (participant.eliminated_round === 2 || participant.eliminated_round === 1);
 
     if (isWinner) {
-      const refs = await loadExistingAwardRefs(supabase, participant.club_id, PRESTIGE_CATEGORY.continental_win);
+      const refs = await loadExistingAwardRefs(db, participant.club_id, PRESTIGE_CATEGORY.continental_win);
       const awarded = await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: participant.club_id,
         seasonNumber,
@@ -812,26 +611,18 @@ export async function processContinentalPrestigeAtCupEnd(
       });
 
       if (awarded > 0) {
-        const { data: club, error } = await supabase
-          .from("clubs")
-          .select("continental_wins")
-          .eq("id", participant.club_id)
-          .single<{ continental_wins: number }>();
-        if (error) {
-          throw error;
-        }
-        await supabase
-          .from("clubs")
-          .update({ continental_wins: Number(club.continental_wins ?? 0) + 1 })
-          .eq("id", participant.club_id);
+        await db
+          .update(clubs)
+          .set({ continental_wins: sql`${clubs.continental_wins} + 1` })
+          .where(eq(clubs.id, participant.club_id));
       }
       continue;
     }
 
     if (lostFinal) {
-      const refs = await loadExistingAwardRefs(supabase, participant.club_id, PRESTIGE_CATEGORY.continental_finalist);
+      const refs = await loadExistingAwardRefs(db, participant.club_id, PRESTIGE_CATEGORY.continental_finalist);
       await awardPrestigePoints({
-        supabase,
+        db,
         gameId,
         clubId: participant.club_id,
         seasonNumber,
@@ -845,7 +636,7 @@ export async function processContinentalPrestigeAtCupEnd(
 }
 
 export async function maybeTriggerFinalSeason(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   settings: LobbyGame["settings"],
   endingSeasonNumber: number,
@@ -855,17 +646,12 @@ export async function maybeTriggerFinalSeason(
   }
 
   const target = getPrestigeTarget(settings);
-  const { data: clubs, error } = await supabase
-    .from("clubs")
-    .select("prestige_points, continental_wins")
-    .eq("game_id", gameId)
-    .returns<Array<{ prestige_points: number; continental_wins: number }>>();
+  const clubRows = await db
+    .select({ prestige_points: clubs.prestige_points, continental_wins: clubs.continental_wins })
+    .from(clubs)
+    .where(eq(clubs.game_id, gameId));
 
-  if (error) {
-    throw error;
-  }
-
-  if (!shouldTriggerFinalSeason(clubs ?? [], target)) {
+  if (!shouldTriggerFinalSeason(clubRows, target)) {
     return settings;
   }
 

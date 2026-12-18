@@ -1,4 +1,19 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Database, Queryable } from "@/db/client";
+import { adjustClubMoney, withGameTx } from "@/db/game-tx";
+import {
+  clubPendingEffects,
+  clubPlayers,
+  clubs,
+  clubSponsorContracts,
+  games,
+  matchNews,
+  players,
+  seasonParticipants,
+  seasonStandings,
+} from "@/db/schema";
+import { resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
+import type { LobbyGame } from "@/lib/lobby/types";
 import type { ClubStatus } from "@/lib/game/types";
 import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
 import { applyStatusTierUp } from "@/lib/game/rules";
@@ -7,84 +22,72 @@ import {
   applyMatchResultToProgress,
   applySeasonEndToProgress,
   buildSponsorContractSnapshot,
+  canSignSponsorDeal,
   createInitialProgress,
   getActiveSponsorContract,
   isObjectiveFailed,
   isObjectiveMetAtSeasonEnd,
+  isSponsoringEnabled,
   normalizeSponsorProgress,
   rewardNeedsPlayerPick,
   type SponsorContractRow,
   type SponsorProgress,
 } from "@/lib/lobby/sponsoring";
-import { getDb } from "@/db/client";
 
-type ServiceClient = SupabaseClient;
 
-export async function loadClubSponsorContracts(
-  supabase: ServiceClient,
-  clubId: string,
-): Promise<SponsorContractRow[]> {
-  const { data, error } = await supabase
-    .from("club_sponsor_contracts")
-    .select("*")
-    .eq("club_id", clubId)
-    .order("created_at", { ascending: true })
-    .returns<SponsorContractRow[]>();
-  if (error?.code === "42P01") return [];
-  if (error) throw error;
-  return (data ?? []).map((row) => ({
-    ...row,
-    progress: normalizeSponsorProgress(row.progress),
-  }));
+function toContracts(rows: unknown[]): SponsorContractRow[] {
+  return (rows as SponsorContractRow[]).map((row) => ({ ...row, progress: normalizeSponsorProgress(row.progress) }));
 }
 
-export async function loadGameSponsorContracts(
-  supabase: ServiceClient,
-  gameId: string,
-): Promise<SponsorContractRow[]> {
-  const { data, error } = await supabase
-    .from("club_sponsor_contracts")
-    .select("*")
-    .eq("game_id", gameId)
-    .returns<SponsorContractRow[]>();
-  if (error?.code === "42P01") return [];
-  if (error) throw error;
-  return (data ?? []).map((row) => ({
-    ...row,
-    progress: normalizeSponsorProgress(row.progress),
-  }));
+export async function loadClubSponsorContracts(db: Queryable, clubId: string): Promise<SponsorContractRow[]> {
+  const rows = await db
+    .select()
+    .from(clubSponsorContracts)
+    .where(eq(clubSponsorContracts.club_id, clubId))
+    .orderBy(asc(clubSponsorContracts.created_at));
+  return toContracts(rows);
+}
+
+export async function loadGameSponsorContracts(db: Queryable, gameId: string): Promise<SponsorContractRow[]> {
+  const rows = await db
+    .select()
+    .from(clubSponsorContracts)
+    .where(eq(clubSponsorContracts.game_id, gameId))
+    .orderBy(asc(clubSponsorContracts.created_at), asc(clubSponsorContracts.id));
+  return toContracts(rows);
 }
 
 async function updateContractProgress(
-  supabase: ServiceClient,
+  db: Queryable,
   contractId: string,
   progress: SponsorProgress,
-  patch: Partial<SponsorContractRow> = {},
+  patch: Partial<Pick<SponsorContractRow, "seasons_elapsed">> = {},
 ) {
-  await supabase
-    .from("club_sponsor_contracts")
-    .update({ progress, ...patch })
-    .eq("id", contractId);
+  await db.update(clubSponsorContracts).set({ progress, ...patch }).where(eq(clubSponsorContracts.id, contractId));
 }
 
 async function resolveContract(
-  supabase: ServiceClient,
+  db: Queryable,
   contract: SponsorContractRow,
   status: "completed" | "failed" | "awaiting_reward_pick",
   seasonNumber: number,
 ) {
-  await supabase
-    .from("club_sponsor_contracts")
-    .update({
-      status,
-      resolved_season: seasonNumber,
-      resolved_at: new Date().toISOString(),
-    })
-    .eq("id", contract.id);
+  await db
+    .update(clubSponsorContracts)
+    .set({ status, resolved_season: seasonNumber, resolved_at: new Date().toISOString() })
+    .where(eq(clubSponsorContracts.id, contract.id));
+}
+
+async function loadClubFields(db: Queryable, clubId: string) {
+  const [club] = await db
+    .select({ money: clubs.money, stadium_level: clubs.stadium_level, status: clubs.status })
+    .from(clubs)
+    .where(eq(clubs.id, clubId));
+  return club;
 }
 
 export async function notifySponsorFixtureComplete(
-  supabase: ServiceClient,
+  db: Queryable,
   params: {
     seasonNumber: number;
     homeClubId: string | null;
@@ -102,7 +105,7 @@ export async function notifySponsorFixtureComplete(
   const draw = params.homeMatchPoints === params.awayMatchPoints;
 
   if (params.homeClubId && params.homeKind === "human") {
-    await onSponsorMatchComplete(supabase, {
+    await onSponsorMatchComplete(db, {
       clubId: params.homeClubId,
       seasonNumber: params.seasonNumber,
       isWin: homeWin,
@@ -113,7 +116,7 @@ export async function notifySponsorFixtureComplete(
     });
   }
   if (params.awayClubId && params.awayKind === "human") {
-    await onSponsorMatchComplete(supabase, {
+    await onSponsorMatchComplete(db, {
       clubId: params.awayClubId,
       seasonNumber: params.seasonNumber,
       isWin: awayWin,
@@ -126,7 +129,7 @@ export async function notifySponsorFixtureComplete(
 }
 
 export async function onSponsorMatchComplete(
-  supabase: ServiceClient,
+  db: Queryable,
   params: {
     clubId: string;
     seasonNumber: number;
@@ -137,7 +140,7 @@ export async function onSponsorMatchComplete(
     isHumanOpponent: boolean;
   },
 ) {
-  const contracts = await loadClubSponsorContracts(supabase, params.clubId);
+  const contracts = await loadClubSponsorContracts(db, params.clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
 
@@ -151,20 +154,20 @@ export async function onSponsorMatchComplete(
   });
 
   if (isObjectiveFailed({ ...snapshot, progress })) {
-    await resolveContract(supabase, active, "failed", params.seasonNumber);
+    await resolveContract(db, active, "failed", params.seasonNumber);
     return;
   }
 
-  await updateContractProgress(supabase, active.id, progress);
+  await updateContractProgress(db, active.id, progress);
 }
 
 export async function onSponsorNewSigning(
-  supabase: ServiceClient,
+  db: Queryable,
   clubId: string,
   seasonNumber: number,
   marketValue: number,
 ) {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
 
@@ -177,95 +180,91 @@ export async function onSponsorNewSigning(
   }
 
   if (isObjectiveFailed({ ...snapshot, progress })) {
-    await resolveContract(supabase, active, "failed", seasonNumber);
+    await resolveContract(db, active, "failed", seasonNumber);
     return;
   }
-  await updateContractProgress(supabase, active.id, progress);
+  await updateContractProgress(db, active.id, progress);
 }
 
-export async function onSponsorPlayerSold(supabase: ServiceClient, clubId: string, seasonNumber: number) {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+export async function onSponsorPlayerSold(db: Queryable, clubId: string, seasonNumber: number) {
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "no_player_sold") return;
   const progress = { ...snapshot.progress, player_sold: true };
-  await resolveContract(supabase, active, "failed", seasonNumber);
+  await resolveContract(db, active, "failed", seasonNumber);
 }
 
-export async function onSponsorStadiumUpgrade(supabase: ServiceClient, clubId: string, seasonNumber: number) {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+export async function onSponsorStadiumUpgrade(db: Queryable, clubId: string, seasonNumber: number) {
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "no_stadium_upgrade") return;
   const progress = { ...snapshot.progress, stadium_upgraded: true };
-  await resolveContract(supabase, active, "failed", seasonNumber);
+  await resolveContract(db, active, "failed", seasonNumber);
 }
 
-export async function onSponsorTrainingUsed(supabase: ServiceClient, clubId: string, seasonNumber: number) {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+export async function onSponsorTrainingUsed(db: Queryable, clubId: string, seasonNumber: number) {
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "training_facility_locked") return;
   const progress = { ...snapshot.progress, training_used: true };
-  await resolveContract(supabase, active, "failed", seasonNumber);
+  await resolveContract(db, active, "failed", seasonNumber);
 }
 
 export async function onSponsorOffseasonBudgetCheck(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
 ) {
-  const contracts = await loadGameSponsorContracts(supabase, gameId);
+  const contracts = await loadGameSponsorContracts(db, gameId);
   for (const contract of contracts) {
     if (contract.status !== "active") continue;
     const snapshot = buildSponsorContractSnapshot(contract);
     if (snapshot.deal.objective_type !== "min_budget_after_offseason") continue;
 
-    const { data: club } = await supabase
-      .from("clubs")
-      .select("money")
-      .eq("id", contract.club_id)
-      .maybeSingle<{ money: number | string }>();
+    const club = await loadClubFields(db, contract.club_id);
     const budget = Number(club?.money ?? 0);
     const min = Number(snapshot.deal.objective_config.min ?? 0);
     const ok = budget >= min;
     const progress = { ...snapshot.progress, offseason_budget: budget, offseason_budget_ok: ok };
 
     if (!ok) {
-      await resolveContract(supabase, contract, "failed", seasonNumber);
+      await resolveContract(db, contract, "failed", seasonNumber);
     } else {
-      await updateContractProgress(supabase, contract.id, progress);
+      await updateContractProgress(db, contract.id, progress);
     }
   }
 }
 
 export async function processSponsorContractsAtSeasonEnd(
-  supabase: ServiceClient,
+  db: Queryable,
   gameId: string,
   seasonNumber: number,
 ) {
-  const contracts = await loadGameSponsorContracts(supabase, gameId);
-  const { data: standings } = await supabase
-    .from("season_standings")
-    .select("participant_id, wins, losses, rank, participant:season_participants(club_id, kind)")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .returns<Array<{ participant_id: string; wins: number; losses: number; rank: number; participant: { club_id: string | null; kind: string } | null }>>();
+  const contracts = await loadGameSponsorContracts(db, gameId);
+  const standings = await db
+    .select({
+      wins: seasonStandings.wins,
+      losses: seasonStandings.losses,
+      rank: seasonStandings.rank,
+      club_id: seasonParticipants.club_id,
+    })
+    .from(seasonStandings)
+    .leftJoin(seasonParticipants, eq(seasonParticipants.id, seasonStandings.participant_id))
+    .where(and(eq(seasonStandings.game_id, gameId), eq(seasonStandings.season_number, seasonNumber)));
 
-  const totalParticipants = standings?.length ?? 0;
+  const totalParticipants = standings.length;
 
   for (const contract of contracts) {
     if (contract.status !== "active") continue;
     const snapshot = buildSponsorContractSnapshot(contract);
-    const standing = standings?.find((s) => s.participant?.club_id === contract.club_id);
-    const { data: club } = await supabase
-      .from("clubs")
-      .select("money, stadium_level")
-      .eq("id", contract.club_id)
-      .maybeSingle<{ money: number | string; stadium_level: number | null }>();
+    const standing = standings.find((s) => s.club_id === contract.club_id);
+    const club = await loadClubFields(db, contract.club_id);
 
     const progress = applySeasonEndToProgress(snapshot.progress, {
       wins: standing?.wins ?? snapshot.progress.wins ?? 0,
@@ -278,7 +277,7 @@ export async function processSponsorContractsAtSeasonEnd(
 
     const updatedSnapshot = { ...snapshot, progress };
     if (isObjectiveFailed(updatedSnapshot)) {
-      await resolveContract(supabase, contract, "failed", seasonNumber);
+      await resolveContract(db, contract, "failed", seasonNumber);
       continue;
     }
 
@@ -288,18 +287,18 @@ export async function processSponsorContractsAtSeasonEnd(
     if (isFinalSeason) {
       if (isObjectiveMetAtSeasonEnd(updatedSnapshot)) {
         const needsPick = rewardNeedsPlayerPick(snapshot.deal.reward_type);
-        await updateContractProgress(supabase, contract.id, progress, { seasons_elapsed: seasonsElapsed });
+        await updateContractProgress(db, contract.id, progress, { seasons_elapsed: seasonsElapsed });
         if (needsPick) {
-          await resolveContract(supabase, contract, "awaiting_reward_pick", seasonNumber);
+          await resolveContract(db, contract, "awaiting_reward_pick", seasonNumber);
         } else {
-          await applySponsorReward(supabase, contract, seasonNumber);
-          await resolveContract(supabase, contract, "completed", seasonNumber);
+          await applySponsorReward(db, contract, seasonNumber);
+          await resolveContract(db, contract, "completed", seasonNumber);
         }
       } else {
-        await resolveContract(supabase, contract, "failed", seasonNumber);
+        await resolveContract(db, contract, "failed", seasonNumber);
       }
     } else {
-      await updateContractProgress(supabase, contract.id, {
+      await updateContractProgress(db, contract.id, {
         ...createInitialProgress(),
         consecutive_win_balance_seasons: progress.consecutive_win_balance_seasons,
         consecutive_first_place_seasons: progress.consecutive_first_place_seasons,
@@ -318,12 +317,12 @@ export async function processSponsorContractsAtSeasonEnd(
 }
 
 export async function onSponsorPlayerGrowth(
-  supabase: ServiceClient,
+  db: Queryable,
   clubId: string,
   seasonNumber: number,
   starsGained: number,
 ) {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
@@ -335,11 +334,11 @@ export async function onSponsorPlayerGrowth(
   } else {
     progress.player_growth_streak = 0;
   }
-  await updateContractProgress(supabase, active.id, progress);
+  await updateContractProgress(db, active.id, progress);
 }
 
 export async function applySponsorReward(
-  supabase: ServiceClient,
+  db: Queryable,
   contract: SponsorContractRow,
   seasonNumber: number,
   pickedPlayerIds?: string[],
@@ -353,12 +352,10 @@ export async function applySponsorReward(
 
   const payMoney = async (amount: number, reason: string) => {
     if (amount <= 0) return;
-    const { data: club } = await supabase.from("clubs").select("money").eq("id", clubId).single<{ money: number | string }>();
-    await supabase.from("clubs").update({ money: Number(club?.money ?? 0) + amount }).eq("id", clubId);
-    await supabase.from("transactions").insert({
-      game_id: gameId,
-      club_id: clubId,
-      amount,
+    await adjustClubMoney(db, {
+      gameId,
+      clubId,
+      delta: amount,
       reason,
       metadata: { season_number: seasonNumber, sponsor_deal_id: deal.id },
     });
@@ -370,7 +367,7 @@ export async function applySponsorReward(
       break;
     case "money_and_scouting":
       await payMoney(Number(cfg.amount ?? 0), "sponsor_reward");
-      await supabase.from("club_pending_effects").insert({
+      await db.insert(clubPendingEffects).values({
         club_id: clubId,
         season_number: seasonNumber + 1,
         effect_type: "free_scouting_draw",
@@ -381,11 +378,11 @@ export async function applySponsorReward(
     case "money_and_player_star":
       await payMoney(Number(cfg.amount ?? 0), "sponsor_reward");
       if (pickedPlayerIds?.[0]) {
-        await boostPlayerStars(supabase, pickedPlayerIds[0], Number(cfg.stars ?? 1));
+        await boostPlayerStars(db, pickedPlayerIds[0], Number(cfg.stars ?? 1));
       }
       break;
     case "extra_training_unit":
-      await supabase.from("club_pending_effects").insert({
+      await db.insert(clubPendingEffects).values({
         club_id: clubId,
         season_number: seasonNumber + 1,
         effect_type: "training_capacity_delta",
@@ -394,30 +391,26 @@ export async function applySponsorReward(
       });
       break;
     case "status_boost": {
-      const { data: club } = await supabase
-        .from("clubs")
-        .select("status")
-        .eq("id", clubId)
-        .single<{ status: ClubStatus | null }>();
+      const club = await loadClubFields(db, clubId);
       const newStatus = applyStatusTierUp((club?.status ?? "newly_promoted") as ClubStatus, Number(cfg.delta ?? 1));
-      await supabase.from("clubs").update({
+      await db.update(clubs).set({
         status_override: newStatus,
         status_override_until_season: seasonNumber + Number(cfg.seasons ?? 1),
-      }).eq("id", clubId);
+      }).where(eq(clubs.id, clubId));
       break;
     }
     case "stadium_rebuild": {
       const statusDelta = Number(cfg.status_delta ?? 1);
-      const { data: club } = await supabase.from("clubs").select("status").eq("id", clubId).single<{ status: ClubStatus | null }>();
-      await supabase.from("clubs").update({
+      const club = await loadClubFields(db, clubId);
+      await db.update(clubs).set({
         stadium_level: Number(cfg.stadium_level ?? 2),
         status_override: applyStatusTierUp((club?.status ?? "newly_promoted") as ClubStatus, statusDelta),
         status_override_until_season: seasonNumber + Number(cfg.status_seasons ?? 1),
-      }).eq("id", clubId);
+      }).where(eq(clubs.id, clubId));
       break;
     }
     case "extra_scouting_draws":
-      await supabase.from("club_pending_effects").insert({
+      await db.insert(clubPendingEffects).values({
         club_id: clubId,
         season_number: seasonNumber + 1,
         effect_type: "free_scouting_draw",
@@ -426,13 +419,13 @@ export async function applySponsorReward(
       });
       break;
     case "free_staff":
-      await supabase.from("club_pending_effects").insert([
+      await db.insert(clubPendingEffects).values([
         { club_id: clubId, season_number: seasonNumber + 1, effect_type: "free_staff_offer", payload: { free_offer: true }, scope: "current_offseason" },
         { club_id: clubId, season_number: seasonNumber + 1, effect_type: "free_staff_signing", payload: { free_signing: true }, scope: "current_offseason" },
       ]);
       break;
     case "defense_bonus":
-      await supabase.from("club_pending_effects").insert({
+      await db.insert(clubPendingEffects).values({
         club_id: clubId,
         season_number: seasonNumber + 1,
         effect_type: "sponsor_defense_bonus",
@@ -441,7 +434,7 @@ export async function applySponsorReward(
       });
       break;
     case "stadium_income_multiplier":
-      await supabase.from("club_pending_effects").insert({
+      await db.insert(clubPendingEffects).values({
         club_id: clubId,
         season_number: seasonNumber + 1,
         effect_type: "sponsor_stadium_income_multiplier",
@@ -451,16 +444,16 @@ export async function applySponsorReward(
       break;
     case "player_potential_boost":
       for (const playerId of pickedPlayerIds ?? []) {
-        await boostPlayerPotential(supabase, playerId, Number(cfg.stars ?? 1));
+        await boostPlayerPotential(db, playerId, Number(cfg.stars ?? 1));
       }
       break;
     case "player_max_level":
       if (pickedPlayerIds?.[0]) {
-        await boostPlayerPotential(supabase, pickedPlayerIds[0], Number(cfg.potential_stars ?? 1));
-        await maxPlayerToSkillMax(supabase, pickedPlayerIds[0]);
+        await boostPlayerPotential(db, pickedPlayerIds[0], Number(cfg.potential_stars ?? 1));
+        await maxPlayerToSkillMax(db, pickedPlayerIds[0]);
       }
       if (pickedPlayerIds?.[1]) {
-        await maxPlayerToSkillMax(supabase, pickedPlayerIds[1]);
+        await maxPlayerToSkillMax(db, pickedPlayerIds[1]);
       }
       break;
     default:
@@ -468,88 +461,58 @@ export async function applySponsorReward(
   }
 }
 
-async function boostPlayerStars(supabase: ServiceClient, clubPlayerId: string, stars: number) {
-  const { data } = await supabase
-    .from("club_players")
-    .select("current_stars, player_id, player:players(base_stars, potential_stars, skill_max)")
-    .eq("id", clubPlayerId)
-    .single<{
-      current_stars: number | string;
-      player: {
-        base_stars?: number | string | null;
-        potential_stars?: number | string | null;
-        skill_max?: number | string | null;
-      } | null;
-      player_id: string;
-    }>();
-  const nextStars = Number(data?.current_stars ?? 0) + stars;
-  await supabase.from("club_players").update({ current_stars: nextStars }).eq("id", clubPlayerId);
-  if (data?.player_id && data.player) {
-    await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
-      current_stars: nextStars,
-      player: data.player,
-    });
-  }
+async function loadOwnedPlayer(db: Queryable, clubPlayerId: string) {
+  const [row] = await db
+    .select({
+      current_stars: clubPlayers.current_stars,
+      player_id: clubPlayers.player_id,
+      base_stars: players.base_stars,
+      potential_stars: players.potential_stars,
+      skill_max: players.skill_max,
+    })
+    .from(clubPlayers)
+    .innerJoin(players, eq(players.id, clubPlayers.player_id))
+    .where(eq(clubPlayers.id, clubPlayerId));
+  return row;
 }
 
-async function boostPlayerPotential(supabase: ServiceClient, clubPlayerId: string, stars: number) {
-  const { data } = await supabase
-    .from("club_players")
-    .select("current_stars, player_id, player:players(base_stars, skill_max, potential_stars)")
-    .eq("id", clubPlayerId)
-    .single<{
-      current_stars: number | string;
-      player: {
-        base_stars?: number | string | null;
-        potential_stars?: number | string | null;
-        skill_max: number | string | null;
-      } | null;
-      player_id: string;
-    }>();
-  if (!data) return;
-  const newMax = Number(data.player?.skill_max ?? 0) + stars;
-  await supabase.from("players").update({ skill_max: newMax }).eq("id", data.player_id);
-  const nextStars = Math.min(Number(data.current_stars ?? 0) + stars, newMax);
-  await supabase.from("club_players").update({ current_stars: nextStars }).eq("id", clubPlayerId);
-  await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
+async function setOwnedPlayerStars(
+  db: Queryable,
+  clubPlayerId: string,
+  row: NonNullable<Awaited<ReturnType<typeof loadOwnedPlayer>>>,
+  nextStars: number,
+  skillMax = row.skill_max,
+) {
+  await db.update(clubPlayers).set({ current_stars: nextStars }).where(eq(clubPlayers.id, clubPlayerId));
+  await syncOwnedPlayerRowMarketValues(db, row.player_id, {
     current_stars: nextStars,
-    player: {
-      base_stars: data.player?.base_stars,
-      potential_stars: data.player?.potential_stars,
-      skill_max: newMax,
-    },
+    player: { base_stars: row.base_stars, potential_stars: row.potential_stars, skill_max: skillMax },
   });
 }
 
-async function maxPlayerToSkillMax(supabase: ServiceClient, clubPlayerId: string) {
-  const { data } = await supabase
-    .from("club_players")
-    .select("player_id, player:players(base_stars, skill_max, potential_stars)")
-    .eq("id", clubPlayerId)
-    .single<{
-      player: {
-        base_stars?: number | string | null;
-        potential_stars?: number | string | null;
-        skill_max: number | string | null;
-      } | null;
-      player_id: string;
-    }>();
-  const max = Number(data?.player?.skill_max ?? 0);
-  await supabase.from("club_players").update({ current_stars: max }).eq("id", clubPlayerId);
-  if (data?.player_id && data.player) {
-    await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
-      current_stars: max,
-      player: {
-        base_stars: data.player.base_stars,
-        potential_stars: data.player.potential_stars,
-        skill_max: max,
-      },
-    });
-  }
+async function boostPlayerStars(db: Queryable, clubPlayerId: string, stars: number) {
+  const row = await loadOwnedPlayer(db, clubPlayerId);
+  if (!row) return;
+  await setOwnedPlayerStars(db, clubPlayerId, row, Number(row.current_stars ?? 0) + stars);
+}
+
+async function boostPlayerPotential(db: Queryable, clubPlayerId: string, stars: number) {
+  const row = await loadOwnedPlayer(db, clubPlayerId);
+  if (!row) return;
+  const newMax = Number(row.skill_max ?? 0) + stars;
+  await db.update(players).set({ skill_max: newMax }).where(eq(players.id, row.player_id));
+  await setOwnedPlayerStars(db, clubPlayerId, row, Math.min(Number(row.current_stars ?? 0) + stars, newMax), newMax);
+}
+
+async function maxPlayerToSkillMax(db: Queryable, clubPlayerId: string) {
+  const row = await loadOwnedPlayer(db, clubPlayerId);
+  if (!row) return;
+  const max = Number(row.skill_max ?? 0);
+  await setOwnedPlayerStars(db, clubPlayerId, row, max, max);
 }
 
 export async function signSponsorContract(
-  supabase: ServiceClient,
+  db: Queryable,
   params: {
     gameId: string;
     clubId: string;
@@ -561,7 +524,7 @@ export async function signSponsorContract(
   const deal = getSponsorDealById(params.dealId);
   if (!deal) throw new Error("Deal not found");
   const endsSeason = params.seasonNumber + deal.duration_seasons - 1;
-  const { error } = await supabase.from("club_sponsor_contracts").insert({
+  await db.insert(clubSponsorContracts).values({
     game_id: params.gameId,
     club_id: params.clubId,
     deal_id: params.dealId,
@@ -572,12 +535,133 @@ export async function signSponsorContract(
     seasons_elapsed: 0,
     progress: createInitialProgress(),
   });
-  if (error) throw error;
 }
 
-export async function hasActiveTrainingLock(supabase: ServiceClient, clubId: string): Promise<boolean> {
-  const contracts = await loadClubSponsorContracts(supabase, clubId);
+export async function hasActiveTrainingLock(db: Queryable, clubId: string): Promise<boolean> {
+  const contracts = await loadClubSponsorContracts(db, clubId);
   const active = getActiveSponsorContract(contracts);
   if (!active || active.status !== "active") return false;
   return active.deal_id === "future_stars_foundation";
+}
+
+// ---------------------------------------------------------------------------
+// Player actions (each runs locked on the game)
+// ---------------------------------------------------------------------------
+
+export type SponsorActionResult = { ok: true } | { ok: false; error?: string };
+
+async function loadSponsorContext(tx: Queryable, gameId: string, userId: string) {
+  const [[game], [ownClub]] = await Promise.all([
+    tx.select({ phase: games.phase, settings: games.settings }).from(games).where(eq(games.id, gameId)),
+    tx
+      .select({
+        id: clubs.id,
+        status: clubs.status,
+        status_override: clubs.status_override,
+        status_override_until_season: clubs.status_override_until_season,
+      })
+      .from(clubs)
+      .where(and(eq(clubs.game_id, gameId), eq(clubs.clerk_user_id, userId))),
+  ]);
+  if (!game) throw new Error("Spiel nicht gefunden.");
+  if (!ownClub) throw new Error("Du bist in diesem Spielstand keinem Club zugeordnet.");
+  return { game: game as { phase: LobbyGame["phase"]; settings: LobbyGame["settings"] }, ownClub };
+}
+
+async function touchSave(tx: Queryable, gameId: string, userId: string) {
+  await tx
+    .update(games)
+    .set({ last_saved_at: new Date().toISOString(), last_saved_by_clerk_user_id: userId })
+    .where(eq(games.id, gameId));
+}
+
+export async function signSponsorDeal(
+  db: Database,
+  params: { gameId: string; userId: string; dealId: string },
+): Promise<SponsorActionResult> {
+  const { gameId, userId, dealId } = params;
+  return withGameTx(db, gameId, async (tx): Promise<SponsorActionResult> => {
+    const { game, ownClub } = await loadSponsorContext(tx, gameId, userId);
+    if (!isSponsoringEnabled(game.settings)) {
+      return { ok: false, error: "Sponsoring ist in dieser Lobby ausgeschaltet" };
+    }
+    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
+    const contracts = await loadClubSponsorContracts(tx, ownClub.id);
+    const clubStatus = resolveEffectiveClubStatus(ownClub as Parameters<typeof resolveEffectiveClubStatus>[0], seasonNumber);
+    const check = canSignSponsorDeal({ phase: game.phase, contracts, dealId, clubStatus });
+    if (!check.ok) {
+      return { ok: false, error: check.reason };
+    }
+
+    await signSponsorContract(tx, {
+      gameId,
+      clubId: ownClub.id,
+      dealId: check.deal.id,
+      prestigeTier: check.deal.prestige_tier,
+      seasonNumber,
+    });
+    await tx.insert(matchNews).values({
+      game_id: gameId,
+      club_id: ownClub.id,
+      category: "good_news",
+      headline: `Sponsoring: ${check.deal.display_name}`,
+      detail: check.deal.task_description,
+    });
+    await touchSave(tx, gameId, userId);
+    return { ok: true };
+  });
+}
+
+export async function pickSponsorRewardPlayers(
+  db: Database,
+  params: { gameId: string; userId: string; contractId: string; clubPlayerIds: string[] },
+): Promise<SponsorActionResult> {
+  const { gameId, userId, contractId, clubPlayerIds } = params;
+  return withGameTx(db, gameId, async (tx): Promise<SponsorActionResult> => {
+    const { game, ownClub } = await loadSponsorContext(tx, gameId, userId);
+    if (!isSponsoringEnabled(game.settings)) {
+      return { ok: false, error: "Sponsoring ist in dieser Lobby ausgeschaltet" };
+    }
+
+    const [contractRow] = await tx
+      .select()
+      .from(clubSponsorContracts)
+      .where(
+        and(
+          eq(clubSponsorContracts.id, contractId),
+          eq(clubSponsorContracts.club_id, ownClub.id),
+          eq(clubSponsorContracts.status, "awaiting_reward_pick"),
+        ),
+      );
+    if (!contractRow) {
+      return { ok: false };
+    }
+    const [contract] = toContracts([contractRow]);
+
+    // Only the club's own players can receive the reward.
+    const playerIds = [...new Set(clubPlayerIds)];
+    if (playerIds.length > 0) {
+      const owned = await tx
+        .select({ id: clubPlayers.id })
+        .from(clubPlayers)
+        .where(and(inArray(clubPlayers.id, playerIds), eq(clubPlayers.club_id, ownClub.id)));
+      if (owned.length !== playerIds.length) {
+        return { ok: false, error: "Nur eigene Spieler koennen belohnt werden" };
+      }
+    }
+
+    const snapshot = buildSponsorContractSnapshot(contract);
+    const pickCount = Number(snapshot.deal.reward_config.pick_count ?? 1);
+    if (playerIds.length < pickCount && snapshot.deal.reward_type !== "player_max_level") {
+      return { ok: false, error: "Spielerauswahl unvollstaendig" };
+    }
+
+    await applySponsorReward(tx, contract, Number(game.settings?.seasonNumber ?? 1), playerIds);
+    await tx
+      .update(clubSponsorContracts)
+      .set({ status: "completed", reward_payload: { club_player_ids: playerIds } })
+      .where(eq(clubSponsorContracts.id, contractId));
+    await touchSave(tx, gameId, userId);
+    return { ok: true };
+  });
 }

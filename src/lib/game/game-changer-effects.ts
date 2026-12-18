@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { refreshOffseasonScoutingSnapshot } from "@/lib/lobby/scouting";
+import { refreshOffseasonScoutingSnapshot } from "@/lib/lobby/scouting-server";
 import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
 import { cancelOpenSwapTransferOffersForClubPlayer } from "@/lib/lobby/transfers";
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
@@ -365,7 +365,7 @@ export async function applyImmediateEffect(
       if (newLevel === currentLevel) return { applied: false, detail: "Max Level erreicht" };
       await supabase.from("clubs").update({ [column]: newLevel }).eq("id", clubId);
       if (effect.facility === "scouting") {
-        await refreshOffseasonScoutingSnapshot(supabase, clubId, newLevel);
+        await refreshOffseasonScoutingSnapshot(getDb(), clubId, newLevel);
       }
       return { applied: true, detail: `${FACILITY_LABEL[effect.facility]} jetzt Level ${newLevel}` };
     }

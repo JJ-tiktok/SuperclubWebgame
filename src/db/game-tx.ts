@@ -68,7 +68,7 @@ export async function withGameTx<T>(
  * Throws InsufficientFundsError instead of going below zero, unless allowed.
  */
 export async function adjustClubMoney(
-  tx: Tx,
+  tx: Queryable,
   params: {
     gameId: string;
     clubId: string;

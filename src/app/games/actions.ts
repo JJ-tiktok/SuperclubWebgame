@@ -18,6 +18,18 @@ import { makeDraftPick } from "@/lib/lobby/draft-server";
 import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { upgradeInvestment } from "@/lib/lobby/investments-server";
 import {
+  acceptPoachRequest,
+  acceptTransferOffer,
+  closePoachRequest,
+  closeTransferOffer,
+  counterTransferOffer,
+  createPoachRequest,
+  createTransferOffer,
+  expireOpenTransferOffers,
+  renameClubPlayer,
+  sellClubPlayer,
+} from "@/lib/lobby/transfers-server";
+import {
   dismissStaff,
   healInjuredPlayerByMedicalCenter,
   healInjuredPlayerByStaff,
@@ -57,13 +69,11 @@ import {
   isContinentalTournamentComplete,
 } from "@/app/games/actions/continental";
 import { getNextLobbyPhase, getSettingsForNextPhase, shouldAdvanceSeason } from "@/lib/lobby/phases";
-import { resolvePoachAttractivenessStars } from "@/lib/lobby/club-status";
 import {
   maybeTriggerFinalSeason,
   processContinentalPrestigeAtCupEnd,
   processPrestigeAtSeasonEnd,
   processLastPlaceManagerAtSeasonEnd,
-  recordQualifiedTransferSale,
   snapshotSeasonStartSquadStars,
 } from "@/lib/lobby/prestige-server";
 import { isPrestigeEnabled, normalizePrestigeState } from "@/lib/lobby/prestige";
@@ -84,7 +94,6 @@ import {
   notifySponsorFixtureComplete,
   onSponsorNewSigning,
   onSponsorOffseasonBudgetCheck,
-  onSponsorPlayerSold,
   processSponsorContractsAtSeasonEnd,
 } from "@/lib/lobby/sponsoring-server";
 import { isSponsoringEnabled } from "@/lib/lobby/sponsoring";
@@ -129,36 +138,21 @@ import { dispatchGameChangerEffects } from "@/lib/game/dispatch-game-changer-eff
 import { formatGameChangerNewsDetail } from "@/lib/game/game-changer-ui";
 import type { GameChangerCategory } from "@/lib/lobby/types";
 import {
-  isOffseasonTransfersBlocked,
-  canSellClubPlayer,
-  resolveClubPlayerSaleValue,
   isOffseasonPhase,
 } from "@/lib/lobby/scouting";
 import {
   computePlayerMarketValues,
-  getClubPlayerMarketValues,
   resolvePlayerMarketMax,
   syncOwnedPlayerRowMarketValues,
 } from "@/lib/lobby/player-market";
 import {
-  canAcceptTransferOffer,
-  canCreateTransferOffer,
-  buildTransferOfferClosePayload,
-  cancelOpenSwapTransferOffersForClubPlayer,
-  getTransferOfferCreatorClubId,
-  getTransferOfferResponderClubId,
   normalizeTransferCashAmount,
 } from "@/lib/lobby/transfers";
 import {
-  canAcceptPoachRequest,
-  canCreatePoachRequest,
-  getPoachUnavailableSeason,
   isPlayerUnavailableForSeason,
-  resolvePoachMinimumBid,
 } from "@/lib/lobby/poach";
 import {
   getClubPlayerDisplayNameFromRow,
-  normalizeClubPlayerCustomName,
 } from "@/lib/lobby/player-names";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
@@ -334,1165 +328,139 @@ function finishScouting(roomCode: string, result: ScoutingResult): never {
 
 export async function sellClubPlayerAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubPlayerId = String(formData.get("club_player_id") || "");
+  const [gameId, roomCode, clubPlayerId] = formFields(formData, "game_id", "room_code", "club_player_id");
   const returnView = String(formData.get("return_view") || "scouting");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubPlayerId || !supabase) {
-    redirect(`/games/${roomCode}?view=${returnView}`);
+  if (userId && gameId && roomCode && clubPlayerId && (await sellClubPlayer(getDb(), { gameId, userId, clubPlayerId })).ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ game, ownClub }, { data: ownedPlayer, error: ownedPlayerError }] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    supabase
-      .from("club_players")
-      .select("id, club_id, current_stars, player_id, purchase_price, player:players(id, potential_stars, metadata)")
-      .eq("id", clubPlayerId)
-      .single<{
-        club_id: string;
-        current_stars: number | string;
-        id: string;
-        purchase_price?: number | string | null;
-        player: { id: string; metadata?: Record<string, unknown> | null; potential_stars?: number | string | null };
-        player_id: string;
-      }>(),
-  ]);
-
-  if (ownedPlayerError) {
-    throw ownedPlayerError;
-  }
-
-  if (ownedPlayer.club_id !== ownClub.id || !isOffseasonPhase(game.phase)) {
-    redirect(`/games/${roomCode}?view=${returnView}`);
-  }
-
-  // Block when an offseason_lock with transfers is active
-  const sellPendingEffects = await getActivePendingEffects(getDb(), ownClub.id, "current_offseason");
-  const sellBlocked = sellPendingEffects.some((eff) => {
-    if (eff.effect_type !== "offseason_lock") return false;
-    const blocks = ((eff.payload as { blocks?: string[] }).blocks ?? []);
-    return blocks.includes("transfers");
-  });
-  if (sellBlocked) {
-    redirect(`/games/${roomCode}?view=${returnView}`);
-  }
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const [salesCount, squadCount] = await Promise.all([
-    getPlayerSaleCount(supabase, gameId, ownClub.id, seasonNumber),
-    getClubSquadCount(getDb(), ownClub.id),
-  ]);
-  const saleCheck = canSellClubPlayer({ isOffseason: true, salesCount, squadSize: squadCount });
-
-  if (!saleCheck.ok) {
-    redirect(`/games/${roomCode}?view=${returnView}`);
-  }
-
-  const isRelease = saleCheck.mode === "release";
-  const saleValue = resolveClubPlayerSaleValue({
-    scoutingPrice: getClubPlayerMarketValues(ownedPlayer).scoutingPrice,
-    squadSize: squadCount,
-  });
-
-  if (isPrestigeEnabled(game.settings) && !isRelease) {
-    await recordQualifiedTransferSale(
-      supabase,
-      ownClub.id,
-      saleValue,
-      ownedPlayer.purchase_price == null ? null : Number(ownedPlayer.purchase_price),
-      ownedPlayer.player.metadata,
-    );
-  }
-
-  await cancelOpenSwapTransferOffersForClubPlayer(supabase, ownedPlayer.id, "cancelled");
-  const { error: deleteError } = await supabase.from("club_players").delete().eq("id", ownedPlayer.id).eq("club_id", ownClub.id);
-
-  if (deleteError) {
-    throw deleteError;
-  }
-
-  const saleSquadStats = await syncClubSquadCache(getDb(), ownClub.id);
-
-  const { error: clubError } = await supabase
-    .from("clubs")
-    .update({ money: Number(ownClub.money) + saleValue })
-    .eq("id", ownClub.id)
-    .eq("clerk_user_id", userId);
-
-  if (clubError) {
-    throw clubError;
-  }
-
-  const { error: transactionError } = await supabase.from("transactions").insert({
-    amount: saleValue,
-    club_id: ownClub.id,
-    game_id: gameId,
-    metadata: {
-      club_player_id: ownedPlayer.id,
-      player_id: ownedPlayer.player_id,
-      release_reason: isRelease ? "squad_over_capacity" : null,
-      season_number: seasonNumber,
-    },
-    reason: isRelease ? "player_release" : "player_sale",
-  });
-
-  if (transactionError) {
-    throw transactionError;
-  }
-
-  if (isSponsoringEnabled(game.settings)) {
-    await onSponsorPlayerSold(getDb(), ownClub.id, seasonNumber);
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      clubId: ownClub.id,
-      money: Number(ownClub.money) + saleValue,
-      needsRefetch: false,
-      squadSize: saleSquadStats.get(ownClub.id)?.squad_size,
-      squadStars: saleSquadStats.get(ownClub.id)?.squad_stars,
-    },
-    type: "SAVE_UPDATED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=${returnView}`);
+}
+
+function offeredClubPlayerIdFrom(formData: FormData) {
+  const raw = String(formData.get("offered_club_player_id") || "");
+  return raw && raw !== "none" ? raw : null;
 }
 
 export async function createTransferOfferAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const targetClubPlayerId = String(formData.get("target_club_player_id") || "");
-  const offeredClubPlayerIdRaw = String(formData.get("offered_club_player_id") || "");
-  const offeredClubPlayerId = offeredClubPlayerIdRaw === "none" ? "" : offeredClubPlayerIdRaw;
-  const cashAmount = normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000);
+  const [gameId, roomCode, targetClubPlayerId, returnClubId] = formFields(formData, "game_id", "room_code", "target_club_player_id", "return_club_id");
   const returnView = String(formData.get("return_view") || "") === "squad" ? "squad" : "transfer";
-  const returnClubId = String(formData.get("return_club_id") || "");
   const returnPath =
     returnView === "squad" && returnClubId
       ? `/games/${roomCode}?view=squad&club=${encodeURIComponent(returnClubId)}`
       : `/games/${roomCode}?view=${returnView}`;
-  const supabase = createSupabaseServiceClient();
 
-  if (!userId || !gameId || !roomCode || !targetClubPlayerId || !supabase) {
-    redirect(returnPath);
+  if (userId && gameId && roomCode && targetClubPlayerId) {
+    const result = await createTransferOffer(getDb(), {
+      gameId,
+      userId,
+      targetClubPlayerId,
+      offeredClubPlayerId: offeredClubPlayerIdFrom(formData),
+      cashAmount: normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000),
+    });
+    if (result.ok) revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ game, ownClub }, { data: target, error: targetError }] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    supabase
-      .from("club_players")
-      .select("id, club_id, player_id, club:clubs!club_players_club_id_fkey!inner(id, game_id, clerk_user_id)")
-      .eq("id", targetClubPlayerId)
-      .single<{
-        club: { game_id: string; id: string; clerk_user_id: string };
-        club_id: string;
-        id: string;
-        player_id: string;
-      }>(),
-  ]);
-
-  if (targetError) {
-    throw targetError;
-  }
-
-  if (target.club.game_id !== gameId) {
-    redirect(returnPath);
-  }
-
-  let offeredPlayerId: string | null = null;
-  if (offeredClubPlayerId) {
-    const { data: offered, error: offeredError } = await supabase
-      .from("club_players")
-      .select("id, club_id, player_id")
-      .eq("id", offeredClubPlayerId)
-      .single<{ club_id: string; id: string; player_id: string }>();
-
-    if (offeredError) {
-      throw offeredError;
-    }
-
-    if (offered.club_id !== ownClub.id) {
-      redirect(returnPath);
-    }
-
-    offeredPlayerId = offered.player_id;
-  }
-
-  const transfersBlocked =
-    (await isClubTransferBlocked(supabase, ownClub.id, game.phase)) ||
-    (await isClubTransferBlocked(supabase, target.club_id, game.phase));
-  const offerCheck = canCreateTransferOffer({
-    cashAmount,
-    hasOfferedPlayer: Boolean(offeredClubPlayerId),
-    isOffseason: isOffseasonPhase(game.phase),
-    targetOwnClub: target.club_id === ownClub.id,
-    transfersBlocked,
-  });
-
-  if (!offerCheck.ok) {
-    redirect(returnPath);
-  }
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const [{ data: existingTargetOffers, error: existingTargetError }, offeredConflictResult] = await Promise.all([
-    supabase
-      .from("transfer_offers")
-      .select("id")
-      .eq("from_club_id", ownClub.id)
-      .eq("target_club_player_id", target.id)
-      .eq("status", "open")
-      .limit(1)
-      .returns<Array<{ id: string }>>(),
-    offeredClubPlayerId
-      ? supabase
-          .from("transfer_offers")
-          .select("id")
-          .eq("offered_club_player_id", offeredClubPlayerId)
-          .eq("status", "open")
-          .limit(1)
-          .returns<Array<{ id: string }>>()
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  if (existingTargetError) {
-    throw existingTargetError;
-  }
-
-  if (offeredConflictResult.error) {
-    throw offeredConflictResult.error;
-  }
-
-  if (existingTargetOffers?.length || offeredConflictResult.data?.length) {
-    redirect(returnPath);
-  }
-
-  const { data: insertedOffer, error: insertError } = await supabase.from("transfer_offers").insert({
-    cash_amount: cashAmount,
-    created_by_club_id: ownClub.id,
-    from_club_id: ownClub.id,
-    game_id: gameId,
-    offered_club_player_id: offeredClubPlayerId || null,
-    offered_player_id: offeredPlayerId,
-    responder_club_id: target.club_id,
-    season_number: seasonNumber,
-    target_club_player_id: target.id,
-    target_player_id: target.player_id,
-    to_club_id: target.club_id,
-  }).select("id").single<{ id: string }>();
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: ownClub.id,
-      needsRefetch: true,
-      offerId: insertedOffer?.id,
-      toClubId: target.club_id,
-    },
-    type: "TRANSFER_OFFER_CREATED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(returnPath);
 }
 
 export async function renameClubPlayerAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const clubPlayerId = String(formData.get("club_player_id") || "");
+  const [gameId, roomCode, clubPlayerId] = formFields(formData, "game_id", "room_code", "club_player_id");
   const returnViewRaw = String(formData.get("return_view") || "squad");
   const returnView = returnViewRaw === "transfer" || returnViewRaw === "lineup" || returnViewRaw === "training" ? returnViewRaw : "squad";
-  const returnPath = `/games/${roomCode}?view=${returnView}`;
-  const normalized = normalizeClubPlayerCustomName(formData.get("custom_name"));
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !clubPlayerId || !supabase || !normalized.ok) {
-    redirect(returnPath);
+  if (
+    userId && gameId && roomCode && clubPlayerId &&
+    (await renameClubPlayer(getDb(), { gameId, userId, clubPlayerId, customName: formData.get("custom_name") })).ok
+  ) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ ownClub }, { data: ownedPlayer, error: ownedPlayerError }] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    supabase
-      .from("club_players")
-      .select("id, club_id, player:players(display_name)")
-      .eq("id", clubPlayerId)
-      .maybeSingle<{ club_id: string; id: string; player: { display_name?: string | null } | null }>(),
-  ]);
-
-  if (ownedPlayerError) {
-    throw ownedPlayerError;
-  }
-
-  if (!ownedPlayer || ownedPlayer.club_id !== ownClub.id) {
-    redirect(returnPath);
-  }
-
-  const { error } = await supabase
-    .from("club_players")
-    .update({ custom_name: normalized.value })
-    .eq("id", clubPlayerId)
-    .eq("club_id", ownClub.id);
-
-  if (error) {
-    throw error;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      clubId: ownClub.id,
-      clubPlayerId,
-      customName: normalized.value,
-      displayName: normalized.value || getClubPlayerDisplayNameFromRow(ownedPlayer),
-      needsRefetch: true,
-    },
-    type: "SAVE_UPDATED",
-  });
-  revalidatePath(`/games/${roomCode}`);
-  redirect(returnPath);
+  redirect(`/games/${roomCode}?view=${returnView}`);
 }
 
 export async function counterTransferOfferAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const offerId = String(formData.get("offer_id") || "");
-  const offeredClubPlayerIdRaw = String(formData.get("offered_club_player_id") || "");
-  const offeredClubPlayerId = offeredClubPlayerIdRaw === "none" ? "" : offeredClubPlayerIdRaw;
-  const cashAmount = normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000);
-  const supabase = createSupabaseServiceClient();
-  const returnPath = `/games/${roomCode}?view=transfer`;
-
-  if (!userId || !gameId || !roomCode || !offerId || !supabase) {
-    redirect(returnPath);
+  const [gameId, roomCode, offerId] = formFields(formData, "game_id", "room_code", "offer_id");
+  if (userId && gameId && roomCode && offerId) {
+    const result = await counterTransferOffer(getDb(), {
+      gameId,
+      userId,
+      offerId,
+      offeredClubPlayerId: offeredClubPlayerIdFrom(formData),
+      cashAmount: normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000),
+    });
+    if (result.ok) revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ game, ownClub }, offer] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getTransferOfferForAction(supabase, offerId, gameId),
-  ]);
-
-  if (!offer || offer.status !== "open" || offer.to_club_id !== ownClub.id) {
-    redirect(returnPath);
-  }
-
-  let offeredPlayerId: string | null = null;
-  if (offeredClubPlayerId) {
-    const { data: offered, error: offeredError } = await supabase
-      .from("club_players")
-      .select("id, club_id, player_id")
-      .eq("id", offeredClubPlayerId)
-      .single<{ club_id: string; id: string; player_id: string }>();
-
-    if (offeredError) {
-      throw offeredError;
-    }
-
-    if (offered.club_id !== offer.from_club_id) {
-      redirect(returnPath);
-    }
-
-    offeredPlayerId = offered.player_id;
-  }
-
-  const transfersBlocked =
-    (await isClubTransferBlocked(supabase, offer.from_club_id, game.phase)) ||
-    (await isClubTransferBlocked(supabase, offer.to_club_id, game.phase));
-  const offerCheck = canCreateTransferOffer({
-    cashAmount,
-    hasOfferedPlayer: Boolean(offeredClubPlayerId),
-    isOffseason: isOffseasonPhase(game.phase),
-    targetOwnClub: false,
-    transfersBlocked,
-  });
-
-  if (!offerCheck.ok) {
-    redirect(returnPath);
-  }
-
-  const [{ data: existingTargetOffers, error: existingTargetError }, offeredConflictResult] = await Promise.all([
-    supabase
-      .from("transfer_offers")
-      .select("id")
-      .eq("from_club_id", offer.from_club_id)
-      .eq("target_club_player_id", offer.target_club_player_id)
-      .eq("status", "open")
-      .neq("id", offer.id)
-      .limit(1)
-      .returns<Array<{ id: string }>>(),
-    offeredClubPlayerId
-      ? supabase
-          .from("transfer_offers")
-          .select("id")
-          .eq("offered_club_player_id", offeredClubPlayerId)
-          .eq("status", "open")
-          .neq("id", offer.id)
-          .limit(1)
-          .returns<Array<{ id: string }>>()
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  if (existingTargetError) {
-    throw existingTargetError;
-  }
-
-  if (offeredConflictResult.error) {
-    throw offeredConflictResult.error;
-  }
-
-  if (existingTargetOffers?.length || offeredConflictResult.data?.length) {
-    redirect(returnPath);
-  }
-
-  const now = new Date().toISOString();
-  const { data: counteredOffer, error: counteredError } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("countered", now))
-    .eq("id", offer.id)
-    .eq("status", "open")
-    .select("id")
-    .maybeSingle<{ id: string }>();
-
-  if (counteredError) {
-    throw counteredError;
-  }
-
-  if (!counteredOffer) {
-    redirect(returnPath);
-  }
-
-  const { data: insertedOffer, error: insertError } = await supabase.from("transfer_offers").insert({
-    cash_amount: cashAmount,
-    created_by_club_id: ownClub.id,
-    from_club_id: offer.from_club_id,
-    game_id: gameId,
-    offered_club_player_id: offeredClubPlayerId || null,
-    offered_player_id: offeredPlayerId,
-    parent_offer_id: offer.id,
-    responder_club_id: offer.from_club_id,
-    season_number: offer.season_number,
-    target_club_player_id: offer.target_club_player_id,
-    target_player_id: offer.target_player_id,
-    to_club_id: offer.to_club_id,
-  }).select("id").single<{ id: string }>();
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: offer.from_club_id,
-      needsRefetch: true,
-      offerId: offer.id,
-      status: "countered",
-      toClubId: offer.to_club_id,
-    },
-    type: "TRANSFER_OFFER_RESOLVED",
-  });
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: offer.from_club_id,
-      needsRefetch: true,
-      offerId: insertedOffer?.id,
-      parentOfferId: offer.id,
-      toClubId: offer.to_club_id,
-    },
-    type: "TRANSFER_OFFER_CREATED",
-  });
-  revalidatePath(`/games/${roomCode}`);
-  redirect(returnPath);
+  redirect(`/games/${roomCode}?view=transfer`);
 }
 
 export async function acceptTransferOfferAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const offerId = String(formData.get("offer_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !offerId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
+  const [gameId, roomCode, offerId] = formFields(formData, "game_id", "room_code", "offer_id");
+  if (userId && gameId && roomCode && offerId && (await acceptTransferOffer(getDb(), { gameId, userId, offerId })).ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ game, ownClub }, offer] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getTransferOfferForAction(supabase, offerId, gameId),
-  ]);
-
-  if (!offer || offer.status !== "open" || getTransferOfferResponderClubId(offer) !== ownClub.id) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const [
-    { data: clubs, error: clubsError },
-    { data: targetPlayer, error: targetPlayerError },
-    offeredPlayerResult,
-    buyerSquadSize,
-    sellerSquadSize,
-    buyerDepartureCount,
-    sellerDepartureCount,
-  ] = await Promise.all([
-    supabase
-      .from("clubs")
-      .select("id, money")
-      .in("id", [offer.from_club_id, offer.to_club_id])
-      .returns<Array<{ id: string; money: number | string }>>(),
-    supabase
-      .from("club_players")
-      .select("id, club_id, player_id, current_stars, purchase_price, player:players(metadata)")
-      .eq("id", offer.target_club_player_id)
-      .maybeSingle<{
-        club_id: string;
-        current_stars: number | string;
-        id: string;
-        player: { metadata?: Record<string, unknown> | null } | null;
-        player_id: string;
-        purchase_price?: number | string | null;
-      }>(),
-    offer.offered_club_player_id
-      ? supabase
-          .from("club_players")
-          .select("id, club_id, player_id, current_stars")
-          .eq("id", offer.offered_club_player_id)
-          .maybeSingle<{ club_id: string; current_stars: number | string; id: string; player_id: string }>()
-      : Promise.resolve({ data: null, error: null }),
-    getClubSquadCount(getDb(), offer.from_club_id),
-    getClubSquadCount(getDb(), offer.to_club_id),
-    getManagerTransferDepartureCount(supabase, gameId, offer.from_club_id, offer.season_number),
-    getManagerTransferDepartureCount(supabase, gameId, offer.to_club_id, offer.season_number),
-  ]);
-
-  if (clubsError) throw clubsError;
-  if (targetPlayerError) throw targetPlayerError;
-  if (offeredPlayerResult.error) throw offeredPlayerResult.error;
-
-  if (!targetPlayer || targetPlayer.club_id !== offer.to_club_id) {
-    await expireTransferOffer(supabase, offer.id);
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  if (offer.offered_club_player_id && (!offeredPlayerResult.data || offeredPlayerResult.data.club_id !== offer.from_club_id)) {
-    await expireTransferOffer(supabase, offer.id);
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const buyer = clubs?.find((club) => club.id === offer.from_club_id);
-  const seller = clubs?.find((club) => club.id === offer.to_club_id);
-
-  if (!buyer || !seller) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const transfersBlocked =
-    (await isClubTransferBlocked(supabase, offer.from_club_id, game.phase)) ||
-    (await isClubTransferBlocked(supabase, offer.to_club_id, game.phase));
-  const acceptCheck = canAcceptTransferOffer({
-    buyerDepartureCount,
-    buyerGivesPlayer: Boolean(offer.offered_club_player_id),
-    buyerMoney: Number(buyer.money),
-    buyerSquadSize,
-    cashAmount: Number(offer.cash_amount),
-    isOffseason: isOffseasonPhase(game.phase),
-    sellerDepartureCount,
-    sellerSquadSize,
-    transfersBlocked,
-  });
-
-  if (!acceptCheck.ok) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const now = new Date().toISOString();
-  const movedClubPlayerIds = [offer.target_club_player_id, offer.offered_club_player_id].filter((id): id is string => Boolean(id));
-  const mutationResults = await Promise.all([
-    supabase.from("clubs").update({ money: Number(buyer.money) - Number(offer.cash_amount) }).eq("id", offer.from_club_id),
-    supabase.from("clubs").update({ money: Number(seller.money) + Number(offer.cash_amount) }).eq("id", offer.to_club_id),
-    supabase
-      .from("clubs")
-      .update({ captain_club_player_id: null })
-      .eq("id", offer.to_club_id)
-      .eq("captain_club_player_id", offer.target_club_player_id),
-    offer.offered_club_player_id
-      ? supabase
-          .from("clubs")
-          .update({ captain_club_player_id: null })
-          .eq("id", offer.from_club_id)
-          .eq("captain_club_player_id", offer.offered_club_player_id)
-      : Promise.resolve({ error: null }),
-    supabase
-      .from("club_players")
-      .update({
-        acquired_at: now,
-        club_id: offer.from_club_id,
-        current_zone: "bench",
-        lineup_slot: null,
-        purchase_price: Number(offer.cash_amount),
-        seasons_at_club: 1,
-        stars_at_acquisition: Math.trunc(Number(targetPlayer.current_stars)),
-      })
-      .eq("id", offer.target_club_player_id)
-      .eq("club_id", offer.to_club_id),
-    offer.offered_club_player_id && offeredPlayerResult.data
-      ? supabase
-          .from("club_players")
-          .update({
-            acquired_at: now,
-            club_id: offer.to_club_id,
-            current_zone: "bench",
-            lineup_slot: null,
-            seasons_at_club: 1,
-            stars_at_acquisition: Math.trunc(Number(offeredPlayerResult.data.current_stars)),
-          })
-          .eq("id", offer.offered_club_player_id)
-          .eq("club_id", offer.from_club_id)
-      : Promise.resolve({ error: null }),
-    supabase
-      .from("transfer_offers")
-      .update({ resolved_at: now, status: "accepted" })
-      .eq("id", offer.id)
-      .eq("status", "open"),
-  ]);
-  const mutationError = mutationResults.find((result) => result.error)?.error;
-  if (mutationError) {
-    throw mutationError;
-  }
-
-  if (isPrestigeEnabled(game.settings)) {
-    await recordQualifiedTransferSale(
-      supabase,
-      offer.to_club_id,
-      Number(offer.cash_amount),
-      targetPlayer.purchase_price == null ? null : Number(targetPlayer.purchase_price),
-      targetPlayer.player?.metadata ?? null,
-    );
-  }
-
-  await syncClubSquadCache(getDb(), [offer.from_club_id, offer.to_club_id]);
-
-  await expireCompetingTransferOffers(supabase, {
-    acceptedOfferId: offer.id,
-    clubPlayerIds: movedClubPlayerIds,
-    gameId,
-    seasonNumber: offer.season_number,
-  });
-
-  const transactionRows = [
-    {
-      amount: -Number(offer.cash_amount),
-      club_id: offer.from_club_id,
-      game_id: gameId,
-      metadata: buildManagerTransferMetadata(offer, "buyer"),
-      reason: "manager_transfer",
-    },
-    {
-      amount: Number(offer.cash_amount),
-      club_id: offer.to_club_id,
-      game_id: gameId,
-      metadata: buildManagerTransferMetadata(offer, "seller"),
-      reason: "manager_transfer",
-    },
-  ];
-  const { error: transactionError } = await supabase.from("transactions").insert(transactionRows);
-  if (transactionError) {
-    throw transactionError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: offer.from_club_id,
-      needsRefetch: true,
-      offerId: offer.id,
-      status: "accepted",
-      toClubId: offer.to_club_id,
-    },
-    type: "TRANSFER_OFFER_RESOLVED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=transfer`);
 }
 
 export async function declineTransferOfferAction(formData: FormData) {
-  const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const offerId = String(formData.get("offer_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !offerId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const [{ ownClub }, offer] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getTransferOfferForAction(supabase, offerId, gameId),
-  ]);
-
-  if (!offer || getTransferOfferResponderClubId(offer) !== ownClub.id || offer.status !== "open") {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const { error } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("declined"))
-    .eq("id", offer.id)
-    .eq("status", "open");
-
-  if (error) {
-    throw error;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: offer.from_club_id,
-      needsRefetch: false,
-      offerId: offer.id,
-      status: "declined",
-      toClubId: offer.to_club_id,
-    },
-    type: "TRANSFER_OFFER_RESOLVED",
-  });
-  revalidatePath(`/games/${roomCode}`);
-  redirect(`/games/${roomCode}?view=transfer`);
+  await closeTransferOfferFromForm(formData, "declined");
 }
 
 export async function cancelTransferOfferAction(formData: FormData) {
+  await closeTransferOfferFromForm(formData, "cancelled");
+}
+
+async function closeTransferOfferFromForm(formData: FormData, status: "declined" | "cancelled") {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const offerId = String(formData.get("offer_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !offerId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
+  const [gameId, roomCode, offerId] = formFields(formData, "game_id", "room_code", "offer_id");
+  if (userId && gameId && roomCode && offerId && (await closeTransferOffer(getDb(), { gameId, userId, offerId, status })).ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ ownClub }, offer] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getTransferOfferForAction(supabase, offerId, gameId),
-  ]);
-
-  if (!offer || getTransferOfferCreatorClubId(offer) !== ownClub.id || offer.status !== "open") {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const { error } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("cancelled"))
-    .eq("id", offer.id)
-    .eq("status", "open");
-
-  if (error) {
-    throw error;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      fromClubId: offer.from_club_id,
-      needsRefetch: false,
-      offerId: offer.id,
-      status: "cancelled",
-      toClubId: offer.to_club_id,
-    },
-    type: "TRANSFER_OFFER_RESOLVED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=transfer`);
 }
 
 export async function createPoachRequestAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const targetClubPlayerId = String(formData.get("target_club_player_id") || "");
-  const cashAmount = normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000);
-  const supabase = createSupabaseServiceClient();
-  const redirectTransfer = (params?: { error?: string; success?: boolean }) => {
-    const search = new URLSearchParams({ view: "transfer" });
-    if (params?.error) {
-      search.set("poach_error", params.error);
-    }
-    if (params?.success) {
+  const [gameId, roomCode, targetClubPlayerId] = formFields(formData, "game_id", "room_code", "target_club_player_id");
+  const search = new URLSearchParams({ view: "transfer" });
+
+  if (!userId || !gameId || !roomCode || !targetClubPlayerId) {
+    search.set("poach_error", "invalid_target");
+  } else {
+    const result = await createPoachRequest(getDb(), { gameId, userId, targetClubPlayerId, cashAmount: normalizeTransferCashAmount(Number(formData.get("cash_amount_millions") || 0) * 1_000_000) });
+    if (result.ok) {
+      revalidatePath(`/games/${roomCode}`);
       search.set("poach_success", "1");
+    } else if (result.error) {
+      search.set("poach_error", result.error);
     }
-    redirect(`/games/${roomCode}?${search.toString()}`);
-  };
-
-  if (!userId || !gameId || !roomCode || !targetClubPlayerId || !supabase) {
-    const search = new URLSearchParams({ view: "transfer", poach_error: "invalid_target" });
-    redirect(`/games/${roomCode}?${search.toString()}`);
   }
-
-  const [{ game, ownClub }, { data: target, error: targetError }] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    supabase
-      .from("club_players")
-      .select(
-        `id, club_id, player_id, current_stars, unavailable_until_season, club:clubs!club_players_club_id_fkey!inner(id, game_id, attractiveness_stars, status, status_override, status_override_until_season), player:players(${DRAFT_PLAYER_SELECT})`,
-      )
-      .eq("id", targetClubPlayerId)
-      .single<{
-        club: {
-          attractiveness_stars?: number | string | null;
-          game_id: string;
-          id: string;
-          status?: string | null;
-          status_override?: string | null;
-          status_override_until_season?: number | null;
-        };
-        club_id: string;
-        current_stars: number | string;
-        id: string;
-        player: {
-          base_stars?: number | string | null;
-          minimum_bid?: number | string | null;
-          potential_stars?: number | string | null;
-          scouting_price?: number | string | null;
-          skill_max?: number | string | null;
-        };
-        player_id: string;
-        unavailable_until_season?: number | null;
-      }>(),
-  ]);
-
-  if (targetError) {
-    throw targetError;
-  }
-
-  if (target.club.game_id !== gameId || target.club_id === ownClub.id) {
-    redirectTransfer({ error: "invalid_target" });
-  }
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const [
-    buyerSquadSize,
-    { data: pairRequests, error: pairError },
-    { data: lastSeasonRequests, error: lastSeasonError },
-    { data: openTargetRequests, error: openTargetError },
-  ] = await Promise.all([
-    getClubSquadCount(getDb(), ownClub.id),
-    supabase
-      .from("poach_requests")
-      .select("id")
-      .eq("game_id", gameId)
-      .eq("season_number", seasonNumber)
-      .eq("from_club_id", ownClub.id)
-      .eq("to_club_id", target.club_id)
-      .in("status", ["open", "accepted", "declined"])
-      .limit(1)
-      .returns<Array<{ id: string }>>(),
-    supabase
-      .from("poach_requests")
-      .select("id")
-      .eq("game_id", gameId)
-      .eq("season_number", seasonNumber - 1)
-      .eq("target_club_player_id", target.id)
-      .in("status", ["open", "accepted", "declined"])
-      .limit(1)
-      .returns<Array<{ id: string }>>(),
-    supabase
-      .from("poach_requests")
-      .select("id")
-      .eq("from_club_id", ownClub.id)
-      .eq("target_club_player_id", target.id)
-      .eq("status", "open")
-      .limit(1)
-      .returns<Array<{ id: string }>>(),
-  ]);
-
-  if (pairError) throw pairError;
-  if (lastSeasonError) throw lastSeasonError;
-  if (openTargetError) throw openTargetError;
-
-  const transfersBlocked =
-    (await isClubTransferBlocked(supabase, ownClub.id, game.phase)) ||
-    (await isClubTransferBlocked(supabase, target.club_id, game.phase));
-  const minimumMarketValue = resolvePoachMinimumBid(target);
-  const createCheck = canCreatePoachRequest({
-    buyerAttractivenessStars: resolvePoachAttractivenessStars(ownClub, seasonNumber),
-    buyerClubId: ownClub.id,
-    buyerMoney: Number(ownClub.money),
-    buyerSquadSize,
-    cashAmount,
-    currentSeason: seasonNumber,
-    hasOpenRequestForPair: Boolean(pairRequests?.length),
-    hasPoachRequestLastSeason: Boolean(lastSeasonRequests?.length),
-    isOffseason: isOffseasonPhase(game.phase),
-    minimumMarketValue,
-    playerStars: Number(target.current_stars),
-    sellerAttractivenessStars: resolvePoachAttractivenessStars(target.club, seasonNumber),
-    sellerClubId: target.club_id,
-    targetClubId: target.club_id,
-    transfersBlocked,
-    unavailableUntilSeason: target.unavailable_until_season,
-  });
-
-  if (!createCheck.ok) {
-    redirectTransfer({ error: createCheck.reason });
-  }
-
-  if (openTargetRequests?.length) {
-    redirectTransfer({ error: "pair_request_exists" });
-  }
-
-  const { error: insertError } = await supabase.from("poach_requests").insert({
-    cash_amount: createCheck.cashAmount,
-    from_club_id: ownClub.id,
-    game_id: gameId,
-    season_number: seasonNumber,
-    target_club_player_id: target.id,
-    target_player_id: target.player_id,
-    to_club_id: target.club_id,
-  });
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
-  redirectTransfer({ success: true });
+  redirect(`/games/${roomCode}?${search.toString()}`);
 }
 
 export async function acceptPoachRequestAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const requestId = String(formData.get("request_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !requestId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
+  const [gameId, roomCode, requestId] = formFields(formData, "game_id", "room_code", "request_id");
+  if (userId && gameId && roomCode && requestId && (await acceptPoachRequest(getDb(), { gameId, userId, requestId })).ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ game, ownClub }, request] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getPoachRequestForAction(supabase, requestId, gameId),
-  ]);
-
-  if (!request || request.status !== "open" || request.to_club_id !== ownClub.id) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const [
-    { data: clubs, error: clubsError },
-    { data: targetPlayer, error: targetPlayerError },
-    buyerSquadSize,
-  ] = await Promise.all([
-    supabase
-      .from("clubs")
-      .select("id, money")
-      .in("id", [request.from_club_id, request.to_club_id])
-      .returns<Array<{ id: string; money: number | string }>>(),
-    supabase
-      .from("club_players")
-      .select("id, club_id, player_id, current_stars")
-      .eq("id", request.target_club_player_id)
-      .maybeSingle<{ club_id: string; current_stars: number | string; id: string; player_id: string }>(),
-    getClubSquadCount(getDb(), request.from_club_id),
-  ]);
-
-  if (clubsError) throw clubsError;
-  if (targetPlayerError) throw targetPlayerError;
-
-  if (!targetPlayer || targetPlayer.club_id !== request.to_club_id) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const buyer = clubs?.find((club) => club.id === request.from_club_id);
-  const seller = clubs?.find((club) => club.id === request.to_club_id);
-  if (!buyer || !seller) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const transfersBlocked =
-    (await isClubTransferBlocked(supabase, request.from_club_id, game.phase)) ||
-    (await isClubTransferBlocked(supabase, request.to_club_id, game.phase));
-  const acceptCheck = canAcceptPoachRequest({
-    buyerMoney: Number(buyer.money),
-    buyerSquadSize,
-    cashAmount: Number(request.cash_amount),
-    isOffseason: isOffseasonPhase(game.phase),
-    sellerClubId: request.to_club_id,
-    status: request.status,
-    targetClubId: targetPlayer.club_id,
-    transfersBlocked,
-  });
-
-  if (!acceptCheck.ok) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const now = new Date().toISOString();
-  const mutationResults = await Promise.all([
-    supabase.from("clubs").update({ money: Number(buyer.money) - Number(request.cash_amount) }).eq("id", request.from_club_id),
-    supabase.from("clubs").update({ money: Number(seller.money) + Number(request.cash_amount) }).eq("id", request.to_club_id),
-    supabase
-      .from("clubs")
-      .update({ captain_club_player_id: null })
-      .eq("id", request.to_club_id)
-      .eq("captain_club_player_id", request.target_club_player_id),
-    supabase
-      .from("club_players")
-      .update({
-        acquired_at: now,
-        club_id: request.from_club_id,
-        current_zone: "bench",
-        lineup_slot: null,
-        purchase_price: Number(request.cash_amount),
-        seasons_at_club: 1,
-        stars_at_acquisition: Math.trunc(Number(targetPlayer.current_stars)),
-        unavailable_until_season: null,
-      })
-      .eq("id", request.target_club_player_id)
-      .eq("club_id", request.to_club_id),
-    supabase
-      .from("poach_requests")
-      .update({ resolved_at: now, status: "accepted" })
-      .eq("id", request.id)
-      .eq("status", "open"),
-  ]);
-  const mutationError = mutationResults.find((result) => result.error)?.error;
-  if (mutationError) {
-    throw mutationError;
-  }
-
-  await syncClubSquadCache(getDb(), [request.from_club_id, request.to_club_id]);
-
-  const { error: transactionError } = await supabase.from("transactions").insert([
-    {
-      amount: -Number(request.cash_amount),
-      club_id: request.from_club_id,
-      game_id: gameId,
-      metadata: { poach_request_id: request.id, role: "buyer", target_club_player_id: request.target_club_player_id },
-      reason: "manager_transfer",
-    },
-    {
-      amount: Number(request.cash_amount),
-      club_id: request.to_club_id,
-      game_id: gameId,
-      metadata: { poach_request_id: request.id, role: "seller", target_club_player_id: request.target_club_player_id },
-      reason: "manager_transfer",
-    },
-  ]);
-  if (transactionError) {
-    throw transactionError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=transfer`);
 }
 
 export async function declinePoachRequestAction(formData: FormData) {
-  const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const requestId = String(formData.get("request_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !requestId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const [{ game, ownClub }, request] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getPoachRequestForAction(supabase, requestId, gameId),
-  ]);
-
-  if (!request || request.status !== "open" || request.to_club_id !== ownClub.id) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const now = new Date().toISOString();
-  const unavailableUntilSeason = getPoachUnavailableSeason(seasonNumber);
-  const mutationResults = await Promise.all([
-    supabase
-      .from("club_players")
-      .update({
-        current_zone: "bench",
-        lineup_slot: null,
-        unavailable_until_season: unavailableUntilSeason,
-      })
-      .eq("id", request.target_club_player_id)
-      .eq("club_id", request.to_club_id),
-    supabase
-      .from("poach_requests")
-      .update({ resolved_at: now, status: "declined" })
-      .eq("id", request.id)
-      .eq("status", "open"),
-  ]);
-  const mutationError = mutationResults.find((result) => result.error)?.error;
-  if (mutationError) {
-    throw mutationError;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
-  redirect(`/games/${roomCode}?view=transfer`);
+  await closePoachRequestFromForm(formData, "declined");
 }
 
 export async function cancelPoachRequestAction(formData: FormData) {
+  await closePoachRequestFromForm(formData, "cancelled");
+}
+
+async function closePoachRequestFromForm(formData: FormData, status: "declined" | "cancelled") {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const requestId = String(formData.get("request_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !requestId || !supabase) {
-    redirect(`/games/${roomCode}?view=transfer`);
+  const [gameId, roomCode, requestId] = formFields(formData, "game_id", "room_code", "request_id");
+  if (userId && gameId && roomCode && requestId && (await closePoachRequest(getDb(), { gameId, userId, requestId, status })).ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const [{ ownClub }, request] = await Promise.all([
-    getGameClubContext(supabase, gameId, userId),
-    getPoachRequestForAction(supabase, requestId, gameId),
-  ]);
-
-  if (!request || request.status !== "open" || request.from_club_id !== ownClub.id) {
-    redirect(`/games/${roomCode}?view=transfer`);
-  }
-
-  const now = new Date().toISOString();
-  const { error } = await supabase
-    .from("poach_requests")
-    .update({ resolved_at: now, status: "cancelled" })
-    .eq("id", request.id)
-    .eq("status", "open");
-
-  if (error) {
-    throw error;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=transfer`);
 }
 
@@ -2410,7 +1378,7 @@ export async function advancePhaseAction(formData: FormData) {
   }
 
   if (nextPhase === "season" || nextPhase === "prematch" || nextPhase === "match") {
-    await expireOpenTransferOffers(supabase, gameId, Number(game.settings?.seasonNumber ?? 1));
+    await expireOpenTransferOffers(getDb(), gameId, Number(game.settings?.seasonNumber ?? 1));
   }
 
   if (shouldPromoteOffseasonEffectsOnPhaseAdvance(game.phase, nextPhase)) {
@@ -5008,206 +3976,6 @@ async function getGameClubContext(supabase: SupabaseServiceClient, gameId: strin
   }
 
   return { clubs: clubs ?? [], game, ownClub };
-}
-
-async function getPlayerSaleCount(supabase: SupabaseServiceClient, gameId: string, clubId: string, seasonNumber: number) {
-  const { count, error } = await supabase
-    .from("transactions")
-    .select("id", { count: "exact", head: true })
-    .eq("game_id", gameId)
-    .eq("club_id", clubId)
-    .eq("reason", "player_sale")
-    .contains("metadata", { season_number: seasonNumber });
-
-  if (error) {
-    throw error;
-  }
-
-  return count ?? 0;
-}
-
-type TransferOfferActionRow = {
-  cash_amount: number | string;
-  created_by_club_id?: string | null;
-  from_club_id: string;
-  game_id: string;
-  id: string;
-  offered_club_player_id?: string | null;
-  offered_player_id?: string | null;
-  parent_offer_id?: string | null;
-  responder_club_id?: string | null;
-  season_number: number;
-  status: "accepted" | "cancelled" | "countered" | "declined" | "expired" | "open";
-  target_club_player_id: string;
-  target_player_id: string;
-  to_club_id: string;
-};
-
-async function getTransferOfferForAction(supabase: SupabaseServiceClient, offerId: string, gameId: string) {
-  const { data, error } = await supabase
-    .from("transfer_offers")
-    .select(
-      "id, game_id, season_number, parent_offer_id, created_by_club_id, responder_club_id, from_club_id, to_club_id, target_club_player_id, target_player_id, offered_club_player_id, offered_player_id, cash_amount, status",
-    )
-    .eq("id", offerId)
-    .eq("game_id", gameId)
-    .maybeSingle<TransferOfferActionRow>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
-}
-
-type PoachRequestActionRow = {
-  cash_amount: number | string;
-  from_club_id: string;
-  game_id: string;
-  id: string;
-  season_number: number;
-  status: "open" | "accepted" | "declined" | "cancelled";
-  target_club_player_id: string;
-  target_player_id: string;
-  to_club_id: string;
-};
-
-async function getPoachRequestForAction(supabase: SupabaseServiceClient, requestId: string, gameId: string) {
-  const { data, error } = await supabase
-    .from("poach_requests")
-    .select(
-      "id, game_id, season_number, from_club_id, to_club_id, target_club_player_id, target_player_id, cash_amount, status",
-    )
-    .eq("id", requestId)
-    .eq("game_id", gameId)
-    .maybeSingle<PoachRequestActionRow>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
-}
-
-async function getManagerTransferDepartureCount(
-  supabase: SupabaseServiceClient,
-  gameId: string,
-  clubId: string,
-  seasonNumber: number,
-) {
-  const { data, error } = await supabase
-    .from("transfer_offers")
-    .select("from_club_id, to_club_id, offered_club_player_id")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .eq("status", "accepted")
-    .or(`from_club_id.eq.${clubId},to_club_id.eq.${clubId}`)
-    .returns<Array<{ from_club_id: string; offered_club_player_id: string | null; to_club_id: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  return (data ?? []).reduce((count, row) => {
-    if (row.to_club_id === clubId) {
-      count += 1;
-    }
-    if (row.from_club_id === clubId && row.offered_club_player_id) {
-      count += 1;
-    }
-    return count;
-  }, 0);
-}
-
-async function isClubTransferBlocked(supabase: SupabaseServiceClient, clubId: string, phase: string) {
-  const pendingEffects = await getActivePendingEffects(getDb(), clubId);
-  return isOffseasonTransfersBlocked(pendingEffects, phase);
-}
-
-async function expireTransferOffer(supabase: SupabaseServiceClient, offerId: string) {
-  const { error } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("expired"))
-    .eq("id", offerId)
-    .eq("status", "open");
-
-  if (error) {
-    throw error;
-  }
-}
-
-async function expireCompetingTransferOffers(
-  supabase: SupabaseServiceClient,
-  params: {
-    acceptedOfferId: string;
-    clubPlayerIds: string[];
-    gameId: string;
-    seasonNumber: number;
-  },
-) {
-  if (params.clubPlayerIds.length === 0) {
-    return;
-  }
-
-  const { data, error } = await supabase
-    .from("transfer_offers")
-    .select("id, offered_club_player_id, target_club_player_id")
-    .eq("game_id", params.gameId)
-    .eq("season_number", params.seasonNumber)
-    .eq("status", "open")
-    .neq("id", params.acceptedOfferId)
-    .returns<Array<{ id: string; offered_club_player_id: string | null; target_club_player_id: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  const movedIds = new Set(params.clubPlayerIds);
-  const competingIds = (data ?? [])
-    .filter((row) => movedIds.has(row.target_club_player_id) || (row.offered_club_player_id && movedIds.has(row.offered_club_player_id)))
-    .map((row) => row.id);
-
-  if (competingIds.length === 0) {
-    return;
-  }
-
-  const { error: updateError } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("expired"))
-    .in("id", competingIds)
-    .eq("status", "open");
-
-  if (updateError) {
-    throw updateError;
-  }
-}
-
-async function expireOpenTransferOffers(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  const { error } = await supabase
-    .from("transfer_offers")
-    .update(buildTransferOfferClosePayload("expired"))
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .eq("status", "open");
-
-  if (error) {
-    throw error;
-  }
-}
-
-function buildManagerTransferMetadata(offer: TransferOfferActionRow, role: "buyer" | "seller") {
-  return {
-    cash_amount: Number(offer.cash_amount),
-    from_club_id: offer.from_club_id,
-    offered_club_player_id: offer.offered_club_player_id ?? null,
-    offered_player_id: offer.offered_player_id ?? null,
-    role,
-    season_number: offer.season_number,
-    target_club_player_id: offer.target_club_player_id,
-    target_player_id: offer.target_player_id,
-    to_club_id: offer.to_club_id,
-    transfer_offer_id: offer.id,
-  };
 }
 
 async function getDeadlineAuctions(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {

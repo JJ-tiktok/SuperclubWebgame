@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { refreshOffseasonScoutingSnapshot } from "@/lib/lobby/scouting-server";
 import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
-import { cancelOpenSwapTransferOffersForClubPlayer } from "@/lib/lobby/transfers";
+import { cancelOpenSwapTransferOffersForClubPlayer } from "@/lib/lobby/transfers-server";
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubStatusDelta, normalizeClubStatus, resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import { resolvePendingEffectSeasonNumber } from "@/lib/lobby/offseason-pending-effects";
@@ -462,7 +462,7 @@ export async function applyImmediateEffect(
       }));
 
       for (const id of selectedIds) {
-        await cancelOpenSwapTransferOffersForClubPlayer(supabase, id, "expired");
+        await cancelOpenSwapTransferOffersForClubPlayer(getDb(), id, "expired");
       }
 
       await supabase.from("club_players").delete().in("id", selectedIds);

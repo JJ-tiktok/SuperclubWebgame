@@ -468,32 +468,22 @@ export async function snapshotSeasonStartSquadStars(supabase: ServiceClient, gam
 }
 
 export async function recordQualifiedTransferSale(
-  supabase: ServiceClient,
+  db: Queryable,
   clubId: string,
   salePrice: number,
   purchasePrice: number | null | undefined,
   playerMetadata: Record<string, unknown> | null | undefined,
 ) {
-  if (isNlzOriginPlayer(playerMetadata)) {
+  if (isNlzOriginPlayer(playerMetadata) || !isQualifiedTransferProfit(salePrice, purchasePrice)) {
     return;
   }
 
-  if (!isQualifiedTransferProfit(salePrice, purchasePrice)) {
-    return;
+  const [club] = await db.select({ prestige_state: clubs.prestige_state }).from(clubs).where(eq(clubs.id, clubId));
+  if (!club) {
+    throw new Error("Club nicht gefunden.");
   }
-
-  const { data: club, error } = await supabase
-    .from("clubs")
-    .select("prestige_state")
-    .eq("id", clubId)
-    .single<{ prestige_state: Record<string, unknown> }>();
-
-  if (error) {
-    throw error;
-  }
-
   const state = incrementQualifiedTransferSales(normalizePrestigeState(club.prestige_state));
-  await updateClubPrestigeState(supabase, clubId, state);
+  await db.update(clubs).set({ prestige_state: state }).where(eq(clubs.id, clubId));
 }
 
 async function evaluatePhilosophyFulfillment(params: {

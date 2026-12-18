@@ -1,3 +1,19 @@
+import { and, asc, eq, ne } from "drizzle-orm";
+import type { Database, Queryable } from "@/db/client";
+import { adjustClubMoney, withGameTx } from "@/db/game-tx";
+import {
+  clubPlayers,
+  clubs,
+  continentalCpuTeams,
+  continentalFixtures,
+  continentalParticipants,
+  continentalTournaments,
+  games,
+  matchNews,
+  players,
+  seasonParticipants,
+  seasonStandings,
+} from "@/db/schema";
 import {
   assignContinentalCpuSlots,
   buildNextRoundFixtures,
@@ -6,6 +22,7 @@ import {
   CONTINENTAL_LINEUPS_BY_TIER,
   CONTINENTAL_PRIZE_WINNER,
   getEliminationPrizeHeadline,
+  getNextContinentalRound,
   getPrizeForEliminationRound,
   isContinentalFinalRound,
   isContinentalQualified,
@@ -15,24 +32,20 @@ import {
   type ContinentalRound,
 } from "@/lib/lobby/continental-cup";
 import { resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
-import { calculateLineupPower, type CaptainBoost } from "@/lib/lobby/lineup-power";
+import { calculateLineupPower, type CaptainBoost, type StaffEffectInput } from "@/lib/lobby/lineup-power";
 import { areArchetypesEnabled, normalizeApplicablePlayerArchetype } from "@/lib/lobby/archetypes";
 import { buildLineupSnapshotFromPlayers, type LineupSnapshotClubPlayerRow } from "@/lib/lobby/lineup-snapshot";
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { getMatchPointsMode, resolveFixture, type FixtureSideInput } from "@/lib/lobby/season";
 import type { LobbyGame, SeasonStandingSnapshot } from "@/lib/lobby/types";
-import type { SupabaseServiceClient } from "@/app/games/actions/_shared";
-import { and, asc, eq } from "drizzle-orm";
-import type { Queryable } from "@/db/client";
-import {
-  clubs,
-  continentalCpuTeams,
-  continentalFixtures,
-  continentalParticipants,
-  continentalTournaments,
-  seasonParticipants,
-  seasonStandings,
-} from "@/db/schema";
+import { touchGameSave } from "./game-context";
+import { loadClubStaffEffects } from "./staff-effects";
+
+/**
+ * The continental cup: draw at the start of the cup phase, cup matches and
+ * rounds. Every player action runs in one locked transaction, so a match is
+ * played and its prizes are paid exactly once.
+ */
 
 export type ContinentalParticipantRow = {
   id: string;
@@ -62,103 +75,6 @@ export type ContinentalFixtureRow = {
   status: "scheduled" | "completed";
   winner_participant_id: string | null;
 };
-
-export const FIXTURE_SELECT =
-  "id, tournament_id, round, match_index, home_participant_id, away_participant_id, home_continental_cpu_lineup_id, away_continental_cpu_lineup_id, home_cpu_formation_index, away_cpu_formation_index, home_lineup_locked, away_lineup_locked, home_locked_def, home_locked_mid, home_locked_att, away_locked_def, away_locked_mid, away_locked_att, status, match_state, winner_participant_id";
-
-type ClubPlayerRow = {
-  id: string;
-  custom_name?: string | null;
-  current_stars: number | string;
-  current_zone: string;
-  lineup_slot: number | null;
-  injured?: boolean;
-  player: {
-    attacker_archetype?: string | null;
-    chemistry_left?: boolean | null;
-    chemistry_right?: boolean | null;
-    defender_archetype?: string | null;
-    display_name?: string | null;
-    position?: string | null;
-    eligible_positions?: string[] | null;
-  } | null;
-};
-
-type StaffEffect = { type: string; zone?: string; stars?: number };
-
-function extractStaffEffects(
-  staffData: Array<{ staff_card: unknown }> | null | undefined,
-): StaffEffect[] {
-  return (staffData ?? []).flatMap((entry) => {
-    const raw = entry.staff_card;
-    const card = (Array.isArray(raw) ? raw[0] : raw) as { effects?: StaffEffect[] } | null;
-    return card?.effects ?? [];
-  });
-}
-
-function mapClubPlayersToLineupInput(players: ClubPlayerRow[]) {
-  return players.map((row) => {
-    const player = row.player;
-    return {
-      id: row.id,
-      chemistry_left: player?.chemistry_left,
-      chemistry_right: player?.chemistry_right,
-      current_stars: row.current_stars,
-      current_zone: row.current_zone,
-      lineup_slot: row.lineup_slot,
-      position: player?.position,
-      positions: player?.eligible_positions?.length
-        ? player.eligible_positions
-        : player?.position
-          ? [player.position]
-          : undefined,
-    };
-  });
-}
-
-export async function touchGameSave(supabase: SupabaseServiceClient, gameId: string, userId: string) {
-  await supabase
-    .from("games")
-    .update({ last_saved_at: new Date().toISOString(), last_saved_by_clerk_user_id: userId })
-    .eq("id", gameId);
-}
-
-async function loadClubCaptain(supabase: SupabaseServiceClient, clubId: string): Promise<CaptainBoost | null> {
-  const { data } = await supabase
-    .from("clubs")
-    .select("captain_club_player_id, captain_boost_rank")
-    .eq("id", clubId)
-    .maybeSingle<{ captain_club_player_id: string | null; captain_boost_rank: number | null }>();
-  if (!data?.captain_club_player_id) return null;
-  return {
-    clubPlayerId: data.captain_club_player_id,
-    boost: Math.max(0, Math.trunc(Number(data.captain_boost_rank ?? 0))),
-  };
-}
-
-async function loadClubLineupPower(supabase: SupabaseServiceClient, clubId: string) {
-  const [{ data: playerData }, { data: staffData }] = await Promise.all([
-    supabase
-      .from("club_players")
-      .select("id, current_stars, current_zone, lineup_slot, injured, player:players(chemistry_left, chemistry_right, position, eligible_positions)")
-      .eq("club_id", clubId)
-      .neq("current_zone", "bench")
-      .eq("injured", false),
-    supabase.from("club_staff").select("staff_card:staff_cards(effects)").eq("club_id", clubId),
-  ]);
-
-  const captain = await loadClubCaptain(supabase, clubId);
-  return calculateLineupPower(
-    mapClubPlayersToLineupInput((playerData ?? []) as ClubPlayerRow[]),
-    extractStaffEffects(staffData),
-    captain,
-  );
-}
-
-export async function computeClubLockedPower(supabase: SupabaseServiceClient, clubId: string) {
-  const powers = await loadClubLineupPower(supabase, clubId);
-  return { DEF: powers.DEF.total, MID: powers.MID.total, ATT: powers.ATT.total };
-}
 
 async function loadSeasonStandingsForContinental(db: Queryable, gameId: string, seasonNumber: number): Promise<SeasonStandingSnapshot[]> {
   const rows = await db
@@ -298,19 +214,40 @@ export async function ensureContinentalTournament(db: Queryable, gameId: string,
   return tournament.id;
 }
 
-export async function getContinentalParticipants(
-  supabase: SupabaseServiceClient,
-  tournamentId: string,
-): Promise<Map<string, ContinentalParticipantRow>> {
-  const { data, error } = await supabase
-    .from("continental_participants")
-    .select(
-      "id, tournament_id, kind, club_id, continental_cpu_team_id, display_name, bracket_seed, eliminated_round, cpu_strength_tier",
-    )
-    .eq("tournament_id", tournamentId);
-  if (error) throw error;
-  return new Map((data ?? []).map((participant) => [participant.id as string, participant as ContinentalParticipantRow]));
+export async function getContinentalParticipants(db: Queryable, tournamentId: string): Promise<Map<string, ContinentalParticipantRow>> {
+  const rows = await db
+    .select({
+      id: continentalParticipants.id,
+      tournament_id: continentalParticipants.tournament_id,
+      kind: continentalParticipants.kind,
+      club_id: continentalParticipants.club_id,
+      continental_cpu_team_id: continentalParticipants.continental_cpu_team_id,
+      display_name: continentalParticipants.display_name,
+      bracket_seed: continentalParticipants.bracket_seed,
+      eliminated_round: continentalParticipants.eliminated_round,
+      cpu_strength_tier: continentalParticipants.cpu_strength_tier,
+    })
+    .from(continentalParticipants)
+    .where(eq(continentalParticipants.tournament_id, tournamentId));
+  return new Map(rows.map((row) => [row.id, row as ContinentalParticipantRow]));
 }
+
+const FIXTURE_COLUMNS = {
+  id: continentalFixtures.id,
+  tournament_id: continentalFixtures.tournament_id,
+  round: continentalFixtures.round,
+  match_index: continentalFixtures.match_index,
+  home_participant_id: continentalFixtures.home_participant_id,
+  away_participant_id: continentalFixtures.away_participant_id,
+  home_continental_cpu_lineup_id: continentalFixtures.home_continental_cpu_lineup_id,
+  away_continental_cpu_lineup_id: continentalFixtures.away_continental_cpu_lineup_id,
+  home_cpu_formation_index: continentalFixtures.home_cpu_formation_index,
+  away_cpu_formation_index: continentalFixtures.away_cpu_formation_index,
+  home_lineup_locked: continentalFixtures.home_lineup_locked,
+  away_lineup_locked: continentalFixtures.away_lineup_locked,
+  status: continentalFixtures.status,
+  winner_participant_id: continentalFixtures.winner_participant_id,
+};
 
 function getCpuPowersFromParticipant(participant: ContinentalParticipantRow, formationIndex: number | null) {
   if (!participant.cpu_strength_tier) {
@@ -321,114 +258,125 @@ function getCpuPowersFromParticipant(participant: ContinentalParticipantRow, for
   if (!lineup) {
     throw new Error(`Missing continental lineup for tier ${participant.cpu_strength_tier}.`);
   }
-  return {
-    ATT: lineup.att,
-    DEF: lineup.def,
-    MID: lineup.mid,
-    display_name: lineup.display_name,
-  };
+  return { ATT: lineup.att, DEF: lineup.def, MID: lineup.mid };
+}
+
+/** Current lineup strength of a human club (starters without injured players, staff, captain). */
+async function buildHumanSide(db: Queryable, clubId: string) {
+  const [squad, staffEffects, [captainRow]] = await Promise.all([
+    db
+      .select({
+        id: clubPlayers.id,
+        custom_name: clubPlayers.custom_name,
+        current_stars: clubPlayers.current_stars,
+        current_zone: clubPlayers.current_zone,
+        lineup_slot: clubPlayers.lineup_slot,
+        attacker_archetype: players.attacker_archetype,
+        chemistry_left: players.chemistry_left,
+        chemistry_right: players.chemistry_right,
+        defender_archetype: players.defender_archetype,
+        display_name: players.display_name,
+        position: players.position,
+        eligible_positions: players.eligible_positions,
+      })
+      .from(clubPlayers)
+      .innerJoin(players, eq(players.id, clubPlayers.player_id))
+      .where(and(eq(clubPlayers.club_id, clubId), ne(clubPlayers.current_zone, "bench"), eq(clubPlayers.injured, false))),
+    loadClubStaffEffects(db, clubId),
+    db.select({ captain_club_player_id: clubs.captain_club_player_id, captain_boost_rank: clubs.captain_boost_rank }).from(clubs).where(eq(clubs.id, clubId)),
+  ]);
+
+  const captain: CaptainBoost | null = captainRow?.captain_club_player_id
+    ? { clubPlayerId: captainRow.captain_club_player_id, boost: Math.max(0, Math.trunc(Number(captainRow.captain_boost_rank ?? 0))) }
+    : null;
+  const lineupInput = squad.map((row) => ({
+    id: row.id,
+    chemistry_left: row.chemistry_left,
+    chemistry_right: row.chemistry_right,
+    current_stars: row.current_stars,
+    current_zone: row.current_zone,
+    lineup_slot: row.lineup_slot,
+    position: row.position,
+    positions: row.eligible_positions?.length ? row.eligible_positions : row.position ? [row.position] : undefined,
+  }));
+  const powers = calculateLineupPower(lineupInput, staffEffects as StaffEffectInput[], captain);
+  return { squad, powers: { ATT: powers.ATT.total, DEF: powers.DEF.total, MID: powers.MID.total } };
 }
 
 async function buildContinentalFixtureSide(
+  db: Queryable,
   participant: ContinentalParticipantRow,
   formationIndex: number | null,
-  supabase?: SupabaseServiceClient,
 ): Promise<FixtureSideInput> {
   if (participant.kind === "cpu") {
-    const powers = getCpuPowersFromParticipant(participant, formationIndex);
     return {
       canReceiveEvents: false,
       clubId: null,
       lineup: { ATT: [], DEF: [], GK: [], MID: [] },
       participantId: participant.id,
-      powers: {
-        ATT: powers.ATT,
-        DEF: powers.DEF,
-        MID: powers.MID,
-      },
+      powers: getCpuPowersFromParticipant(participant, formationIndex),
       zone_players: [],
     };
   }
-
-  if (!participant.club_id || !supabase) {
+  if (!participant.club_id) {
     throw new Error("Human continental participant without club.");
   }
 
-  const [{ data: playerData }, { data: staffData }] = await Promise.all([
-    supabase
-      .from("club_players")
-      .select(
-        "id, custom_name, current_stars, current_zone, lineup_slot, player:players(attacker_archetype, chemistry_left, chemistry_right, defender_archetype, display_name, position, eligible_positions)",
-      )
-      .eq("club_id", participant.club_id)
-      .neq("current_zone", "bench")
-      .eq("injured", false),
-    supabase.from("club_staff").select("staff_card:staff_cards(effects)").eq("club_id", participant.club_id),
-  ]);
-
-  const staffEffects = extractStaffEffects(staffData);
-  const captain = await loadClubCaptain(supabase, participant.club_id);
-  const players = (playerData ?? []) as ClubPlayerRow[];
-  const powers = calculateLineupPower(mapClubPlayersToLineupInput(players), staffEffects, captain);
-
+  const { squad, powers } = await buildHumanSide(db, participant.club_id);
   return {
     canReceiveEvents: true,
     clubId: participant.club_id,
     lineup: { ATT: [], DEF: [], GK: [], MID: [] },
     participantId: participant.id,
-    powers: { ATT: powers.ATT.total, DEF: powers.DEF.total, MID: powers.MID.total },
-    zone_players: players
+    powers,
+    zone_players: squad
       .filter((row) => ["ATT", "DEF", "GK", "MID"].includes(String(row.current_zone)))
-      .map((row) => {
-        const player = row.player;
-        return {
-          attacker_archetype: normalizeApplicablePlayerArchetype(
-            player?.attacker_archetype,
-            player?.position,
-            player?.eligible_positions,
-          ),
-          current_stars: Number(row.current_stars ?? 0),
-          current_zone: row.current_zone as "ATT" | "DEF" | "GK" | "MID",
-          defender_archetype: normalizeApplicablePlayerArchetype(
-            player?.defender_archetype,
-            player?.position,
-            player?.eligible_positions,
-          ),
-          display_name: getClubPlayerDisplayNameFromRow({
-            custom_name: row.custom_name ?? null,
-            player,
-          }),
-          id: row.id,
-          lineup_slot: row.lineup_slot,
-          position: player?.position ?? null,
-        };
-      }),
+      .map((row) => ({
+        attacker_archetype: normalizeApplicablePlayerArchetype(row.attacker_archetype, row.position, row.eligible_positions),
+        current_stars: Number(row.current_stars ?? 0),
+        current_zone: row.current_zone as "ATT" | "DEF" | "GK" | "MID",
+        defender_archetype: normalizeApplicablePlayerArchetype(row.defender_archetype, row.position, row.eligible_positions),
+        display_name: getClubPlayerDisplayNameFromRow({ custom_name: row.custom_name ?? null, player: { display_name: row.display_name } }),
+        id: row.id,
+        lineup_slot: row.lineup_slot,
+        position: row.position ?? null,
+      })),
   };
 }
 
+async function loadLineupSnapshotPlayers(db: Queryable, clubId: string | null): Promise<LineupSnapshotClubPlayerRow[]> {
+  if (!clubId) return [];
+  const rows = await db
+    .select({
+      custom_name: clubPlayers.custom_name,
+      current_stars: clubPlayers.current_stars,
+      current_zone: clubPlayers.current_zone,
+      lineup_slot: clubPlayers.lineup_slot,
+      attacker_archetype: players.attacker_archetype,
+      defender_archetype: players.defender_archetype,
+      display_name: players.display_name,
+    })
+    .from(clubPlayers)
+    .innerJoin(players, eq(players.id, clubPlayers.player_id))
+    .where(and(eq(clubPlayers.club_id, clubId), ne(clubPlayers.current_zone, "bench")))
+    .orderBy(asc(clubPlayers.lineup_slot));
+  return rows.map(({ attacker_archetype, defender_archetype, display_name, ...row }) => ({
+    ...row,
+    player: { attacker_archetype, defender_archetype, display_name },
+  })) as LineupSnapshotClubPlayerRow[];
+}
+
 async function payContinentalEliminationPrize(
-  supabase: SupabaseServiceClient,
-  input: {
-    clubId: string;
-    eliminatedRound: number;
-    gameId: string;
-    seasonNumber: number;
-  },
+  db: Queryable,
+  input: { clubId: string; eliminatedRound: number; gameId: string; seasonNumber: number },
 ) {
   const prizeAmount = getPrizeForEliminationRound(input.eliminatedRound);
-  if (prizeAmount <= 0) {
-    return;
-  }
+  if (prizeAmount <= 0) return;
 
-  const { data: club } = await supabase.from("clubs").select("money").eq("id", input.clubId).single<{ money: number }>();
-  await supabase
-    .from("clubs")
-    .update({ money: Number(club?.money ?? 0) + prizeAmount })
-    .eq("id", input.clubId);
-  await supabase.from("transactions").insert({
-    game_id: input.gameId,
-    club_id: input.clubId,
-    amount: prizeAmount,
+  await adjustClubMoney(db, {
+    gameId: input.gameId,
+    clubId: input.clubId,
+    delta: prizeAmount,
     reason: "continental_cup_prize",
     metadata: {
       eliminated_round: input.eliminatedRound,
@@ -436,10 +384,9 @@ async function payContinentalEliminationPrize(
       season_number: input.seasonNumber,
     },
   });
-
   const headline = getEliminationPrizeHeadline(input.eliminatedRound);
   if (headline) {
-    await supabase.from("match_news").insert({
+    await db.insert(matchNews).values({
       game_id: input.gameId,
       club_id: input.clubId,
       category: "good_news",
@@ -449,48 +396,63 @@ async function payContinentalEliminationPrize(
   }
 }
 
-export async function finalizeContinentalTournament(
-  supabase: SupabaseServiceClient,
-  tournament: { id: string; game_id: string; season_number: number; prize_amount: number },
+type TournamentRow = { id: string; game_id: string; season_number: number; status: string; current_round: number };
+
+async function loadTournament(db: Queryable, tournamentId: string): Promise<TournamentRow | undefined> {
+  const [row] = await db
+    .select({
+      id: continentalTournaments.id,
+      game_id: continentalTournaments.game_id,
+      season_number: continentalTournaments.season_number,
+      status: continentalTournaments.status,
+      current_round: continentalTournaments.current_round,
+    })
+    .from(continentalTournaments)
+    .where(eq(continentalTournaments.id, tournamentId));
+  return row;
+}
+
+/** Winner's prize, tournament closed; only once (the status flips in the same statement). */
+async function finalizeContinentalTournament(
+  db: Queryable,
+  tournament: TournamentRow,
   winnerParticipantId: string,
   participants: Map<string, ContinentalParticipantRow>,
   userId: string,
 ) {
-  const winner = participants.get(winnerParticipantId);
-  const winnerClubId = winner?.club_id ?? null;
+  const winnerClubId = participants.get(winnerParticipantId)?.club_id ?? null;
+  const closed = await db
+    .update(continentalTournaments)
+    .set({ status: "completed", winner_club_id: winnerClubId, current_round: 2 })
+    .where(and(eq(continentalTournaments.id, tournament.id), ne(continentalTournaments.status, "completed")))
+    .returning({ id: continentalTournaments.id });
+  if (closed.length === 0) return;
+
   if (winnerClubId) {
-    const { data: club } = await supabase.from("clubs").select("money").eq("id", winnerClubId).single<{ money: number }>();
-    await supabase
-      .from("clubs")
-      .update({ money: Number(club?.money ?? 0) + CONTINENTAL_PRIZE_WINNER })
-      .eq("id", winnerClubId);
-    await supabase.from("transactions").insert({
-      game_id: tournament.game_id,
-      club_id: winnerClubId,
-      amount: CONTINENTAL_PRIZE_WINNER,
+    await adjustClubMoney(db, {
+      gameId: tournament.game_id,
+      clubId: winnerClubId,
+      delta: CONTINENTAL_PRIZE_WINNER,
       reason: "continental_cup_prize",
       metadata: { milestone: "winner", season_number: tournament.season_number },
     });
   }
-  await supabase
-    .from("continental_tournaments")
-    .update({ status: "completed", winner_club_id: winnerClubId, current_round: 2 })
-    .eq("id", tournament.id);
-  await supabase.from("match_news").insert({
+  await db.insert(matchNews).values({
     game_id: tournament.game_id,
     club_id: winnerClubId,
     category: "good_news",
     headline: "Continental Cup gewonnen!",
     detail: `+${Math.round(CONTINENTAL_PRIZE_WINNER / 1_000_000)}M Prämie`,
   });
-  await touchGameSave(supabase, tournament.game_id, userId);
+  await touchGameSave(db, tournament.game_id, userId);
 }
 
-export async function resolveContinentalFixtureServer(
-  supabase: SupabaseServiceClient,
+/** Plays one cup match; does nothing if it was already played. */
+async function resolveContinentalFixtureServer(
+  db: Queryable,
   fixture: ContinentalFixtureRow,
   participants: Map<string, ContinentalParticipantRow>,
-  game: LobbyGame,
+  game: Pick<LobbyGame, "settings">,
   userId: string,
 ) {
   const home = participants.get(fixture.home_participant_id);
@@ -500,57 +462,32 @@ export async function resolveContinentalFixtureServer(
   }
 
   const [homeSide, awaySide] = await Promise.all([
-    buildContinentalFixtureSide(home, fixture.home_cpu_formation_index, supabase),
-    buildContinentalFixtureSide(away, fixture.away_cpu_formation_index, supabase),
+    buildContinentalFixtureSide(db, home, fixture.home_cpu_formation_index),
+    buildContinentalFixtureSide(db, away, fixture.away_cpu_formation_index),
   ]);
-
   const resolution = resolveFixture({
     archetypesEnabled: areArchetypesEnabled(game.settings),
     away: awaySide,
     home: homeSide,
     matchPointsMode: getMatchPointsMode(game.settings),
   });
-
   const winnerParticipantId =
     resolution.home_match_points > resolution.away_match_points
       ? home.id
       : resolution.away_match_points > resolution.home_match_points
         ? away.id
         : homeSide.participantId;
+  const loser = winnerParticipantId === home.id ? away : home;
 
-  const loserId = winnerParticipantId === home.id ? away.id : home.id;
-  const loser = participants.get(loserId);
-
-  const emptyLineupPlayers = Promise.resolve({ data: [] as LineupSnapshotClubPlayerRow[] });
   const [homePlayers, awayPlayers] = await Promise.all([
-    home.club_id
-      ? supabase
-          .from("club_players")
-          .select("custom_name, current_stars, current_zone, lineup_slot, player:players(attacker_archetype, defender_archetype, display_name)")
-          .eq("club_id", home.club_id)
-          .neq("current_zone", "bench")
-          .order("lineup_slot", { ascending: true })
-          .returns<LineupSnapshotClubPlayerRow[]>()
-      : emptyLineupPlayers,
-    away.club_id
-      ? supabase
-          .from("club_players")
-          .select("custom_name, current_stars, current_zone, lineup_slot, player:players(attacker_archetype, defender_archetype, display_name)")
-          .eq("club_id", away.club_id)
-          .neq("current_zone", "bench")
-          .order("lineup_slot", { ascending: true })
-          .returns<LineupSnapshotClubPlayerRow[]>()
-      : emptyLineupPlayers,
+    loadLineupSnapshotPlayers(db, home.club_id),
+    loadLineupSnapshotPlayers(db, away.club_id),
   ]);
+  const lineupSnapshot = { away: buildLineupSnapshotFromPlayers(awayPlayers), home: buildLineupSnapshotFromPlayers(homePlayers) };
 
-  const lineupSnapshot = {
-    away: buildLineupSnapshotFromPlayers(awayPlayers.data ?? []),
-    home: buildLineupSnapshotFromPlayers(homePlayers.data ?? []),
-  };
-
-  await supabase
-    .from("continental_fixtures")
-    .update({
+  const claimed = await db
+    .update(continentalFixtures)
+    .set({
       away_score: resolution.away_match_points,
       away_third_points: resolution.away_third_points,
       completed_at: new Date().toISOString(),
@@ -561,64 +498,204 @@ export async function resolveContinentalFixtureServer(
       match_state: "completed",
       winner_participant_id: winnerParticipantId,
     })
-    .eq("id", fixture.id);
+    .where(and(eq(continentalFixtures.id, fixture.id), ne(continentalFixtures.status, "completed")))
+    .returning({ id: continentalFixtures.id });
+  if (claimed.length === 0) return;
 
-  await supabase
-    .from("continental_participants")
-    .update({ eliminated_round: fixture.round })
-    .eq("id", loserId);
+  await db.update(continentalParticipants).set({ eliminated_round: fixture.round }).where(eq(continentalParticipants.id, loser.id));
 
-  const { data: tournament } = await supabase
-    .from("continental_tournaments")
-    .select("id, game_id, season_number, current_round, status, prize_amount")
-    .eq("id", fixture.tournament_id)
-    .single<{
-      id: string;
-      game_id: string;
-      season_number: number;
-      current_round: number;
-      status: string;
-      prize_amount: number;
-    }>();
-
-  if (loser?.kind === "human" && loser.club_id && tournament) {
-    await payContinentalEliminationPrize(supabase, {
+  const tournament = await loadTournament(db, fixture.tournament_id);
+  if (!tournament) return;
+  if (loser.kind === "human" && loser.club_id) {
+    await payContinentalEliminationPrize(db, {
       clubId: loser.club_id,
       eliminatedRound: fixture.round,
       gameId: tournament.game_id,
       seasonNumber: tournament.season_number,
     });
   }
-
-  if (tournament && isContinentalFinalRound(fixture.round)) {
-    await finalizeContinentalTournament(supabase, tournament, winnerParticipantId, participants, userId);
+  if (isContinentalFinalRound(fixture.round)) {
+    await finalizeContinentalTournament(db, tournament, winnerParticipantId, participants, userId);
     return;
   }
-
-  await touchGameSave(supabase, tournament!.game_id, userId);
+  await touchGameSave(db, tournament.game_id, userId);
 }
 
-export async function autoSimulateContinentalCpuFixtures(
-  supabase: SupabaseServiceClient,
-  tournamentId: string,
-  game: LobbyGame,
-  userId: string,
-) {
-  const participants = await getContinentalParticipants(supabase, tournamentId);
-  const { data: pending } = await supabase
-    .from("continental_fixtures")
-    .select(`${FIXTURE_SELECT}`)
-    .eq("tournament_id", tournamentId)
-    .eq("status", "scheduled");
-  if (!pending?.length) return;
+async function autoSimulateContinentalCpuFixtures(db: Queryable, tournamentId: string, game: Pick<LobbyGame, "settings">, userId: string) {
+  const participants = await getContinentalParticipants(db, tournamentId);
+  const pending = (await db
+    .select(FIXTURE_COLUMNS)
+    .from(continentalFixtures)
+    .where(and(eq(continentalFixtures.tournament_id, tournamentId), eq(continentalFixtures.status, "scheduled")))
+    .orderBy(asc(continentalFixtures.round), asc(continentalFixtures.match_index))) as ContinentalFixtureRow[];
 
-  for (const fixture of pending as ContinentalFixtureRow[]) {
+  for (const fixture of pending) {
     const home = participants.get(fixture.home_participant_id);
     const away = participants.get(fixture.away_participant_id);
     if (home?.kind === "cpu" && away?.kind === "cpu") {
-      await resolveContinentalFixtureServer(supabase, fixture, participants, game, userId);
+      await resolveContinentalFixtureServer(db, fixture, participants, game, userId);
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Player actions (each one locked transaction)
+// ---------------------------------------------------------------------------
+
+async function loadCupGame(db: Queryable, gameId: string) {
+  const [game] = await db
+    .select({ id: games.id, phase: games.phase, host_clerk_user_id: games.host_clerk_user_id, settings: games.settings })
+    .from(games)
+    .where(eq(games.id, gameId));
+  return game ? { ...game, settings: game.settings as LobbyGame["settings"] } : undefined;
+}
+
+async function loadFixture(db: Queryable, fixtureId: string) {
+  const [fixture] = await db.select(FIXTURE_COLUMNS).from(continentalFixtures).where(eq(continentalFixtures.id, fixtureId));
+  return fixture as ContinentalFixtureRow | undefined;
+}
+
+async function ownClubId(db: Queryable, gameId: string, userId: string) {
+  const [club] = await db.select({ id: clubs.id }).from(clubs).where(and(eq(clubs.game_id, gameId), eq(clubs.clerk_user_id, userId)));
+  return club?.id;
+}
+
+/** Host: draws the cup now (normally the phase change does it). */
+export async function initializeContinentalCup(db: Database, params: { gameId: string; userId: string }): Promise<boolean> {
+  return withGameTx(db, params.gameId, async (tx) => {
+    const game = await loadCupGame(tx, params.gameId);
+    if (!game || game.host_clerk_user_id !== params.userId) return false;
+    return (await ensureContinentalTournament(tx, params.gameId, Number(game.settings?.seasonNumber ?? 1))) !== null;
+  });
+}
+
+/** Freezes the strength of the player's own lineup for their cup match. */
+export async function lockContinentalLineup(db: Database, params: { gameId: string; userId: string; fixtureId: string }): Promise<boolean> {
+  const { gameId, userId, fixtureId } = params;
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadCupGame(tx, gameId);
+    const clubId = await ownClubId(tx, gameId, userId);
+    const fixture = await loadFixture(tx, fixtureId);
+    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed") return false;
+    const tournament = await loadTournament(tx, fixture.tournament_id);
+    if (tournament?.game_id !== gameId) return false;
+
+    const participants = await getContinentalParticipants(tx, fixture.tournament_id);
+    const side =
+      participants.get(fixture.home_participant_id)?.club_id === clubId
+        ? "home"
+        : participants.get(fixture.away_participant_id)?.club_id === clubId
+          ? "away"
+          : null;
+    if (!side) return false;
+
+    const { powers } = await buildHumanSide(tx, clubId);
+    await tx
+      .update(continentalFixtures)
+      .set(
+        side === "home"
+          ? { home_lineup_locked: true, home_locked_def: powers.DEF, home_locked_mid: powers.MID, home_locked_att: powers.ATT }
+          : { away_lineup_locked: true, away_locked_def: powers.DEF, away_locked_mid: powers.MID, away_locked_att: powers.ATT },
+      )
+      .where(eq(continentalFixtures.id, fixtureId));
+    await touchGameSave(tx, gameId, userId);
+    return true;
+  });
+}
+
+/**
+ * Plays a cup match. Against the CPU the involved player may do it; CPU vs CPU and
+ * human vs human only the host. Both human lineups must be locked.
+ */
+export async function resolveContinentalFixtureByUser(
+  db: Database,
+  params: { gameId: string; userId: string; fixtureId: string },
+): Promise<boolean> {
+  const { gameId, userId, fixtureId } = params;
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadCupGame(tx, gameId);
+    const clubId = await ownClubId(tx, gameId, userId);
+    const fixture = await loadFixture(tx, fixtureId);
+    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed") return false;
+    const tournament = await loadTournament(tx, fixture.tournament_id);
+    if (tournament?.game_id !== gameId) return false;
+
+    const participants = await getContinentalParticipants(tx, fixture.tournament_id);
+    const home = participants.get(fixture.home_participant_id);
+    const away = participants.get(fixture.away_participant_id);
+    if (!home || !away) return false;
+    const homeHuman = home.kind === "human";
+    const awayHuman = away.kind === "human";
+    const ownSide = home.club_id === clubId || away.club_id === clubId;
+    const isHost = game.host_clerk_user_id === userId;
+    const canResolve = (ownSide && (!homeHuman || !awayHuman)) || (homeHuman === awayHuman && isHost);
+    if (!canResolve) return false;
+    if ((homeHuman && !fixture.home_lineup_locked) || (awayHuman && !fixture.away_lineup_locked)) return false;
+
+    await resolveContinentalFixtureServer(tx, fixture, participants, game, userId);
+    await autoSimulateContinentalCpuFixtures(tx, fixture.tournament_id, game, userId);
+    return true;
+  });
+}
+
+/** Host: once a round is played, draws the next one (or closes the final). */
+export async function advanceContinentalRound(db: Database, params: { gameId: string; userId: string }): Promise<boolean> {
+  const { gameId, userId } = params;
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadCupGame(tx, gameId);
+    if (!game || game.host_clerk_user_id !== userId || game.phase !== "champions_league") return false;
+
+    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
+    const [tournamentRef] = await tx
+      .select({ id: continentalTournaments.id })
+      .from(continentalTournaments)
+      .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
+    const tournament = tournamentRef ? await loadTournament(tx, tournamentRef.id) : undefined;
+    if (!tournament || tournament.status === "completed") return false;
+
+    const currentRound = tournament.current_round as ContinentalRound;
+    const roundFixtures = await tx
+      .select({ status: continentalFixtures.status, winner_participant_id: continentalFixtures.winner_participant_id })
+      .from(continentalFixtures)
+      .where(and(eq(continentalFixtures.tournament_id, tournament.id), eq(continentalFixtures.round, currentRound)))
+      .orderBy(asc(continentalFixtures.match_index));
+    if (roundFixtures.some((fixture) => fixture.status !== "completed")) {
+      await autoSimulateContinentalCpuFixtures(tx, tournament.id, game, userId);
+      return false;
+    }
+
+    const winners = roundFixtures.map((fixture) => fixture.winner_participant_id as string);
+    const participants = await getContinentalParticipants(tx, tournament.id);
+    const nextRound = getNextContinentalRound(currentRound);
+    if (!nextRound) {
+      if (isContinentalFinalRound(currentRound) && winners.length === 1) {
+        await finalizeContinentalTournament(tx, tournament, winners[0], participants, userId);
+      }
+      return true;
+    }
+
+    await tx.insert(continentalFixtures).values(
+      buildNextRoundFixtures(currentRound, winners).map((pair) => {
+        const home = participants.get(pair.home_participant_id);
+        const away = participants.get(pair.away_participant_id);
+        return {
+          tournament_id: tournament.id,
+          round: pair.round,
+          match_index: pair.match_index,
+          home_participant_id: pair.home_participant_id,
+          away_participant_id: pair.away_participant_id,
+          home_cpu_formation_index: home?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
+          away_cpu_formation_index: away?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
+          home_lineup_locked: home?.kind === "cpu",
+          away_lineup_locked: away?.kind === "cpu",
+        };
+      }),
+    );
+    await tx.update(continentalTournaments).set({ current_round: nextRound }).where(eq(continentalTournaments.id, tournament.id));
+    await autoSimulateContinentalCpuFixtures(tx, tournament.id, game, userId);
+    await touchGameSave(tx, gameId, userId);
+    return true;
+  });
 }
 
 export async function isContinentalTournamentComplete(db: Queryable, gameId: string, seasonNumber: number) {

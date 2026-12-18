@@ -14,7 +14,8 @@ import {
 } from "@/lib/lobby/deadline";
 import { DRAFT_PLAYER_SELECT } from "@/lib/lobby/draft";
 import { areArchetypesEnabled, normalizeApplicablePlayerArchetype, normalizePlayerArchetype } from "@/lib/lobby/archetypes";
-import { createDraftRound, getSquadCounts, allDraftSquadsComplete } from "@/lib/lobby/draft-server";
+import { makeDraftPick } from "@/lib/lobby/draft-server";
+import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { getActiveCpuTeams, pickCpuTeamsForSeason } from "@/lib/lobby/cpu-teams";
 import { canRecruitStaff, canUpgradeFacility, type UpgradeAction } from "@/lib/lobby/investments";
 import {
@@ -145,7 +146,6 @@ import {
   type TrainingEventMetadata,
 } from "@/lib/lobby/training";
 import {
-  computeCatalogPlayerMarketValues,
   computePlayerMarketValues,
   getClubPlayerMarketValues,
   resolvePlayerMarketMax,
@@ -177,7 +177,6 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
 import { cleanupGameHistory } from "@/lib/lobby/cleanup-history";
 import type {
-  DraftPickSnapshot,
   DraftPlayerRow,
   LobbyClub,
   LobbyGame,
@@ -191,11 +190,10 @@ export async function setReadyFromDashboardAction(formData: FormData) {
   const gameId = String(formData.get("game_id") || "");
   const roomCode = String(formData.get("room_code") || "");
   const ready = String(formData.get("ready") || "") === "true";
-  const supabase = createSupabaseServiceClient();
 
   if (gameId && roomCode) {
     const result = await setReadyAction(gameId, ready);
-    if (result.ok && userId && supabase) {
+    if (result.ok && userId) {
       await emitGameEvent(getDb(), {
         actorClerkUserId: userId,
         gameId,
@@ -213,11 +211,10 @@ export async function startGameFromDashboardAction(formData: FormData) {
   const { userId } = await auth();
   const gameId = String(formData.get("game_id") || "");
   const roomCode = String(formData.get("room_code") || "");
-  const supabase = createSupabaseServiceClient();
 
   if (gameId && roomCode) {
     const result = await startGameAction(gameId);
-    if (result.ok && userId && supabase) {
+    if (result.ok && userId) {
       await emitGameEvent(getDb(), {
         actorClerkUserId: userId,
         gameId,
@@ -408,196 +405,17 @@ export async function makeDraftPickAction(formData: FormData) {
   const { userId } = await auth();
   const gameId = String(formData.get("game_id") || "");
   const roomCode = String(formData.get("room_code") || "");
-  const submittedClubId = String(formData.get("club_id") || "");
+  const clubId = String(formData.get("club_id") || "");
   const playerId = String(formData.get("player_id") || "");
-  const supabase = createSupabaseServiceClient();
 
-  if (!userId || !gameId || !roomCode || !submittedClubId || !playerId || !supabase) {
+  if (!userId || !gameId || !roomCode || !clubId || !playerId) {
     redirect(`/games/${roomCode}?view=draft`);
   }
 
-  const [{ data: game, error: gameError }, { data: clubs, error: clubsError }] = await Promise.all([
-    supabase
-      .from("games")
-      .select("id, room_code, phase, host_clerk_user_id, current_turn_club_id, settings")
-      .eq("id", gameId)
-      .single<LobbyGame>(),
-    supabase
-      .from("clubs")
-      .select("id, game_id, clerk_user_id, club_name, manager_name, money, points, is_ready, created_at")
-      .eq("game_id", gameId)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>(),
-  ]);
-
-  if (gameError) {
-    throw gameError;
+  const result = await makeDraftPick(getDb(), { gameId, userId, clubId, playerId });
+  if (result.ok) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  if (clubsError) {
-    throw clubsError;
-  }
-
-  if (game.phase !== "draft") {
-    redirect(`/games/${roomCode}?view=draft`);
-  }
-
-  const ownClub = (clubs ?? []).find((club) => club.clerk_user_id === userId);
-
-  if (!ownClub || ownClub.id !== submittedClubId) {
-    throw new Error("Du kannst nur fuer deinen eigenen Club draften.");
-  }
-
-  const { data: rounds, error: roundsError } = await supabase
-    .from("draft_rounds")
-    .select("id, game_id, round_index, board_player_ids, pick_order_club_ids, picks, completed")
-    .eq("game_id", gameId)
-    .eq("completed", false)
-    .order("round_index", { ascending: false })
-    .limit(1)
-    .returns<
-      Array<{
-        id: string;
-        game_id: string;
-        round_index: number;
-        board_player_ids: string[];
-        pick_order_club_ids: string[];
-        picks: DraftPickSnapshot[];
-        completed: boolean;
-      }>
-    >();
-
-  if (roundsError) {
-    throw roundsError;
-  }
-
-  const draftRound = rounds?.[0];
-
-  if (!draftRound) {
-    throw new Error("Kein aktives Draftboard gefunden.");
-  }
-
-  const picks = Array.isArray(draftRound.picks) ? draftRound.picks : [];
-  const currentClubId = draftRound.pick_order_club_ids[picks.length];
-  const alreadyPicked = picks.some((pick) => pick.playerId === playerId);
-
-  if (currentClubId !== ownClub.id || game.current_turn_club_id !== ownClub.id) {
-    throw new Error("Du bist aktuell nicht am Zug.");
-  }
-
-  if (!draftRound.board_player_ids.includes(playerId) || alreadyPicked) {
-    throw new Error("Dieser Spieler ist nicht mehr verfuegbar.");
-  }
-
-  const [{ data: player, error: playerError }, squadCounts] = await Promise.all([
-    supabase
-      .from("players")
-      .select("id, base_stars, potential_stars, skill_max")
-      .eq("id", playerId)
-      .single<{ id: string; base_stars: number; potential_stars: number | string; skill_max: number | string | null }>(),
-    getSquadCounts(
-      getDb(),
-      (clubs ?? []).map((club) => club.id),
-    ),
-  ]);
-
-  if (playerError) {
-    throw playerError;
-  }
-
-  if (Number(player.base_stars) > Number(game.settings?.max_draft_stars ?? 5)) {
-    throw new Error("Dieser Spieler ueberschreitet das Sternlimit fuer diesen Draft.");
-  }
-
-  if ((squadCounts.get(ownClub.id) ?? 0) >= 16) {
-    throw new Error("Dein Draftkader ist bereits voll.");
-  }
-
-  const draftPurchasePrice = computeCatalogPlayerMarketValues(player).scoutingPrice;
-
-  const { error: insertError } = await supabase.from("club_players").insert({
-    club_id: ownClub.id,
-    current_stars: player.base_stars,
-    current_zone: "bench",
-    player_id: playerId,
-    purchase_price: draftPurchasePrice,
-    stars_at_acquisition: player.base_stars,
-  });
-
-  if (insertError) {
-    throw insertError;
-  }
-
-  const squadStats = await syncClubSquadCache(supabase, ownClub.id);
-  const ownSquadStats = squadStats.get(ownClub.id);
-
-  const nextPicks: DraftPickSnapshot[] = [
-    ...picks,
-    {
-      pickIndex: picks.length,
-      clubId: ownClub.id,
-      playerId,
-      pickedAt: new Date().toISOString(),
-    },
-  ];
-  const roundComplete = nextPicks.length >= draftRound.board_player_ids.length;
-
-  const { error: updateRoundError } = await supabase
-    .from("draft_rounds")
-    .update({ picks: nextPicks, completed: roundComplete })
-    .eq("id", draftRound.id);
-
-  if (updateRoundError) {
-    throw updateRoundError;
-  }
-
-  const nextSquadCounts = new Map(squadCounts);
-  nextSquadCounts.set(ownClub.id, (nextSquadCounts.get(ownClub.id) ?? 0) + 1);
-
-  if (roundComplete) {
-    const clubIds = (clubs ?? []).map((club) => club.id);
-
-    if (allDraftSquadsComplete(nextSquadCounts, clubIds)) {
-      const { error: clearTurnError } = await supabase.from("games").update({ current_turn_club_id: null }).eq("id", gameId);
-
-      if (clearTurnError) {
-        throw clearTurnError;
-      }
-    } else {
-      await createDraftRound({
-        db: getDb(),
-        game,
-        clubs: clubs ?? [],
-        roundIndex: draftRound.round_index + 1,
-      });
-    }
-  } else {
-    const nextClubId = draftRound.pick_order_club_ids[nextPicks.length] ?? null;
-    const { error: turnError } = await supabase.from("games").update({ current_turn_club_id: nextClubId }).eq("id", gameId);
-
-    if (turnError) {
-      throw turnError;
-    }
-  }
-
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      clubId: ownClub.id,
-      nextClubId: roundComplete ? null : draftRound.pick_order_club_ids[nextPicks.length] ?? null,
-      pickIndex: nextPicks.at(-1)?.pickIndex ?? picks.length,
-      pickedAt: nextPicks.at(-1)?.pickedAt,
-      playerId,
-      roundComplete,
-      roundId: draftRound.id,
-      squadCount: ownSquadStats?.squad_size ?? nextSquadCounts.get(ownClub.id) ?? 0,
-      squadStars: ownSquadStats?.squad_stars,
-    },
-    type: "DRAFT_PICK_MADE",
-  });
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=draft`);
 }
 
@@ -797,7 +615,7 @@ export async function trainPlayerAction(formData: FormData) {
 
   const updatedSquadStats =
     resolution.afterStars !== resolution.beforeStars
-      ? await syncClubSquadCache(supabase, ownedPlayer.club_id)
+      ? await syncClubSquadCache(getDb(), ownedPlayer.club_id)
       : new Map<string, { squad_size: number; squad_stars: number }>();
 
   if (resolution.afterStars !== resolution.beforeStars) {
@@ -1146,7 +964,7 @@ export async function buyScoutedPlayerAction(formData: FormData) {
     throw insertClubPlayerError;
   }
 
-  const scoutingSquadStats = await syncClubSquadCache(supabase, ownClub.id);
+  const scoutingSquadStats = await syncClubSquadCache(getDb(), ownClub.id);
 
   await syncOwnedPlayerRowMarketValues(getDb(), draw.player_id, {
     current_stars: newSigningStars,
@@ -1422,7 +1240,7 @@ export async function sellClubPlayerAction(formData: FormData) {
     throw deleteError;
   }
 
-  const saleSquadStats = await syncClubSquadCache(supabase, ownClub.id);
+  const saleSquadStats = await syncClubSquadCache(getDb(), ownClub.id);
 
   const { error: clubError } = await supabase
     .from("clubs")
@@ -1995,7 +1813,7 @@ export async function acceptTransferOfferAction(formData: FormData) {
     );
   }
 
-  await syncClubSquadCache(supabase, [offer.from_club_id, offer.to_club_id]);
+  await syncClubSquadCache(getDb(), [offer.from_club_id, offer.to_club_id]);
 
   await expireCompetingTransferOffers(supabase, {
     acceptedOfferId: offer.id,
@@ -2393,7 +2211,7 @@ export async function acceptPoachRequestAction(formData: FormData) {
     throw mutationError;
   }
 
-  await syncClubSquadCache(supabase, [request.from_club_id, request.to_club_id]);
+  await syncClubSquadCache(getDb(), [request.from_club_id, request.to_club_id]);
 
   const { error: transactionError } = await supabase.from("transactions").insert([
     {
@@ -3273,7 +3091,7 @@ async function insertNlzTalentForClub(supabase: SupabaseServiceClient, gameId: s
     throw clubPlayerError;
   }
 
-  await syncClubSquadCache(supabase, clubId);
+  await syncClubSquadCache(getDb(), clubId);
 
   await syncOwnedPlayerRowMarketValues(getDb(), player.id, {
     current_stars: seed.base_stars,
@@ -3560,63 +3378,6 @@ async function getNextSaveVersion(supabase: NonNullable<ReturnType<typeof create
 }
 
 type SupabaseServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
-
-async function syncClubSquadCache(supabase: SupabaseServiceClient, clubIdsInput: string | string[]) {
-  const clubIds = [...new Set((Array.isArray(clubIdsInput) ? clubIdsInput : [clubIdsInput]).filter(Boolean))];
-  if (clubIds.length === 0) {
-    return new Map<string, { squad_size: number; squad_stars: number }>();
-  }
-
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("club_id, current_stars")
-    .in("club_id", clubIds)
-    .returns<Array<{ club_id: string; current_stars: number | string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  const stats = new Map<string, { squad_size: number; squad_stars: number }>();
-  for (const clubId of clubIds) {
-    stats.set(clubId, { squad_size: 0, squad_stars: 0 });
-  }
-
-  for (const row of data ?? []) {
-    const current = stats.get(row.club_id) ?? { squad_size: 0, squad_stars: 0 };
-    current.squad_size += 1;
-    current.squad_stars += Number(row.current_stars ?? 0);
-    stats.set(row.club_id, current);
-  }
-
-  await Promise.all(
-    [...stats.entries()].map(async ([clubId, row]) => {
-      const result = await supabase
-        .from("clubs")
-        .update({ squad_size: row.squad_size, squad_stars: row.squad_stars })
-        .eq("id", clubId);
-
-      if (!result.error) {
-        return;
-      }
-
-      if (result.error.code === "42703") {
-        const fallback = await supabase
-          .from("clubs")
-          .update({ squad_stars: row.squad_stars })
-          .eq("id", clubId);
-        if (fallback.error && fallback.error.code !== "42703") {
-          throw fallback.error;
-        }
-        return;
-      }
-
-      throw result.error;
-    }),
-  );
-
-  return stats;
-}
 
 type FixtureActionRow = {
   away_cpu_lineup_id?: string | null;
@@ -6819,7 +6580,7 @@ async function resolveDeadlineAuction(
     throw insertPlayerError;
   }
 
-  await syncClubSquadCache(supabase, auction.winning_club_id);
+  await syncClubSquadCache(getDb(), auction.winning_club_id);
 
   const { error: clubUpdateError } = await supabase
     .from("clubs")

@@ -42,12 +42,12 @@ describe("game-tx", () => {
   before(async () => {
     const [game] = await db
       .insert(schema.games)
-      .values({ roomCode: `TEST-${Date.now().toString(36).toUpperCase()}`, hostClerkUserId: "test-host" })
+      .values({ room_code: `TEST-${Date.now().toString(36).toUpperCase()}`, host_clerk_user_id: "test-host" })
       .returning({ id: schema.games.id });
     gameId = game.id;
     const [club] = await db
       .insert(schema.clubs)
-      .values({ gameId, clerkUserId: "test-host", clubName: "Test FC", managerName: "Test", money: 0 })
+      .values({ game_id: gameId, clerk_user_id: "test-host", club_name: "Test FC", manager_name: "Test", money: 0 })
       .returning({ id: schema.clubs.id });
     clubId = club.id;
   });
@@ -64,7 +64,7 @@ describe("game-tx", () => {
       ),
     );
     assert.equal(await money(), 20_000);
-    const booked = await db.select().from(schema.transactions).where(eq(schema.transactions.clubId, clubId));
+    const booked = await db.select().from(schema.transactions).where(eq(schema.transactions.club_id, clubId));
     assert.equal(booked.length, 20);
   });
 

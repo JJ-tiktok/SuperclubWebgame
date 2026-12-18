@@ -83,7 +83,7 @@ export async function adjustClubMoney(
     throw new Error(`Ungueltiger Geldbetrag: ${delta}`);
   }
 
-  const conditions = [eq(clubs.id, clubId), eq(clubs.gameId, gameId)];
+  const conditions = [eq(clubs.id, clubId), eq(clubs.game_id, gameId)];
   if (!allowNegative && delta < 0) {
     conditions.push(sql`${clubs.money} + ${delta} >= 0`);
   }
@@ -95,14 +95,14 @@ export async function adjustClubMoney(
     .returning({ money: clubs.money });
 
   if (updated.length === 0) {
-    const exists = await tx.select({ id: clubs.id }).from(clubs).where(and(eq(clubs.id, clubId), eq(clubs.gameId, gameId)));
+    const exists = await tx.select({ id: clubs.id }).from(clubs).where(and(eq(clubs.id, clubId), eq(clubs.game_id, gameId)));
     if (exists.length === 0) {
       throw new Error(`Club ${clubId} gehoert nicht zu Spiel ${gameId}.`);
     }
     throw new InsufficientFundsError(clubId, delta);
   }
 
-  await tx.insert(transactions).values({ gameId, clubId, amount: delta, reason, metadata });
+  await tx.insert(transactions).values({ game_id: gameId, club_id: clubId, amount: delta, reason, metadata });
   return Number(updated[0].money);
 }
 

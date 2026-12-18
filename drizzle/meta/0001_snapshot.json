@@ -1,6 +1,6 @@
 {
-  "id": "0b52e53a-9a25-438e-bc88-40fa202fb455",
-  "prevId": "61724134-8e20-439b-ae7a-49b026a0f85d",
+  "id": "b611612f-a36b-48c1-b7dc-9f17d657a7cc",
+  "prevId": "eadbdd98-ead1-4a6d-b309-99ef64708d9c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4098,14 +4098,14 @@
           "type": "numeric(3, 1)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'0'"
+          "default": 0
         },
         "skill_max": {
           "name": "skill_max",
           "type": "numeric(3, 1)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'5'"
+          "default": 5
         },
         "veteran_fallback": {
           "name": "veteran_fallback",
@@ -5095,14 +5095,14 @@
           "type": "numeric(5, 1)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'0'"
+          "default": 0
         },
         "third_points_against": {
           "name": "third_points_against",
           "type": "numeric(5, 1)",
           "primaryKey": false,
           "notNull": true,
-          "default": "'0'"
+          "default": 0
         },
         "fixture_points_for": {
           "name": "fixture_points_for",

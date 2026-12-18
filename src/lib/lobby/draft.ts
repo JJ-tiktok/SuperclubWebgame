@@ -14,8 +14,13 @@ import type {
   PlayerCardPosition,
 } from "@/types/player-card";
 
-export const DRAFT_PLAYER_SELECT =
-  "id, content_key, display_name, position, eligible_positions, attacker_archetype, defender_archetype, role, nationality, age, age_group, base_stars, potential_stars, skill_max, veteran_fallback, chemistry_left, chemistry_right, chemistry_symbol, scouting_price, minimum_bid, region, metadata, visibility";
+export const DRAFT_PLAYER_COLUMNS = [
+  "id", "content_key", "display_name", "position", "eligible_positions", "attacker_archetype", "defender_archetype",
+  "role", "nationality", "age", "age_group", "base_stars", "potential_stars", "skill_max", "veteran_fallback",
+  "chemistry_left", "chemistry_right", "chemistry_symbol", "scouting_price", "minimum_bid", "region", "metadata", "visibility",
+] as const;
+
+export const DRAFT_PLAYER_SELECT = DRAFT_PLAYER_COLUMNS.join(", ");
 
 export type DraftOverviewPositionKey = "GK" | "DEF" | "MID" | "ATT" | "UTIL";
 

@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { getContinentalLineupStars, type ContinentalCpuTier } from "@/lib/lobby/continental-cup";
 import { normalizeRoomCode } from "./rules";
-import { DRAFT_PLAYER_SELECT } from "./draft";
+import { DRAFT_PLAYER_COLUMNS } from "./draft";
 import { collectPendingGameChangerChoices, mergeCarriedSecretWeapons } from "@/lib/lobby/club-game-changers";
 import { buildNextMatchZoneBoostsByClubId } from "@/lib/game/game-changer-effects";
 import { buildLastPlaceBonusSnapshot, isOffseasonCardChoicePayload } from "@/lib/lobby/last-place-bonus";
@@ -92,233 +92,106 @@ import {
   sumPrestigeAwardPoints,
 } from "@/lib/lobby/prestige";
 import { isFinalSeason } from "@/lib/lobby/phases";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
+import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
+import { getDb, type Queryable } from "@/db/client";
+import { embedOne, jsonbContains, pick } from "@/db/query-helpers";
+import * as t from "@/db/schema";
 import { getTransferOfferCreatorClubId, getTransferOfferResponderClubId } from "@/lib/lobby/transfers";
 import { filterPoachablePlayersForBuyer } from "@/lib/lobby/poach";
 import { getClubPlayerDisplayName, getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { normalizeSeasonsAtClub } from "@/lib/lobby/player-tenure";
 
-const CLUB_PLAYER_SNAPSHOT_SELECT = `id, club_id, player_id, custom_name, current_stars, current_zone, injured, lineup_slot, acquired_at, seasons_at_club, stars_at_acquisition, unavailable_until_season, purchase_price, player:players(${DRAFT_PLAYER_SELECT})`;
+const CLUB_PLAYER_COLUMNS = [
+  "id", "club_id", "player_id", "custom_name", "current_stars", "current_zone", "injured", "lineup_slot", "acquired_at",
+  "seasons_at_club", "stars_at_acquisition", "unavailable_until_season", "purchase_price",
+] as const;
 
-const GAME_SELECT_LEGACY =
-  "id, room_code, phase, host_clerk_user_id, current_turn_club_id, settings, save_name, save_status, save_version, last_saved_at, last_saved_by_clerk_user_id, created_at, updated_at";
-const GAME_SELECT = `${GAME_SELECT_LEGACY}, live_seq`;
+const GAME_COLUMNS = [
+  "id", "room_code", "phase", "host_clerk_user_id", "current_turn_club_id", "settings", "save_name", "save_status",
+  "save_version", "last_saved_at", "last_saved_by_clerk_user_id", "created_at", "updated_at", "live_seq",
+] as const;
 
-const CLUB_SELECT_LEGACY =
-  "id, game_id, clerk_user_id, club_template_id, club_name, club_slogan, club_color, manager_name, money, points, season_rank, status, stadium_level, scouting_level, training_level, offseason_scouting_capacity, offseason_training_capacity, supercup_cards, captain_boost_rank, is_ready, image_url, created_at";
-const CLUB_SELECT_V3 =
-  "id, game_id, clerk_user_id, club_template_id, club_name, club_slogan, club_color, manager_name, money, points, season_rank, status, status_override, status_override_until_season, stadium_level, stadium_level_cap, stadium_level_cap_until_season, scouting_level, training_level, offseason_scouting_capacity, offseason_training_capacity, supercup_cards, captain_boost_rank, is_ready, image_url, created_at";
-const CLUB_SELECT_V4 = `${CLUB_SELECT_V3}, captain_club_player_id`;
-const CLUB_SELECT_V5 = `${CLUB_SELECT_V4}, medical_center_level, analytics_hub_level, youth_academy_level, construction_yard_built, medical_heals_used_season, nlz_archetype_respecs_used_season`;
-const CLUB_SELECT_V6 = `${CLUB_SELECT_V5}, squad_stars`;
-const CLUB_SELECT_V7 = `${CLUB_SELECT_V6}, squad_size`;
-const CLUB_SELECT_V8 = `${CLUB_SELECT_V7}, prestige_points, continental_wins, philosophy_id, philosophy_fulfilled, prestige_state`;
-const CLUB_SELECT_V9 = `${CLUB_SELECT_V8}, attractiveness_stars`;
-const CLUB_SELECT = CLUB_SELECT_V3;
+const CLUB_COLUMNS = [
+  "id", "game_id", "clerk_user_id", "club_template_id", "club_name", "club_slogan", "club_color", "manager_name", "money",
+  "points", "season_rank", "status", "status_override", "status_override_until_season", "stadium_level",
+  "stadium_level_cap", "stadium_level_cap_until_season", "scouting_level", "training_level",
+  "offseason_scouting_capacity", "offseason_training_capacity", "supercup_cards", "captain_boost_rank", "is_ready",
+  "image_url", "created_at", "captain_club_player_id", "medical_center_level", "analytics_hub_level",
+  "youth_academy_level", "construction_yard_built", "medical_heals_used_season", "nlz_archetype_respecs_used_season",
+  "squad_stars", "squad_size", "prestige_points", "continental_wins", "philosophy_id", "philosophy_fulfilled",
+  "prestige_state", "attractiveness_stars",
+] as const;
 
-const CLUB_GAME_CHANGER_SELECT_LEGACY =
-  "id, game_changer_card_id, used_at, fixture_id, applied_third, card:game_changer_cards(id, content_key, display_name, description, category, timing, effects, visibility)";
-const CLUB_GAME_CHANGER_SELECT_V3 =
-  "id, game_changer_card_id, season_number, used_at, fixture_id, applied_third, status, choice_payload, resolved_payload, created_at, card:game_changer_cards(id, content_key, display_name, description, category, timing, effects, visibility)";
-const CLUB_GAME_CHANGER_SELECT_V4 =
-  "id, game_changer_card_id, season_number, used_at, fixture_id, applied_third, applied_window, status, choice_payload, resolved_payload, created_at, card:game_changer_cards(id, content_key, display_name, description, category, timing, play_window, draw_weight, effects, visibility)";
+const MEMBER_COLUMNS = [
+  "id", "game_id", "clerk_user_id", "display_name", "image_url", "is_host", "phase_done", "phase_done_at", "joined_at",
+] as const;
 
-/**
- * Detects Postgres "undefined column" errors so callers can retry with a smaller column set.
- * Used to keep the snapshot loader working before the v3 migration is applied to a given DB.
- */
-function isUndefinedColumnError(error: { code?: string } | null | undefined): boolean {
-  return Boolean(error && error.code === "42703");
+const GAME_CHANGER_CARD_COLUMNS = [
+  "id", "content_key", "display_name", "description", "category", "timing", "play_window", "draw_weight", "effects", "visibility",
+] as const;
+
+const CLUB_GAME_CHANGER_COLUMNS = [
+  "id", "game_changer_card_id", "season_number", "used_at", "fixture_id", "applied_third", "applied_window", "status",
+  "choice_payload", "resolved_payload", "created_at",
+] as const;
+
+const STAFF_CARD_COLUMNS = ["id", "content_key", "display_name", "price", "effects", "visibility"] as const;
+
+/** Squad rows with the catalog player attached as `player`, oldest first. */
+async function loadClubPlayerSnapshots(db: Queryable, where: SQL | undefined): Promise<ClubPlayerSnapshot[]> {
+  const rows = await db
+    .select(pick(t.clubPlayers, CLUB_PLAYER_COLUMNS))
+    .from(t.clubPlayers)
+    .where(where)
+    .orderBy(asc(t.clubPlayers.acquired_at));
+  const withPlayer = await embedOne(db, rows, { fk: "player_id", as: "player", table: t.players, columns: DRAFT_PLAYER_COLUMNS });
+  return withPlayer as unknown as ClubPlayerSnapshot[];
 }
 
-function isUndefinedTableError(error: { code?: string } | null | undefined): boolean {
-  return Boolean(error && error.code === "42P01");
+/** Game changer rows with their card attached as `card`, oldest first. */
+async function loadClubGameChangerSnapshots(db: Queryable, where: SQL | undefined, limit: number): Promise<ClubGameChangerSnapshot[]> {
+  const rows = await db
+    .select(pick(t.clubGameChangers, CLUB_GAME_CHANGER_COLUMNS))
+    .from(t.clubGameChangers)
+    .where(where)
+    .orderBy(asc(t.clubGameChangers.created_at))
+    .limit(limit);
+  const withCard = await embedOne(db, rows, { fk: "game_changer_card_id", as: "card", table: t.gameChangerCards, columns: GAME_CHANGER_CARD_COLUMNS });
+  return withCard as unknown as ClubGameChangerSnapshot[];
 }
 
 function normalizeGameRow<T extends LobbyGame>(game: T): T {
   return { ...game, live_seq: game.live_seq ?? 0 };
 }
 
-type GamesQueryResult = { data: LobbyGame[] | null; error: { code?: string; message?: string } | null };
-
-async function queryGamesByIds(
-  supabase: NonNullable<ReturnType<typeof createSupabaseServiceClient>>,
-  gameIds: string[],
-): Promise<GamesQueryResult> {
-  let result = await supabase
-    .from("games")
-    .select(GAME_SELECT)
-    .in("id", gameIds)
-    .order("last_saved_at", { ascending: false })
-    .returns<LobbyGame[]>();
-
-  if (isUndefinedColumnError(result.error)) {
-    result = await supabase
-      .from("games")
-      .select(GAME_SELECT_LEGACY)
-      .in("id", gameIds)
-      .order("last_saved_at", { ascending: false })
-      .returns<LobbyGame[]>();
-  }
-
-  return {
-    data: result.data ? result.data.map(normalizeGameRow) : null,
-    error: result.error,
-  };
-}
-
-async function queryGameByRoomCode(
-  supabase: NonNullable<ReturnType<typeof createSupabaseServiceClient>>,
-  roomCode: string,
-): Promise<{ data: LobbyGame | null; error: { code?: string; message?: string } | null }> {
-  let result = await supabase
-    .from("games")
-    .select(GAME_SELECT)
-    .eq("room_code", roomCode)
-    .maybeSingle<LobbyGame>();
-
-  if (isUndefinedColumnError(result.error)) {
-    result = await supabase
-      .from("games")
-      .select(GAME_SELECT_LEGACY)
-      .eq("room_code", roomCode)
-      .maybeSingle<LobbyGame>();
-  }
-
-  return {
-    data: result.data ? normalizeGameRow(result.data) : null,
-    error: result.error,
-  };
-}
-
 export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?: { activeView?: string }) {
   const { userId } = await auth();
-  const supabase = createSupabaseServiceClient();
 
-  if (!userId || !supabase) {
+  if (!userId) {
     return { snapshot: null, currentUserId: userId };
   }
 
+  const db = getDb();
   const roomCode = normalizeRoomCode(roomCodeParam);
-  const { data: game, error: gameError } = await queryGameByRoomCode(supabase, roomCode);
+  const [gameRow] = await db.select(pick(t.games, GAME_COLUMNS)).from(t.games).where(eq(t.games.room_code, roomCode)).limit(1);
 
-  if (gameError) {
-    throw gameError;
-  }
-
-  if (!game) {
+  if (!gameRow) {
     return { snapshot: null, currentUserId: userId };
   }
 
-  const [clubsResultV9, { data: members, error: membersError }] = await Promise.all([
-    supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V9)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>(),
-    supabase
-      .from("game_members")
-      .select("id, game_id, clerk_user_id, display_name, image_url, is_host, phase_done, phase_done_at, joined_at")
-      .eq("game_id", game.id)
-      .order("joined_at", { ascending: true })
-      .returns<LobbyMember[]>(),
+  const game = normalizeGameRow(gameRow as unknown as LobbyGame);
+  const [clubRows, memberRows] = await Promise.all([
+    db.select(pick(t.clubs, CLUB_COLUMNS)).from(t.clubs).where(eq(t.clubs.game_id, game.id)).orderBy(asc(t.clubs.created_at)),
+    db
+      .select(pick(t.gameMembers, MEMBER_COLUMNS))
+      .from(t.gameMembers)
+      .where(eq(t.gameMembers.game_id, game.id))
+      .orderBy(asc(t.gameMembers.joined_at)),
   ]);
+  const clubs = clubRows as unknown as LobbyClub[];
+  const members = memberRows as unknown as LobbyMember[];
 
-  let clubs = clubsResultV9.data;
-  let clubsError = clubsResultV9.error;
-  // Fallback chain for DBs without the latest migrations: V9 -> V8 -> V7 -> V6 -> V5 -> V4 -> V3 -> legacy.
-  if (isUndefinedColumnError(clubsError)) {
-    const v8 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V8)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v8.error)) {
-      clubs = v8.data;
-      clubsError = v8.error;
-    }
-  }
-  if (isUndefinedColumnError(clubsError)) {
-    const v7 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V7)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v7.error)) {
-      clubs = v7.data;
-      clubsError = v7.error;
-    }
-  }
-  if (isUndefinedColumnError(clubsError)) {
-    const v6 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V6)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v6.error)) {
-      clubs = v6.data;
-      clubsError = v6.error;
-    }
-  }
-  if (isUndefinedColumnError(clubsError)) {
-    const v5 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V5)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v5.error)) {
-      clubs = v5.data;
-      clubsError = v5.error;
-    }
-  }
-  if (isUndefinedColumnError(clubsError)) {
-    const v4 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V4)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v4.error)) {
-      clubs = v4.data;
-      clubsError = v4.error;
-    }
-  }
-  if (isUndefinedColumnError(clubsError)) {
-    const v3 = await supabase
-      .from("clubs")
-      .select(CLUB_SELECT_V3)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: true })
-      .returns<LobbyClub[]>();
-    if (!isUndefinedColumnError(v3.error)) {
-      clubs = v3.data;
-      clubsError = v3.error;
-    } else {
-      const fallback = await supabase
-        .from("clubs")
-        .select(CLUB_SELECT_LEGACY)
-        .eq("game_id", game.id)
-        .order("created_at", { ascending: true })
-        .returns<LobbyClub[]>();
-      clubs = fallback.data;
-      clubsError = fallback.error;
-    }
-  }
-
-  if (clubsError) {
-    throw clubsError;
-  }
-
-  if (membersError) {
-    throw membersError;
-  }
-
-  const clubsWithStars = await addSquadStars(clubs ?? []);
+  const clubsWithStars = await addSquadStars(clubs);
   const ownClub = clubsWithStars.find((club) => club.clerk_user_id === userId);
   const activeView = normalizeSnapshotView(options?.activeView);
   const perf = createSnapshotPerfTimer(game, activeView);
@@ -354,7 +227,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
   const snapshot: LobbySnapshot = {
     game,
     clubs: clubsWithStars,
-    members: members ?? [],
+    members,
     draft,
     deadline,
     season,
@@ -440,77 +313,65 @@ function shouldLoadMatchNewsSnapshot(phase: LobbyPhase, view: string) {
   return view === "matchday" || view === "continental";
 }
 
-type ScoutingDrawRow = {
-  id: string;
-  game_id: string;
-  club_id: string;
-  season_number: number;
-  pile_key: string;
-  draw_index: number;
-  player_id: string;
-  status: "drawn" | "bought" | "passed";
-  created_at: string;
-  resolved_at?: string | null;
-  player: DraftPlayerRow;
-};
-
 async function getScoutingSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise<ScoutingSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase || (game.phase !== "off_season" && game.phase !== "offseason_scouting")) {
+  if (game.phase !== "off_season" && game.phase !== "offseason_scouting") {
     return null;
   }
 
+  const db = getDb();
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
   const clubIds = clubs.map((c) => c.id);
-  const [{ data: draws, error: drawsError }, { data: saleRows, error: saleRowsError }, { data: staffEffectRows }, { data: pendingEffectRows }, { data: scoutingInvestmentRows }] =
-    await Promise.all([
-    supabase
-      .from("scouting_draws")
-      .select(`id, game_id, club_id, season_number, pile_key, draw_index, player_id, status, created_at, resolved_at, player:players(${DRAFT_PLAYER_SELECT})`)
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .order("draw_index", { ascending: true })
-      .limit(500)
-      .returns<ScoutingDrawRow[]>(),
-    supabase
-      .from("transactions")
-      .select("club_id")
-      .eq("game_id", game.id)
-      .eq("reason", "player_sale")
-      .contains("metadata", { season_number: seasonNumber })
-      .returns<Array<{ club_id: string | null }>>(),
-    supabase
-      .from("club_staff")
-      .select("club_id, card:staff_cards(effects)")
-      .in("club_id", clubIds)
-      .returns<Array<{ club_id: string; card: { effects: Array<Record<string, unknown>> } }>>(),
+  const [drawRows, saleRows, staffRows, pendingEffectRowsRaw, scoutingInvestmentRows] = await Promise.all([
+    db
+      .select(
+        pick(t.scoutingDraws, [
+          "id", "game_id", "club_id", "season_number", "pile_key", "draw_index", "player_id", "status", "created_at", "resolved_at",
+        ]),
+      )
+      .from(t.scoutingDraws)
+      .where(and(eq(t.scoutingDraws.game_id, game.id), eq(t.scoutingDraws.season_number, seasonNumber)))
+      .orderBy(asc(t.scoutingDraws.draw_index), asc(t.scoutingDraws.id))
+      .limit(500),
+    db
+      .select({ club_id: t.transactions.club_id })
+      .from(t.transactions)
+      .where(
+        and(
+          eq(t.transactions.game_id, game.id),
+          eq(t.transactions.reason, "player_sale"),
+          jsonbContains(t.transactions.metadata, { season_number: seasonNumber }),
+        ),
+      ),
     clubIds.length > 0
-      ? supabase
-          .from("club_pending_effects")
-          .select("club_id, effect_type, payload, scope, consumed_at")
-          .in("club_id", clubIds)
-          .is("consumed_at", null)
-          .returns<Array<ScoutingPendingEffect & { club_id: string }>>()
-      : Promise.resolve({ data: [], error: null }),
+      ? db
+          .select({ club_id: t.clubStaff.club_id, staff_card_id: t.clubStaff.staff_card_id })
+          .from(t.clubStaff)
+          .where(inArray(t.clubStaff.club_id, clubIds))
+      : [],
     clubIds.length > 0
-      ? supabase
-          .from("investments")
-          .select("club_id")
-          .in("club_id", clubIds)
-          .eq("season_number", seasonNumber)
-          .eq("action", "scouting")
-          .returns<Array<{ club_id: string }>>()
-      : Promise.resolve({ data: [], error: null }),
+      ? db
+          .select(pick(t.clubPendingEffects, ["club_id", "effect_type", "payload", "scope", "consumed_at"]))
+          .from(t.clubPendingEffects)
+          .where(and(inArray(t.clubPendingEffects.club_id, clubIds), isNull(t.clubPendingEffects.consumed_at)))
+      : [],
+    clubIds.length > 0
+      ? db
+          .select({ club_id: t.investments.club_id })
+          .from(t.investments)
+          .where(
+            and(
+              inArray(t.investments.club_id, clubIds),
+              eq(t.investments.season_number, seasonNumber),
+              eq(t.investments.action, "scouting"),
+            ),
+          )
+      : [],
   ]);
-
-  if (drawsError) {
-    throw drawsError;
-  }
-
-  if (saleRowsError) {
-    throw saleRowsError;
-  }
+  const [draws, staffEffectRows] = await Promise.all([
+    embedOne(db, drawRows, { fk: "player_id", as: "player", table: t.players, columns: DRAFT_PLAYER_COLUMNS }),
+    embedOne(db, staffRows, { fk: "staff_card_id", as: "card", table: t.staffCards, columns: ["effects"] }),
+  ]);
+  const pendingEffectRows = pendingEffectRowsRaw as Array<ScoutingPendingEffect & { club_id: string }>;
 
   const salesByClubId: Record<string, number> = {};
 
@@ -522,7 +383,7 @@ async function getScoutingSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise
 
   const scoutingBonusByClubId: Record<string, number> = {};
   for (const row of staffEffectRows ?? []) {
-    const bonus = sumStaffScoutingBonus(row.card?.effects ?? []);
+    const bonus = sumStaffScoutingBonus((row.card?.effects ?? []) as Array<Record<string, unknown>>);
     if (bonus > 0) {
       scoutingBonusByClubId[row.club_id] = (scoutingBonusByClubId[row.club_id] ?? 0) + bonus;
     }
@@ -530,7 +391,7 @@ async function getScoutingSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise
 
   const hadScoutingInvestmentByClubId = new Set((scoutingInvestmentRows ?? []).map((row) => row.club_id));
 
-  const normalizedDraws: ScoutingDrawSnapshot[] = draws ?? [];
+  const normalizedDraws = draws as unknown as ScoutingDrawSnapshot[];
   const statusByClubId: ScoutingSnapshot["status_by_club_id"] = {};
 
   const pendingByClubId = new Map<string, ScoutingPendingEffect[]>();
@@ -587,38 +448,18 @@ async function getScoutingSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise
 }
 
 async function getContinentalSnapshot(game: LobbyGame): Promise<ContinentalTournamentSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-  if (!supabase) {
-    return null;
-  }
-
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
   const shouldLoad = game.phase === "champions_league" || game.phase === "season_end";
   if (!shouldLoad && game.phase !== "off_season") {
     return null;
   }
 
-  const { data: tournament, error: tournamentError } = await supabase
-    .from("continental_tournaments")
-    .select("id, season_number, status, current_round, prize_amount, winner_club_id")
-    .eq("game_id", game.id)
-    .eq("season_number", seasonNumber)
-    .maybeSingle<{
-      id: string;
-      season_number: number;
-      status: string;
-      current_round: number;
-      prize_amount: number;
-      winner_club_id: string | null;
-    }>();
-
-  if (tournamentError?.code === "42P01") {
-    return null;
-  }
-
-  if (tournamentError) {
-    throw tournamentError;
-  }
+  const db = getDb();
+  const [tournament] = await db
+    .select(pick(t.continentalTournaments, ["id", "season_number", "status", "current_round", "prize_amount", "winner_club_id"]))
+    .from(t.continentalTournaments)
+    .where(and(eq(t.continentalTournaments.game_id, game.id), eq(t.continentalTournaments.season_number, seasonNumber)))
+    .limit(1);
 
   if (!tournament) {
     if (game.phase === "champions_league") {
@@ -637,44 +478,34 @@ async function getContinentalSnapshot(game: LobbyGame): Promise<ContinentalTourn
     return null;
   }
 
-  const [{ data: participants, error: participantsError }, { data: fixtures, error: fixturesError }] = await Promise.all([
-    supabase
-      .from("continental_participants")
-      .select("id, kind, club_id, display_name, bracket_seed, eliminated_round, cpu_strength_tier")
-      .eq("tournament_id", tournament.id)
-      .order("bracket_seed", { ascending: true }),
-    supabase
-      .from("continental_fixtures")
+  const [participants, fixtureRows] = await Promise.all([
+    db
+      .select(pick(t.continentalParticipants, ["id", "kind", "club_id", "display_name", "bracket_seed", "eliminated_round", "cpu_strength_tier"]))
+      .from(t.continentalParticipants)
+      .where(eq(t.continentalParticipants.tournament_id, tournament.id))
+      .orderBy(asc(t.continentalParticipants.bracket_seed)),
+    db
       .select(
-        `id, round, match_index, status, match_state,
-        home_lineup_locked, away_lineup_locked,
-        home_locked_def, home_locked_mid, home_locked_att,
-        away_locked_def, away_locked_mid, away_locked_att,
-        home_score, away_score, home_third_points, away_third_points,
-        partial_result, result, winner_participant_id,
-        home_cpu_formation_index, away_cpu_formation_index,
-        home_participant:continental_participants!continental_fixtures_home_participant_id_fkey(id, kind, club_id, display_name, bracket_seed, eliminated_round, cpu_strength_tier),
-        away_participant:continental_participants!continental_fixtures_away_participant_id_fkey(id, kind, club_id, display_name, bracket_seed, eliminated_round, cpu_strength_tier)`,
+        pick(t.continentalFixtures, [
+          "id", "round", "match_index", "status", "match_state", "home_lineup_locked", "away_lineup_locked",
+          "home_locked_def", "home_locked_mid", "home_locked_att", "away_locked_def", "away_locked_mid", "away_locked_att",
+          "home_score", "away_score", "home_third_points", "away_third_points", "partial_result", "result",
+          "winner_participant_id", "home_cpu_formation_index", "away_cpu_formation_index",
+          "home_participant_id", "away_participant_id",
+        ]),
       )
-      .eq("tournament_id", tournament.id)
-      .order("round", { ascending: false })
-      .order("match_index", { ascending: true })
-      .returns<ContinentalFixtureSnapshot[]>(),
+      .from(t.continentalFixtures)
+      .where(eq(t.continentalFixtures.tournament_id, tournament.id))
+      .orderBy(desc(t.continentalFixtures.round), asc(t.continentalFixtures.match_index)),
   ]);
 
-  if (participantsError || fixturesError) {
-    return {
-      id: tournament.id,
-      season_number: tournament.season_number,
-      status: tournament.status,
-      current_round: tournament.current_round,
-      prize_amount: Number(tournament.prize_amount),
-      winner_club_id: tournament.winner_club_id,
-      participants: [],
-      fixtures: [],
-      setup_error: "Continental-Tabellen fehlen. Bitte `supabase/champions_league_upgrade.sql` ausfuehren.",
-    };
-  }
+  // Every fixture participant belongs to this tournament, so attach them from the list above.
+  const participantsById = new Map(participants.map((participant) => [participant.id, participant]));
+  const fixtures = fixtureRows.map((fixture) => ({
+    ...fixture,
+    home_participant: participantsById.get(fixture.home_participant_id) ?? null,
+    away_participant: participantsById.get(fixture.away_participant_id) ?? null,
+  })) as unknown as Array<Parameters<typeof mapContinentalFixtureSnapshot>[0]>;
 
   return {
     id: tournament.id,
@@ -683,16 +514,16 @@ async function getContinentalSnapshot(game: LobbyGame): Promise<ContinentalTourn
     current_round: tournament.current_round,
     prize_amount: Number(tournament.prize_amount),
     winner_club_id: tournament.winner_club_id,
-    participants: (participants ?? []).map((p) => ({
-      id: p.id as string,
+    participants: participants.map((p) => ({
+      id: p.id,
       kind: p.kind as "human" | "cpu",
-      club_id: p.club_id as string | null,
-      display_name: p.display_name as string,
+      club_id: p.club_id,
+      display_name: p.display_name,
       bracket_seed: Number(p.bracket_seed),
       eliminated_round: p.eliminated_round != null ? Number(p.eliminated_round) : null,
       cpu_strength_tier: (p.cpu_strength_tier as ContinentalCpuTier | null) ?? null,
     })),
-    fixtures: (fixtures ?? []).map((fixture) => mapContinentalFixtureSnapshot(fixture)),
+    fixtures: fixtures.map((fixture) => mapContinentalFixtureSnapshot(fixture)),
   };
 }
 
@@ -760,28 +591,11 @@ type PoachRequestRow = Omit<PoachRequestSnapshot, "cash_amount" | "from_club" | 
 };
 
 async function getClubSquadsSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise<ClubSquadSnapshot[] | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    return null;
-  }
-
   const clubIds = clubs.map((club) => club.id);
-  const { data, error } = clubIds.length
-    ? await supabase
-        .from("club_players")
-        .select(CLUB_PLAYER_SNAPSHOT_SELECT)
-        .in("club_id", clubIds)
-        .order("acquired_at", { ascending: true })
-        .returns<ClubPlayerSnapshot[]>()
-    : { data: [], error: null };
-
-  if (error) {
-    throw error;
-  }
+  const data = clubIds.length ? await loadClubPlayerSnapshots(getDb(), inArray(t.clubPlayers.club_id, clubIds)) : [];
 
   const playersByClubId = new Map<string, ClubPlayerSnapshot[]>();
-  for (const row of data ?? []) {
+  for (const row of data) {
     const rows = playersByClubId.get(row.club_id) ?? [];
     rows.push(row);
     playersByClubId.set(row.club_id, rows);
@@ -813,45 +627,19 @@ async function getHallOfFameSnapshot(
   ownClub: LobbyClub,
   clubs: LobbyClub[],
 ): Promise<HallOfFameSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    return null;
-  }
-
-  const [{ data: clubPlayers, error: clubPlayersError }, { data: trainingTransactions, error: trainingTransactionsError }] =
-    await Promise.all([
-      clubs.length
-        ? supabase
-            .from("club_players")
-            .select(CLUB_PLAYER_SNAPSHOT_SELECT)
-            .in(
-              "club_id",
-              clubs.map((club) => club.id),
-            )
-            .order("acquired_at", { ascending: true })
-            .returns<ClubPlayerSnapshot[]>()
-        : Promise.resolve({ data: [], error: null }),
-      supabase
-        .from("transactions")
-        .select("id, club_id, created_at, metadata")
-        .eq("game_id", game.id)
-        .eq("reason", "training")
-        .order("created_at", { ascending: false })
-        .limit(2000)
-        .returns<Array<{ club_id: string; created_at: string; id: string; metadata: unknown }>>(),
-    ]);
-
-  if (clubPlayersError) {
-    throw clubPlayersError;
-  }
-
-  if (trainingTransactionsError) {
-    throw trainingTransactionsError;
-  }
+  const db = getDb();
+  const [clubPlayers, trainingTransactions] = await Promise.all([
+    clubs.length ? loadClubPlayerSnapshots(db, inArray(t.clubPlayers.club_id, clubs.map((club) => club.id))) : [],
+    db
+      .select(pick(t.transactions, ["id", "club_id", "created_at", "metadata"]))
+      .from(t.transactions)
+      .where(and(eq(t.transactions.game_id, game.id), eq(t.transactions.reason, "training")))
+      .orderBy(desc(t.transactions.created_at))
+      .limit(2000),
+  ]);
 
   const playersByClubId = new Map<string, ClubPlayerSnapshot[]>();
-  for (const row of clubPlayers ?? []) {
+  for (const row of clubPlayers) {
     const rows = playersByClubId.get(row.club_id) ?? [];
     rows.push(row);
     playersByClubId.set(row.club_id, rows);
@@ -869,7 +657,7 @@ async function getHallOfFameSnapshot(
   return buildHallOfFameSnapshot({
     clubSquads,
     ownClubId: ownClub.id,
-    trainingTransactions: trainingTransactions ?? [],
+    trainingTransactions: trainingTransactions as Array<{ club_id: string; created_at: string; id: string; metadata: unknown }>,
   });
 }
 
@@ -882,11 +670,7 @@ async function getPrestigeSnapshot(
     return null;
   }
 
-  const supabase = createSupabaseServiceClient();
-  if (!supabase) {
-    return null;
-  }
-
+  const db = getDb();
   const target = getPrestigeTarget(game.settings);
   const clubRows = clubs.map((club) => ({
     club_id: club.id,
@@ -908,17 +692,9 @@ async function getPrestigeSnapshot(
   const squadsByClubId = new Map<string, ClubPlayerSnapshot[]>();
 
   if (talentschmiedeClubIds.length > 0) {
-    const { data: squadRows, error: squadError } = await supabase
-      .from("club_players")
-      .select(CLUB_PLAYER_SNAPSHOT_SELECT)
-      .in("club_id", talentschmiedeClubIds)
-      .returns<ClubPlayerSnapshot[]>();
+    const squadRows = await loadClubPlayerSnapshots(db, inArray(t.clubPlayers.club_id, talentschmiedeClubIds));
 
-    if (squadError) {
-      throw squadError;
-    }
-
-    for (const row of squadRows ?? []) {
+    for (const row of squadRows) {
       const squad = squadsByClubId.get(row.club_id) ?? [];
       squad.push(row);
       squadsByClubId.set(row.club_id, squad);
@@ -944,19 +720,15 @@ async function getPrestigeSnapshot(
     })
     .sort((left, right) => right.prestige_points - left.prestige_points);
 
-  const { data: allAwards, error: awardsError } = await supabase
-    .from("prestige_awards")
-    .select("id, club_id, season_number, category, ref, points, metadata, created_at")
-    .eq("game_id", game.id)
-    .order("created_at", { ascending: false })
+  const allAwards = await db
+    .select(pick(t.prestigeAwards, ["id", "club_id", "season_number", "category", "ref", "points", "metadata", "created_at"]))
+    .from(t.prestigeAwards)
+    .where(eq(t.prestigeAwards.game_id, game.id))
+    .orderBy(desc(t.prestigeAwards.created_at))
     .limit(500);
 
-  if (awardsError && (awardsError as { code?: string }).code !== "42P01") {
-    throw awardsError;
-  }
-
   const awardsByClub = new Map<string, PrestigeSnapshot["own_awards"]>();
-  for (const award of allAwards ?? []) {
+  for (const award of allAwards) {
     const mapped = {
       id: award.id,
       season_number: award.season_number,
@@ -1003,139 +775,142 @@ async function getTransferMarketSnapshot(
   ownClub: LobbyClub,
   clubs: LobbyClub[],
 ): Promise<TransferMarketSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    return null;
-  }
-
+  const db = getDb();
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const otherClubIds = clubs.filter((club) => club.id !== ownClub.id).map((club) => club.id);
-  const transferOfferSelect = `id, game_id, season_number, parent_offer_id, created_by_club_id, responder_club_id,
-    from_club_id, to_club_id, target_club_player_id, target_player_id,
-    offered_club_player_id, offered_player_id, cash_amount, status, created_at, resolved_at,
-    from_club:clubs!transfer_offers_from_club_id_fkey(id, club_name, club_color),
-    to_club:clubs!transfer_offers_to_club_id_fkey(id, club_name, club_color),
-    target_club_player:club_players!transfer_offers_target_club_player_id_fkey(id, club_id, player_id, custom_name, current_stars, current_zone, injured, lineup_slot, acquired_at, seasons_at_club, stars_at_acquisition, player:players(${DRAFT_PLAYER_SELECT})),
-    offered_club_player:club_players!transfer_offers_offered_club_player_id_fkey(id, club_id, player_id, custom_name, current_stars, current_zone, injured, lineup_slot, acquired_at, seasons_at_club, stars_at_acquisition, player:players(${DRAFT_PLAYER_SELECT}))`;
+  const ownId = ownClub.id;
+  const otherClubIds = clubs.filter((club) => club.id !== ownId).map((club) => club.id);
+  const poachStatuses = ["open", "accepted", "declined"];
 
-  const poachRequestSelect = `id, game_id, season_number, from_club_id, to_club_id, target_club_player_id, target_player_id,
-    cash_amount, status, created_at, resolved_at,
-    from_club:clubs!poach_requests_from_club_id_fkey(id, club_name, club_color, manager_name),
-    to_club:clubs!poach_requests_to_club_id_fkey(id, club_name, club_color, manager_name),
-    target_club_player:club_players!poach_requests_target_club_player_id_fkey(${CLUB_PLAYER_SNAPSHOT_SELECT})`;
-
-  const [
-    { data: otherPlayers, error: otherPlayersError },
-    { data: offerRows, error: offersError },
-    { data: acceptedRows, error: acceptedError },
-    poachRequestsResult,
-    poachHistoryResult,
-  ] = await Promise.all([
-    otherClubIds.length
-      ? supabase
-          .from("club_players")
-          .select(CLUB_PLAYER_SNAPSHOT_SELECT)
-          .in("club_id", otherClubIds)
-          .order("acquired_at", { ascending: true })
-          .returns<ClubPlayerSnapshot[]>()
-      : Promise.resolve({ data: [], error: null }),
-    supabase
-      .from("transfer_offers")
-      .select(transferOfferSelect)
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .eq("status", "open")
-      .or(`created_by_club_id.eq.${ownClub.id},responder_club_id.eq.${ownClub.id},from_club_id.eq.${ownClub.id},to_club_id.eq.${ownClub.id}`)
-      .order("created_at", { ascending: false })
-      .returns<TransferOfferRow[]>(),
-    supabase
-      .from("transfer_offers")
-      .select("from_club_id, to_club_id, offered_club_player_id")
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .eq("status", "accepted")
-      .or(`from_club_id.eq.${ownClub.id},to_club_id.eq.${ownClub.id}`)
-      .returns<Array<{ from_club_id: string; offered_club_player_id: string | null; to_club_id: string }>>(),
-    supabase
-      .from("poach_requests")
-      .select(poachRequestSelect)
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .in("status", ["open", "accepted", "declined"])
-      .or(`from_club_id.eq.${ownClub.id},to_club_id.eq.${ownClub.id}`)
-      .order("created_at", { ascending: false })
-      .returns<PoachRequestRow[]>(),
-    supabase
-      .from("poach_requests")
-      .select("target_club_player_id, season_number")
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber - 1)
-      .in("status", ["open", "accepted", "declined"])
-      .returns<Array<{ season_number: number; target_club_player_id: string }>>(),
+  const [otherPlayers, offerRows, acceptedRows, poachRows, poachHistoryRows] = await Promise.all([
+    otherClubIds.length ? loadClubPlayerSnapshots(db, inArray(t.clubPlayers.club_id, otherClubIds)) : [],
+    db
+      .select(
+        pick(t.transferOffers, [
+          "id", "game_id", "season_number", "parent_offer_id", "created_by_club_id", "responder_club_id", "from_club_id",
+          "to_club_id", "target_club_player_id", "target_player_id", "offered_club_player_id", "offered_player_id",
+          "cash_amount", "status", "created_at", "resolved_at",
+        ]),
+      )
+      .from(t.transferOffers)
+      .where(
+        and(
+          eq(t.transferOffers.game_id, game.id),
+          eq(t.transferOffers.season_number, seasonNumber),
+          eq(t.transferOffers.status, "open"),
+          or(
+            eq(t.transferOffers.created_by_club_id, ownId),
+            eq(t.transferOffers.responder_club_id, ownId),
+            eq(t.transferOffers.from_club_id, ownId),
+            eq(t.transferOffers.to_club_id, ownId),
+          ),
+        ),
+      )
+      .orderBy(desc(t.transferOffers.created_at)),
+    db
+      .select(pick(t.transferOffers, ["from_club_id", "to_club_id", "offered_club_player_id"]))
+      .from(t.transferOffers)
+      .where(
+        and(
+          eq(t.transferOffers.game_id, game.id),
+          eq(t.transferOffers.season_number, seasonNumber),
+          eq(t.transferOffers.status, "accepted"),
+          or(eq(t.transferOffers.from_club_id, ownId), eq(t.transferOffers.to_club_id, ownId)),
+        ),
+      ),
+    db
+      .select(
+        pick(t.poachRequests, [
+          "id", "game_id", "season_number", "from_club_id", "to_club_id", "target_club_player_id", "target_player_id",
+          "cash_amount", "status", "created_at", "resolved_at",
+        ]),
+      )
+      .from(t.poachRequests)
+      .where(
+        and(
+          eq(t.poachRequests.game_id, game.id),
+          eq(t.poachRequests.season_number, seasonNumber),
+          inArray(t.poachRequests.status, poachStatuses),
+          or(eq(t.poachRequests.from_club_id, ownId), eq(t.poachRequests.to_club_id, ownId)),
+        ),
+      )
+      .orderBy(desc(t.poachRequests.created_at)),
+    db
+      .select(pick(t.poachRequests, ["target_club_player_id", "season_number"]))
+      .from(t.poachRequests)
+      .where(
+        and(
+          eq(t.poachRequests.game_id, game.id),
+          eq(t.poachRequests.season_number, seasonNumber - 1),
+          inArray(t.poachRequests.status, poachStatuses),
+        ),
+      ),
   ]);
 
-  if (isUndefinedTableError(offersError) || isUndefinedTableError(acceptedError)) {
-    return {
-      attractiveness_stars: resolvePoachAttractivenessStars(ownClub, seasonNumber),
-      incoming_offers: [],
-      incoming_poach_requests: [],
-      manager_departures_count: 0,
-      other_clubs: [],
-      outgoing_offers: [],
-      outgoing_poach_requests: [],
-      poachable_clubs: [],
-      setup_error: "Manager-Transfers fehlen noch in Supabase. Bitte `supabase/manager_transfers_upgrade.sql` ausfuehren.",
-    };
-  }
-
-  if (otherPlayersError) {
-    throw otherPlayersError;
-  }
-
-  if (offersError) {
-    throw offersError;
-  }
-
-  if (acceptedError) {
-    throw acceptedError;
-  }
+  // Clubs of offers and requests are clubs of this game, which are already loaded.
+  const clubsById = new Map(clubs.map((club) => [club.id, club]));
+  const clubRef = (clubId: string) => {
+    const club = clubsById.get(clubId);
+    return club ? { id: club.id, club_name: club.club_name, club_color: club.club_color, manager_name: club.manager_name } : null;
+  };
+  const referencedClubPlayerIds = [
+    ...new Set(
+      [
+        ...offerRows.flatMap((row) => [row.target_club_player_id, row.offered_club_player_id]),
+        ...poachRows.map((row) => row.target_club_player_id),
+      ].filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const referencedClubPlayers = new Map(
+    (referencedClubPlayerIds.length
+      ? await loadClubPlayerSnapshots(db, inArray(t.clubPlayers.id, referencedClubPlayerIds))
+      : []
+    ).map((player) => [player.id, player]),
+  );
+  const clubPlayerRef = (clubPlayerId: string | null) => (clubPlayerId ? (referencedClubPlayers.get(clubPlayerId) ?? null) : null);
 
   const otherPlayersByClubId = new Map<string, ClubPlayerSnapshot[]>();
-  for (const row of otherPlayers ?? []) {
+  for (const row of otherPlayers) {
     const rows = otherPlayersByClubId.get(row.club_id) ?? [];
     rows.push(row);
     otherPlayersByClubId.set(row.club_id, rows);
   }
 
-  const offers = (offerRows ?? []).map(normalizeTransferOfferRow);
-  const managerDeparturesCount = (acceptedRows ?? []).reduce((count, row) => {
-    if (row.to_club_id === ownClub.id) {
+  const offers = offerRows
+    .map((row) => {
+      const fromClub = clubRef(row.from_club_id);
+      const toClub = clubRef(row.to_club_id);
+      return {
+        ...row,
+        from_club: fromClub && { id: fromClub.id, club_name: fromClub.club_name, club_color: fromClub.club_color },
+        to_club: toClub && { id: toClub.id, club_name: toClub.club_name, club_color: toClub.club_color },
+        target_club_player: clubPlayerRef(row.target_club_player_id),
+        offered_club_player: clubPlayerRef(row.offered_club_player_id),
+      } as unknown as TransferOfferRow;
+    })
+    .map(normalizeTransferOfferRow);
+  const managerDeparturesCount = acceptedRows.reduce((count, row) => {
+    if (row.to_club_id === ownId) {
       count += 1;
     }
-    if (row.from_club_id === ownClub.id && row.offered_club_player_id) {
+    if (row.from_club_id === ownId && row.offered_club_player_id) {
       count += 1;
     }
     return count;
   }, 0);
 
-  const poachSetupError =
-    isUndefinedTableError(poachRequestsResult.error) || isUndefinedTableError(poachHistoryResult.error)
-      ? "Abwerbungen fehlen noch in Supabase. Bitte `supabase/poach_requests_upgrade.sql` ausfuehren."
-      : undefined;
-
-  if (poachRequestsResult.error && !isUndefinedTableError(poachRequestsResult.error)) {
-    throw poachRequestsResult.error;
-  }
-
-  if (poachHistoryResult.error && !isUndefinedTableError(poachHistoryResult.error)) {
-    throw poachHistoryResult.error;
-  }
-  const poachedLastSeasonIds = new Set(
-    (poachHistoryResult.data ?? []).map((row) => row.target_club_player_id),
-  );
+  const poachedLastSeasonIds = new Set(poachHistoryRows.map((row) => row.target_club_player_id));
   const buyerAttractiveness = resolvePoachAttractivenessStars(ownClub, seasonNumber);
-  const poachRequests = poachSetupError ? [] : (poachRequestsResult.data ?? []).map(normalizePoachRequestRow);
+  const poachRequests = poachRows
+    .map(
+      (row) =>
+        ({
+          ...row,
+          from_club: clubRef(row.from_club_id),
+          to_club: clubRef(row.to_club_id),
+          target_club_player: clubPlayerRef(row.target_club_player_id),
+        }) as unknown as PoachRequestRow,
+    )
+    .map(normalizePoachRequestRow);
   const poachableClubs = clubs
     .filter((club) => club.id !== ownClub.id)
     .map((club) => {
@@ -1187,7 +962,6 @@ async function getTransferMarketSnapshot(
     outgoing_offers: offers.filter((offer) => getTransferOfferCreatorClubId(offer) === ownClub.id),
     outgoing_poach_requests: poachRequests.filter((request) => request.from_club_id === ownClub.id && request.status === "open"),
     poachable_clubs: poachableClubs,
-    poach_setup_error: poachSetupError,
   };
 }
 
@@ -1270,55 +1044,38 @@ function sortClubPlayers(squad: ClubPlayerSnapshot[]) {
   });
 }
 
-async function loadClubLockedLineupSnapshot(
-  supabase: NonNullable<ReturnType<typeof createSupabaseServiceClient>>,
-  clubId: string,
-): Promise<LineupSnapshotSide> {
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("custom_name, current_stars, current_zone, lineup_slot, player:players(attacker_archetype, defender_archetype, display_name)")
-    .eq("club_id", clubId)
-    .neq("current_zone", "bench")
-    .order("lineup_slot", { ascending: true })
-    .returns<LineupSnapshotClubPlayerRow[]>();
+async function loadClubLockedLineupSnapshot(db: Queryable, clubId: string): Promise<LineupSnapshotSide> {
+  const rows = await db
+    .select(pick(t.clubPlayers, ["custom_name", "current_stars", "current_zone", "lineup_slot", "player_id"]))
+    .from(t.clubPlayers)
+    .where(and(eq(t.clubPlayers.club_id, clubId), ne(t.clubPlayers.current_zone, "bench")))
+    .orderBy(asc(t.clubPlayers.lineup_slot));
+  const data = await embedOne(db, rows, {
+    fk: "player_id",
+    as: "player",
+    table: t.players,
+    columns: ["attacker_archetype", "defender_archetype", "display_name"],
+  });
 
-  if (error) {
-    throw error;
-  }
-
-  return buildLineupSnapshotFromPlayers(data ?? []);
+  return buildLineupSnapshotFromPlayers(data as unknown as LineupSnapshotClubPlayerRow[]);
 }
 
 const OPPONENT_TOP_PLAYER_LIMIT = 3;
 
-async function loadOpponentTopPlayersByClubId(
-  supabase: NonNullable<ReturnType<typeof createSupabaseServiceClient>>,
-  clubIds: string[],
-): Promise<Record<string, OpponentTopPlayerSnapshot[]>> {
+async function loadOpponentTopPlayersByClubId(db: Queryable, clubIds: string[]): Promise<Record<string, OpponentTopPlayerSnapshot[]>> {
   if (clubIds.length === 0) {
     return {};
   }
 
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("club_id, custom_name, current_stars, player:players(display_name, position)")
-    .in("club_id", clubIds)
-    .returns<
-      Array<{
-        club_id: string;
-        custom_name?: string | null;
-        current_stars: number | string;
-        player: { display_name: string; position: string } | null;
-      }>
-    >();
-
-  if (error) {
-    throw error;
-  }
+  const rows = await db
+    .select(pick(t.clubPlayers, ["club_id", "custom_name", "current_stars", "player_id"]))
+    .from(t.clubPlayers)
+    .where(inArray(t.clubPlayers.club_id, clubIds));
+  const data = await embedOne(db, rows, { fk: "player_id", as: "player", table: t.players, columns: ["display_name", "position"] });
 
   const grouped = new Map<string, OpponentTopPlayerSnapshot[]>();
 
-  for (const row of data ?? []) {
+  for (const row of data) {
     const players = grouped.get(row.club_id) ?? [];
     players.push({
       name: getClubPlayerDisplayNameFromRow(row),
@@ -1338,67 +1095,74 @@ async function loadOpponentTopPlayersByClubId(
 }
 
 async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promise<SeasonSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase || !["season", "prematch", "match", "season_end"].includes(game.phase)) {
+  if (!["season", "prematch", "match", "season_end"].includes(game.phase)) {
     return null;
   }
 
+  const db = getDb();
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const buildFixturesSelect = (includeV4: boolean) =>
-    `id, game_id, season_number, matchday, home_participant_id, away_participant_id, status,
-        match_state, current_third, home_ready_for_next_third, away_ready_for_next_third, partial_result,
-        home_lineup_locked, away_lineup_locked,
-        home_locked_def, home_locked_mid, home_locked_att,
-        away_locked_def, away_locked_mid, away_locked_att,
-        home_score, away_score, home_third_points, away_third_points, result, completed_at,
-        ${includeV4 ? "derby_day, retro_win_used, retro_win_result," : ""}
-        home_participant:season_participants!fixtures_home_participant_id_fkey(id, game_id, season_number, kind, club_id, cpu_team_id, display_name),
-        away_participant:season_participants!fixtures_away_participant_id_fkey(id, game_id, season_number, kind, club_id, cpu_team_id, display_name),
-        home_cpu_lineup:cpu_lineups!fixtures_home_cpu_lineup_id_fkey(id, display_name, def_stars, mid_stars, att_stars),
-        away_cpu_lineup:cpu_lineups!fixtures_away_cpu_lineup_id_fkey(id, display_name, def_stars, mid_stars, att_stars)`;
-  const fetchFixtures = async (includeV4: boolean) =>
-    supabase
-      .from("fixtures")
-      .select(buildFixturesSelect(includeV4))
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .order("matchday", { ascending: true })
-      .returns<SeasonFixtureSnapshot[]>();
-  const [fixturesResult, { data: standings, error: standingsError }] = await Promise.all([
-    fetchFixtures(true),
-    supabase
-      .from("season_standings")
+  const [fixtureRows, standingRows] = await Promise.all([
+    db
       .select(
-        `participant_id, season_number, played, wins, draws, losses, match_points, manager_match_points, third_points_for, third_points_against,
-        fixture_points_for, fixture_points_against, rank,
-        participant:season_participants(id, game_id, season_number, kind, club_id, cpu_team_id, display_name)`,
+        pick(t.fixtures, [
+          "id", "game_id", "season_number", "matchday", "home_participant_id", "away_participant_id", "status",
+          "match_state", "current_third", "home_ready_for_next_third", "away_ready_for_next_third", "partial_result",
+          "home_lineup_locked", "away_lineup_locked", "home_locked_def", "home_locked_mid", "home_locked_att",
+          "away_locked_def", "away_locked_mid", "away_locked_att", "home_score", "away_score", "home_third_points",
+          "away_third_points", "result", "completed_at", "derby_day", "retro_win_used", "retro_win_result",
+          "home_cpu_lineup_id", "away_cpu_lineup_id",
+        ]),
       )
-      .eq("game_id", game.id)
-      .eq("season_number", seasonNumber)
-      .order("rank", { ascending: true })
-      .returns<SeasonStandingSnapshot[]>(),
+      .from(t.fixtures)
+      .where(and(eq(t.fixtures.game_id, game.id), eq(t.fixtures.season_number, seasonNumber)))
+      .orderBy(asc(t.fixtures.matchday), asc(t.fixtures.id)),
+    db
+      .select(
+        pick(t.seasonStandings, [
+          "participant_id", "season_number", "played", "wins", "draws", "losses", "match_points", "manager_match_points",
+          "third_points_for", "third_points_against", "fixture_points_for", "fixture_points_against", "rank",
+        ]),
+      )
+      .from(t.seasonStandings)
+      .where(and(eq(t.seasonStandings.game_id, game.id), eq(t.seasonStandings.season_number, seasonNumber)))
+      .orderBy(asc(t.seasonStandings.rank)),
   ]);
 
-  // Fall back to the pre-v4 column set if derby_day/retro_win_* are not present yet.
-  let { data: fixtures, error: fixturesError } = fixturesResult;
-  if (isUndefinedColumnError(fixturesError)) {
-    const legacy = await fetchFixtures(false);
-    fixtures = legacy.data;
-    fixturesError = legacy.error;
-  }
+  const participantIds = [
+    ...new Set([...fixtureRows.flatMap((f) => [f.home_participant_id, f.away_participant_id]), ...standingRows.map((s) => s.participant_id)]),
+  ];
+  const cpuLineupIds = [
+    ...new Set(fixtureRows.flatMap((f) => [f.home_cpu_lineup_id, f.away_cpu_lineup_id]).filter((id): id is string => Boolean(id))),
+  ];
+  const [participantRows, cpuLineupRows] = await Promise.all([
+    participantIds.length
+      ? db
+          .select(pick(t.seasonParticipants, ["id", "game_id", "season_number", "kind", "club_id", "cpu_team_id", "display_name"]))
+          .from(t.seasonParticipants)
+          .where(inArray(t.seasonParticipants.id, participantIds))
+      : [],
+    cpuLineupIds.length
+      ? db
+          .select(pick(t.cpuLineups, ["id", "display_name", "def_stars", "mid_stars", "att_stars"]))
+          .from(t.cpuLineups)
+          .where(inArray(t.cpuLineups.id, cpuLineupIds))
+      : [],
+  ]);
+  const participantsById = new Map(participantRows.map((row) => [row.id, row]));
+  const cpuLineupsById = new Map(cpuLineupRows.map((row) => [row.id, row]));
 
-  if (fixturesError || standingsError) {
-    return {
-      current_matchday: 1,
-      fixtures: [],
-      manager_standings: [],
-      setup_error: "Saison-Tabellen fehlen noch in Supabase. Bitte `supabase/season_matchday_upgrade.sql` ausfuehren.",
-      standings: [],
-    };
-  }
+  const normalizedFixtures = fixtureRows.map((fixture) => ({
+    ...fixture,
+    home_participant: participantsById.get(fixture.home_participant_id) ?? null,
+    away_participant: participantsById.get(fixture.away_participant_id) ?? null,
+    home_cpu_lineup: fixture.home_cpu_lineup_id ? (cpuLineupsById.get(fixture.home_cpu_lineup_id) ?? null) : null,
+    away_cpu_lineup: fixture.away_cpu_lineup_id ? (cpuLineupsById.get(fixture.away_cpu_lineup_id) ?? null) : null,
+  })) as unknown as SeasonFixtureSnapshot[];
+  const standings = standingRows.map((standing) => ({
+    ...standing,
+    participant: participantsById.get(standing.participant_id) ?? null,
+  })) as unknown as SeasonStandingSnapshot[];
 
-  const normalizedFixtures = fixtures ?? [];
   const currentMatchday = normalizedFixtures.find((fixture) => fixture.status !== "completed")?.matchday ?? normalizedFixtures.at(-1)?.matchday ?? 1;
   const humanClubIds = [
     ...new Set(
@@ -1412,23 +1176,28 @@ async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promi
   ];
   let nextMatchZoneBoostsByClubId: Record<string, Record<"ATT" | "DEF" | "MID", number>> = {};
   if (humanClubIds.length > 0) {
-    const { data: nextMatchEffectRows } = await supabase
-      .from("club_pending_effects")
-      .select("club_id, effect_type, payload, scope")
-      .in("club_id", humanClubIds)
-      .eq("scope", "next_match")
-      .is("consumed_at", null)
-      .returns<Array<{ club_id: string; effect_type: string; payload: Record<string, unknown>; scope: string }>>();
-    nextMatchZoneBoostsByClubId = buildNextMatchZoneBoostsByClubId(nextMatchEffectRows ?? []);
+    const nextMatchEffectRows = await db
+      .select(pick(t.clubPendingEffects, ["club_id", "effect_type", "payload", "scope"]))
+      .from(t.clubPendingEffects)
+      .where(
+        and(
+          inArray(t.clubPendingEffects.club_id, humanClubIds),
+          eq(t.clubPendingEffects.scope, "next_match"),
+          isNull(t.clubPendingEffects.consumed_at),
+        ),
+      );
+    nextMatchZoneBoostsByClubId = buildNextMatchZoneBoostsByClubId(
+      nextMatchEffectRows as Array<{ club_id: string; effect_type: string; payload: Record<string, unknown>; scope: string }>,
+    );
   }
-  const managerStandings = await getManagerStandings(game, standings ?? []);
-  const tierByCpuTeamId = await loadCpuTierByTeamId(supabase, standings ?? [], normalizedFixtures);
-  const enrichedStandings = enrichParticipantsWithCpuTier(standings ?? [], tierByCpuTeamId);
+  const managerStandings = await getManagerStandings(game, standings);
+  const tierByCpuTeamId = await loadCpuTierByTeamId(db, standings, normalizedFixtures);
+  const enrichedStandings = enrichParticipantsWithCpuTier(standings, tierByCpuTeamId);
   const enrichedFixtures = enrichFixtureParticipantsWithCpuTier(normalizedFixtures, tierByCpuTeamId);
 
   const opponent_locked_lineups: SeasonSnapshot["opponent_locked_lineups"] = [];
   const analyticsLevel = viewerClub?.analytics_hub_level ?? 0;
-  if (viewerClub && analyticsLevel >= 2 && supabase) {
+  if (viewerClub && analyticsLevel >= 2) {
     const currentFixtures = enrichedFixtures.filter(
       (fixture) => fixture.matchday === currentMatchday && fixture.status !== "completed",
     );
@@ -1446,12 +1215,12 @@ async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promi
       opponent_locked_lineups.push({
         fixture_id: fixture.id,
         opponent_club_id: opponentClubId,
-        lineup: await loadClubLockedLineupSnapshot(supabase, opponentClubId),
+        lineup: await loadClubLockedLineupSnapshot(db, opponentClubId),
       });
     }
   }
 
-  const opponentTopPlayersByClubId = await loadOpponentTopPlayersByClubId(supabase, humanClubIds);
+  const opponentTopPlayersByClubId = await loadOpponentTopPlayersByClubId(db, humanClubIds);
 
   return {
     current_matchday: currentMatchday,
@@ -1467,7 +1236,7 @@ async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promi
 type CpuTierMap = Map<string, CpuStrengthTier>;
 
 async function loadCpuTierByTeamId(
-  supabase: NonNullable<ReturnType<typeof import("@/lib/supabase/server").createSupabaseServiceClient>>,
+  db: Queryable,
   standings: SeasonStandingSnapshot[],
   fixtures: SeasonFixtureSnapshot[],
 ): Promise<CpuTierMap> {
@@ -1489,15 +1258,10 @@ async function loadCpuTierByTeamId(
     return new Map();
   }
 
-  const { data, error } = await supabase
-    .from("cpu_teams")
-    .select("id, strength_tier")
-    .in("id", [...cpuIds])
-    .returns<Array<{ id: string; strength_tier: string }>>();
-
-  if (error?.code === "42703" || !data) {
-    return new Map();
-  }
+  const data = await db
+    .select({ id: t.cpuTeams.id, strength_tier: t.cpuTeams.strength_tier })
+    .from(t.cpuTeams)
+    .where(inArray(t.cpuTeams.id, [...cpuIds]));
 
   return new Map(data.map((row) => [row.id, row.strength_tier as CpuStrengthTier]));
 }
@@ -1542,70 +1306,34 @@ function enrichFixtureParticipantsWithCpuTier(
 }
 
 async function getMatchNewsSnapshot(game: LobbyGame): Promise<MatchNewsSnapshot[]> {
-  const supabase = createSupabaseServiceClient();
-  if (!supabase) return [];
+  const rows = await getDb()
+    .select(
+      pick(t.matchNews, ["id", "game_id", "fixture_id", "club_id", "club_game_changer_id", "category", "headline", "detail", "created_at"]),
+    )
+    .from(t.matchNews)
+    .where(eq(t.matchNews.game_id, game.id))
+    .orderBy(desc(t.matchNews.created_at))
+    .limit(50);
 
-  const selectV3 =
-    "id, game_id, fixture_id, club_id, club_game_changer_id, category, headline, detail, created_at";
-  const selectLegacy =
-    "id, game_id, fixture_id, club_id, category, headline, detail, created_at";
-
-  const { data, error } = await supabase
-    .from("match_news")
-    .select(selectV3)
-    .eq("game_id", game.id)
-    .order("created_at", { ascending: false })
-    .limit(50)
-    .returns<MatchNewsSnapshot[]>();
-
-  if (isUndefinedColumnError(error)) {
-    const fallback = await supabase
-      .from("match_news")
-      .select(selectLegacy)
-      .eq("game_id", game.id)
-      .order("created_at", { ascending: false })
-      .limit(50)
-      .returns<MatchNewsSnapshot[]>();
-    return fallback.data ?? [];
-  }
-
-  if (error) {
-    throw error;
-  }
-
-  return data ?? [];
+  return rows as unknown as MatchNewsSnapshot[];
 }
 
 async function getManagerStandings(game: LobbyGame, standings: SeasonStandingSnapshot[]): Promise<ManagerStandingSnapshot[]> {
-  const supabase = createSupabaseServiceClient();
   const humanClubIds = standings
     .map((standing) => standing.participant)
     .filter((participant) => participant.kind === "human" && participant.club_id)
     .map((participant) => participant.club_id as string);
 
-  if (!supabase || humanClubIds.length === 0) {
+  if (humanClubIds.length === 0) {
     return [];
   }
 
-  let clubsResult = await supabase
-    .from("clubs")
-    .select("id, club_name, points, season_rank, status, squad_stars")
-    .in("id", humanClubIds)
-    .returns<Array<{ club_name: string; id: string; points: number | string; season_rank: number | null; squad_stars?: number | string | null; status: string | null }>>();
+  const db = getDb();
+  const clubs = await db
+    .select(pick(t.clubs, ["id", "club_name", "points", "season_rank", "status", "squad_stars"]))
+    .from(t.clubs)
+    .where(inArray(t.clubs.id, humanClubIds));
 
-  if (isUndefinedColumnError(clubsResult.error)) {
-    clubsResult = await supabase
-      .from("clubs")
-      .select("id, club_name, points, season_rank, status")
-      .in("id", humanClubIds)
-      .returns<Array<{ club_name: string; id: string; points: number | string; season_rank: number | null; squad_stars?: number | string | null; status: string | null }>>();
-  }
-
-  if (clubsResult.error) {
-    throw clubsResult.error;
-  }
-
-  const clubs = clubsResult.data ?? [];
   const missingSquadStarClubIds = humanClubIds.filter((clubId) => {
     const club = clubs.find((row) => row.id === clubId);
     return club?.squad_stars == null;
@@ -1613,17 +1341,12 @@ async function getManagerStandings(game: LobbyGame, standings: SeasonStandingSna
   const starsByClubId = new Map<string, number>();
 
   if (missingSquadStarClubIds.length > 0) {
-    const { data: squadRows, error: squadError } = await supabase
-      .from("club_players")
-      .select("club_id, current_stars")
-      .in("club_id", missingSquadStarClubIds)
-      .returns<Array<{ club_id: string; current_stars: number | string }>>();
+    const squadRows = await db
+      .select({ club_id: t.clubPlayers.club_id, current_stars: t.clubPlayers.current_stars })
+      .from(t.clubPlayers)
+      .where(inArray(t.clubPlayers.club_id, missingSquadStarClubIds));
 
-    if (squadError) {
-      throw squadError;
-    }
-
-    for (const row of squadRows ?? []) {
+    for (const row of squadRows) {
       starsByClubId.set(row.club_id, (starsByClubId.get(row.club_id) ?? 0) + Number(row.current_stars ?? 0));
     }
   }
@@ -1689,48 +1412,52 @@ function redactScheduledDeadlinePlayer<T extends DraftPlayerRow>(player: T): T {
   };
 }
 
-function emptyQueryResult<T>(data: T): Promise<{ data: T; error: null }> {
-  return Promise.resolve({ data, error: null });
-}
-
 async function getDeadlineSnapshot(
   game: LobbyGame,
   clubs: LobbyClub[],
   viewerClub?: LobbyClub,
 ): Promise<DeadlineSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase || game.phase !== "deadline_day") {
+  if (game.phase !== "deadline_day") {
     return null;
   }
 
+  const db = getDb();
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const { data, error } = await supabase
-    .from("auctions")
+  const auctionRows = await db
     .select(
-      `id, game_id, player_id, status, minimum_bid, winning_club_id, opened_by_club_id, season_number, auction_index,
-      current_bid_club_id, current_amount, turn_started_at, passed_club_ids, bid_order_club_ids, created_at, resolved_at,
-      player:players(${DRAFT_PLAYER_SELECT}),
-      bids(id, auction_id, club_id, amount, locked, created_at)`,
+      pick(t.auctions, [
+        "id", "game_id", "player_id", "status", "minimum_bid", "winning_club_id", "opened_by_club_id", "season_number",
+        "auction_index", "current_bid_club_id", "current_amount", "turn_started_at", "passed_club_ids",
+        "bid_order_club_ids", "created_at", "resolved_at",
+      ]),
     )
-    .eq("game_id", game.id)
-    .eq("season_number", seasonNumber)
-    .order("auction_index", { ascending: true })
-    .returns<DeadlineAuctionRow[]>();
-
-  if (error) {
-    return {
-      active_auction: null,
-      auction_count: getDeadlineAuctionCount(clubs.length),
-      auctions: [],
-      completed_count: 0,
-      setup_error:
-        "Deadline-Day-Spalten fehlen noch in Supabase. Bitte die SQL-Erweiterung `supabase/deadline_day_upgrade.sql` ausfuehren.",
-    };
+    .from(t.auctions)
+    .where(and(eq(t.auctions.game_id, game.id), eq(t.auctions.season_number, seasonNumber)))
+    .orderBy(asc(t.auctions.auction_index));
+  const auctionIds = auctionRows.map((auction) => auction.id);
+  const [auctionsWithPlayer, bidRows] = await Promise.all([
+    embedOne(db, auctionRows, { fk: "player_id", as: "player", table: t.players, columns: DRAFT_PLAYER_COLUMNS }),
+    auctionIds.length
+      ? db
+          .select(pick(t.bids, ["id", "auction_id", "club_id", "amount", "locked", "created_at"]))
+          .from(t.bids)
+          .where(inArray(t.bids.auction_id, auctionIds))
+          .orderBy(asc(t.bids.created_at))
+      : [],
+  ]);
+  const bidsByAuctionId = new Map<string, DeadlineBidSnapshot[]>();
+  for (const bid of bidRows) {
+    const list = bidsByAuctionId.get(bid.auction_id) ?? [];
+    list.push(bid as unknown as DeadlineBidSnapshot);
+    bidsByAuctionId.set(bid.auction_id, list);
   }
+  const data = auctionsWithPlayer.map((auction) => ({
+    ...auction,
+    bids: bidsByAuctionId.get(auction.id) ?? [],
+  })) as unknown as DeadlineAuctionRow[];
 
   const revealScheduledPlayers = canRevealDeadlineAuctionPlayers(viewerClub?.analytics_hub_level ?? 0);
-  const auctions = (data ?? []).map((auction): DeadlineAuctionSnapshot => {
+  const auctions = data.map((auction): DeadlineAuctionSnapshot => {
     const player =
       auction.status === "scheduled" && !revealScheduledPlayers
         ? redactScheduledDeadlinePlayer(auction.player)
@@ -1756,248 +1483,144 @@ async function getDeadlineSnapshot(
   };
 }
 
+async function loadClubStaffSnapshots(db: Queryable, clubId: string): Promise<ClubStaffSnapshot[]> {
+  const rows = await db
+    .select(pick(t.clubStaff, ["id", "staff_card_id", "hired_at"]))
+    .from(t.clubStaff)
+    .where(eq(t.clubStaff.club_id, clubId))
+    .orderBy(asc(t.clubStaff.hired_at));
+  const withCard = await embedOne(db, rows, { fk: "staff_card_id", as: "card", table: t.staffCards, columns: STAFF_CARD_COLUMNS });
+  return withCard as unknown as ClubStaffSnapshot[];
+}
+
 async function getClubOverviewSnapshot(
   game: LobbyGame,
   club: LobbyClub,
   clubCount: number,
   activeView: string,
 ): Promise<ClubOverviewSnapshot> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase) {
-    throw new Error("Supabase service client is not configured.");
-  }
-
+  const db = getDb();
+  const clubId = club.id;
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
   const profile = getClubOverviewLoadProfile(game.phase, activeView);
   const [
-    { data: clubPlayers, error: clubPlayersError },
-    { data: staffRows, error: staffError },
-    { data: gameChangerRows, error: gameChangerError },
-    { data: carriedSecretWeaponRows, error: carriedSecretWeaponError },
-    { data: pendingEffectRows, error: pendingEffectsError },
-    { data: investments, error: investmentsError },
-    { data: trainingTransactions, error: trainingTransactionsError },
-    { data: saleTransactions, error: saleTransactionsError },
-    { data: openOfferRows, error: openOfferError },
-    { data: sponsorContractRows, error: sponsorContractsError },
-    { data: openPendingGameChangerRows, error: openPendingGameChangerError },
+    clubPlayers,
+    staffRows,
+    gameChangerRows,
+    carriedSecretWeaponRows,
+    pendingEffectRows,
+    investmentRows,
+    trainingTransactions,
+    saleTransactions,
+    openOfferRows,
+    sponsorContractRows,
+    openPendingGameChangerRows,
   ] = await Promise.all([
-    profile.loadSquad
-      ? supabase
-          .from("club_players")
-          .select(CLUB_PLAYER_SNAPSHOT_SELECT)
-          .eq("club_id", club.id)
-          .order("acquired_at", { ascending: true })
-          .returns<ClubPlayerSnapshot[]>()
-      : emptyQueryResult<ClubPlayerSnapshot[]>([]),
-    profile.loadStaff
-      ? supabase
-          .from("club_staff")
-          .select("id, staff_card_id, hired_at, card:staff_cards(id, content_key, display_name, price, effects, visibility)")
-          .eq("club_id", club.id)
-          .order("hired_at", { ascending: true })
-          .returns<ClubStaffSnapshot[]>()
-      : emptyQueryResult<ClubStaffSnapshot[]>([]),
+    profile.loadSquad ? loadClubPlayerSnapshots(db, eq(t.clubPlayers.club_id, clubId)) : [],
+    profile.loadStaff ? loadClubStaffSnapshots(db, clubId) : [],
     profile.loadGameChangers
-      ? supabase
-          .from("club_game_changers")
-          .select(CLUB_GAME_CHANGER_SELECT_V4)
-          .eq("club_id", club.id)
-          .eq("season_number", seasonNumber)
-          .order("created_at", { ascending: true, nullsFirst: false })
-          .limit(80)
-          .returns<ClubGameChangerSnapshot[]>()
-      : emptyQueryResult<ClubGameChangerSnapshot[]>([]),
+      ? loadClubGameChangerSnapshots(
+          db,
+          and(eq(t.clubGameChangers.club_id, clubId), eq(t.clubGameChangers.season_number, seasonNumber)),
+          80,
+        )
+      : [],
     profile.loadGameChangers && seasonNumber > 1
-      ? supabase
-          .from("club_game_changers")
-          .select(CLUB_GAME_CHANGER_SELECT_V4)
-          .eq("club_id", club.id)
-          .lt("season_number", seasonNumber)
-          .is("used_at", null)
-          .order("created_at", { ascending: true, nullsFirst: false })
-          .limit(40)
-          .returns<ClubGameChangerSnapshot[]>()
-      : emptyQueryResult<ClubGameChangerSnapshot[]>([]),
+      ? loadClubGameChangerSnapshots(
+          db,
+          and(
+            eq(t.clubGameChangers.club_id, clubId),
+            lt(t.clubGameChangers.season_number, seasonNumber),
+            isNull(t.clubGameChangers.used_at),
+          ),
+          40,
+        )
+      : [],
     profile.loadPendingEffects
-      ? supabase
-          .from("club_pending_effects")
-          .select("id, club_id, season_number, effect_type, payload, scope, consumed_at, fixture_id, source_club_game_changer_id, created_at")
-          .eq("club_id", club.id)
-          .eq("season_number", seasonNumber)
-          .is("consumed_at", null)
-          .order("created_at", { ascending: true })
-          .returns<ClubPendingEffectSnapshot[]>()
-      : emptyQueryResult<ClubPendingEffectSnapshot[]>([]),
+      ? db
+          .select(
+            pick(t.clubPendingEffects, [
+              "id", "club_id", "season_number", "effect_type", "payload", "scope", "consumed_at", "fixture_id",
+              "source_club_game_changer_id", "created_at",
+            ]),
+          )
+          .from(t.clubPendingEffects)
+          .where(
+            and(
+              eq(t.clubPendingEffects.club_id, clubId),
+              eq(t.clubPendingEffects.season_number, seasonNumber),
+              isNull(t.clubPendingEffects.consumed_at),
+            ),
+          )
+          .orderBy(asc(t.clubPendingEffects.created_at))
+      : [],
     profile.loadInvestments
-      ? supabase
-          .from("investments")
-          .select("id, game_id, club_id, season_number, action, cost, created_at")
-          .eq("club_id", club.id)
-          .eq("season_number", seasonNumber)
-          .order("created_at", { ascending: false })
+      ? db
+          .select(pick(t.investments, ["id", "game_id", "club_id", "season_number", "action", "cost", "created_at"]))
+          .from(t.investments)
+          .where(and(eq(t.investments.club_id, clubId), eq(t.investments.season_number, seasonNumber)))
+          .orderBy(desc(t.investments.created_at))
           .limit(200)
-          .returns<InvestmentSnapshot[]>()
-      : emptyQueryResult<InvestmentSnapshot[]>([]),
+      : [],
     profile.loadTrainingTransactions
-      ? supabase
-          .from("transactions")
-          .select("id, created_at, metadata")
-          .eq("game_id", game.id)
-          .eq("club_id", club.id)
-          .eq("reason", "training")
-          .contains("metadata", { season_number: seasonNumber })
-          .order("created_at", { ascending: false })
+      ? db
+          .select(pick(t.transactions, ["id", "created_at", "metadata"]))
+          .from(t.transactions)
+          .where(
+            and(
+              eq(t.transactions.game_id, game.id),
+              eq(t.transactions.club_id, clubId),
+              eq(t.transactions.reason, "training"),
+              jsonbContains(t.transactions.metadata, { season_number: seasonNumber }),
+            ),
+          )
+          .orderBy(desc(t.transactions.created_at))
           .limit(80)
-          .returns<Array<{ id: string; created_at: string; metadata: unknown }>>()
-      : emptyQueryResult<Array<{ id: string; created_at: string; metadata: unknown }>>([]),
+      : [],
     profile.loadSalesTransactions
-      ? supabase
-          .from("transactions")
-          .select("id, metadata")
-          .eq("game_id", game.id)
-          .eq("club_id", club.id)
-          .eq("reason", "player_sale")
-          .contains("metadata", { season_number: seasonNumber })
+      ? db
+          .select(pick(t.transactions, ["id", "metadata"]))
+          .from(t.transactions)
+          .where(
+            and(
+              eq(t.transactions.game_id, game.id),
+              eq(t.transactions.club_id, clubId),
+              eq(t.transactions.reason, "player_sale"),
+              jsonbContains(t.transactions.metadata, { season_number: seasonNumber }),
+            ),
+          )
           .limit(3)
-          .returns<Array<{ id: string; metadata: unknown }>>()
-      : emptyQueryResult<Array<{ id: string; metadata: unknown }>>([]),
+      : [],
     profile.loadOpenStaffOffer
-      ? supabase
-          .from("staff_offers")
-          .select("id, season_number, status, offered_card_ids, chosen_card_id")
-          .eq("club_id", club.id)
-          .eq("season_number", seasonNumber)
-          .eq("status", "open")
+      ? db
+          .select(pick(t.staffOffers, ["id", "season_number", "status", "offered_card_ids", "chosen_card_id"]))
+          .from(t.staffOffers)
+          .where(and(eq(t.staffOffers.club_id, clubId), eq(t.staffOffers.season_number, seasonNumber), eq(t.staffOffers.status, "open")))
           .limit(1)
-          .returns<Array<{ id: string; season_number: number; status: string; offered_card_ids: string[]; chosen_card_id: string | null }>>()
-      : emptyQueryResult<Array<{ id: string; season_number: number; status: string; offered_card_ids: string[]; chosen_card_id: string | null }>>([]),
+      : [],
     profile.loadSponsorContracts
-      ? supabase
-          .from("club_sponsor_contracts")
-          .select("*")
-          .eq("club_id", club.id)
-          .order("created_at", { ascending: true })
-          .returns<SponsorContractRow[]>()
-      : emptyQueryResult<SponsorContractRow[]>([]),
+      ? db.select().from(t.clubSponsorContracts).where(eq(t.clubSponsorContracts.club_id, clubId)).orderBy(asc(t.clubSponsorContracts.created_at))
+      : [],
     profile.loadGameChangers
-      ? supabase
-          .from("club_game_changers")
-          .select(CLUB_GAME_CHANGER_SELECT_V4)
-          .eq("club_id", club.id)
-          .eq("status", "pending")
-          .order("created_at", { ascending: true, nullsFirst: false })
-          .limit(20)
-          .returns<ClubGameChangerSnapshot[]>()
-      : emptyQueryResult<ClubGameChangerSnapshot[]>([]),
+      ? loadClubGameChangerSnapshots(db, and(eq(t.clubGameChangers.club_id, clubId), eq(t.clubGameChangers.status, "pending")), 20)
+      : [],
   ]);
 
-  if (clubPlayersError) {
-    throw clubPlayersError;
+  let gameChangerRowsFinal: ClubGameChangerSnapshot[] = gameChangerRows;
+  if (profile.loadGameChangers && seasonNumber > 1 && carriedSecretWeaponRows.length > 0) {
+    gameChangerRowsFinal = mergeCarriedSecretWeapons(gameChangerRowsFinal, carriedSecretWeaponRows);
   }
+  const openPendingGameChangerRowsFinal: ClubGameChangerSnapshot[] = openPendingGameChangerRows;
+  const pendingEffects = pendingEffectRows as unknown as ClubPendingEffectSnapshot[];
+  const investments = investmentRows as unknown as InvestmentSnapshot[];
 
-  if (staffError) {
-    throw staffError;
-  }
-
-  // Defensive fallbacks when newer migrations have not been applied to a given DB.
-  // V4 (play_window/draw_weight/applied_window) -> V3 -> legacy.
-  let gameChangerRowsFinal = gameChangerRows;
-  let gameChangerErrorFinal = gameChangerError;
-  if (isUndefinedColumnError(gameChangerErrorFinal)) {
-    const v3 = await supabase
-      .from("club_game_changers")
-      .select(CLUB_GAME_CHANGER_SELECT_V3)
-      .eq("club_id", club.id)
-      .order("created_at", { ascending: true, nullsFirst: false })
-      .returns<ClubGameChangerSnapshot[]>();
-    if (!v3.error) {
-      gameChangerRowsFinal = v3.data;
-      gameChangerErrorFinal = null;
-    } else if (isUndefinedColumnError(v3.error)) {
-      const fallback = await supabase
-        .from("club_game_changers")
-        .select(CLUB_GAME_CHANGER_SELECT_LEGACY)
-        .eq("club_id", club.id)
-        .order("id", { ascending: true })
-        .returns<Array<Omit<ClubGameChangerSnapshot, "status" | "choice_payload" | "resolved_payload" | "created_at">>>();
-      if (fallback.error) {
-        throw fallback.error;
-      }
-      gameChangerRowsFinal = (fallback.data ?? []).map((row) => ({
-        ...row,
-        status: "resolved" as const,
-        choice_payload: null,
-        resolved_payload: null,
-        created_at: null,
-      }));
-      gameChangerErrorFinal = null;
-    } else {
-      gameChangerErrorFinal = v3.error;
-    }
-  }
-
-  if (gameChangerErrorFinal) {
-    throw gameChangerErrorFinal;
-  }
-
-  let openPendingGameChangerRowsFinal = openPendingGameChangerRows;
-  if (isUndefinedColumnError(openPendingGameChangerError)) {
-    const pendingFallback = await supabase
-      .from("club_game_changers")
-      .select(CLUB_GAME_CHANGER_SELECT_V3)
-      .eq("club_id", club.id)
-      .eq("status", "pending")
-      .order("created_at", { ascending: true, nullsFirst: false })
-      .limit(20)
-      .returns<ClubGameChangerSnapshot[]>();
-    if (pendingFallback.error && !isUndefinedColumnError(pendingFallback.error)) {
-      throw pendingFallback.error;
-    }
-    openPendingGameChangerRowsFinal = pendingFallback.data;
-  } else if (openPendingGameChangerError) {
-    throw openPendingGameChangerError;
-  }
-
-  if (
-    profile.loadGameChangers &&
-    seasonNumber > 1 &&
-    !isUndefinedColumnError(carriedSecretWeaponError) &&
-    carriedSecretWeaponError
-  ) {
-    throw carriedSecretWeaponError;
-  }
-
-  if (profile.loadGameChangers && seasonNumber > 1 && (carriedSecretWeaponRows?.length ?? 0) > 0) {
-    gameChangerRowsFinal = mergeCarriedSecretWeapons(gameChangerRowsFinal ?? [], carriedSecretWeaponRows ?? []);
-  }
-
-  // pendingEffectsError can occur when the v3 migration has not been applied yet.
-  // Treat it as no pending effects so the app still works against an older DB.
-  const pendingEffects: ClubPendingEffectSnapshot[] = pendingEffectsError ? [] : (pendingEffectRows ?? []);
-
-  if (investmentsError) {
-    throw investmentsError;
-  }
-
-  if (trainingTransactionsError) {
-    throw trainingTransactionsError;
-  }
-
-  if (saleTransactionsError) {
-    throw saleTransactionsError;
-  }
-
-  // openOfferError may occur when the table does not yet exist in the schema cache; treat as no offer
   let openStaffOffer: StaffOfferSnapshot | null = null;
-  const openOfferRow = !openOfferError ? openOfferRows?.[0] : undefined;
+  const openOfferRow = openOfferRows[0];
   if (openOfferRow) {
-    const { data: offeredCards } = await supabase
-      .from("staff_cards")
-      .select("id, content_key, display_name, price, effects, visibility")
-      .in("id", openOfferRow.offered_card_ids)
-      .returns<StaffCardRow[]>();
+    const offeredCards = await db
+      .select(pick(t.staffCards, STAFF_CARD_COLUMNS))
+      .from(t.staffCards)
+      .where(inArray(t.staffCards.id, openOfferRow.offered_card_ids));
 
     openStaffOffer = {
       id: openOfferRow.id,
@@ -2005,18 +1628,18 @@ async function getClubOverviewSnapshot(
       status: openOfferRow.status as "open",
       offered_card_ids: openOfferRow.offered_card_ids,
       chosen_card_id: openOfferRow.chosen_card_id,
-      offered_cards: offeredCards ?? [],
+      offered_cards: offeredCards as unknown as StaffCardRow[],
     };
   }
 
   const trainingEvents = filterTrainingEventsForWindow(
-    (trainingTransactions ?? [])
+    trainingTransactions
       .map(parseTrainingEvent)
       .filter((event): event is NonNullable<ReturnType<typeof parseTrainingEvent>> => Boolean(event)),
     { gamePhase: game.phase, seasonNumber },
   );
   const squadStars = profile.loadSquad
-    ? (clubPlayers ?? []).reduce((total, owned) => total + Number(owned.current_stars), 0)
+    ? clubPlayers.reduce((total, owned) => total + Number(owned.current_stars), 0)
     : Number(club.squad_stars ?? 0);
 
   // Resolve status_override (Pressekonferenz / Fanmarsch) for the current season
@@ -2034,40 +1657,32 @@ async function getClubOverviewSnapshot(
   const placementReward = getPlacementReward(club.season_rank ?? 1, clubCount);
   const wages = squadStars * 1_000_000;
 
-  const allGameChangers = gameChangerRowsFinal ?? [];
+  const allGameChangers = gameChangerRowsFinal;
   const pendingChoices = collectPendingGameChangerChoices(
     allGameChangers,
-    openPendingGameChangerRowsFinal ?? [],
+    openPendingGameChangerRowsFinal,
   );
   const pendingOffseasonCardChoice = pendingChoices.some((row) =>
     isOffseasonCardChoicePayload(row.choice_payload),
   );
 
-  const sponsorContracts = isUndefinedTableError(sponsorContractsError)
-    ? []
-    : sponsorContractsError
-      ? (() => {
-          throw sponsorContractsError;
-        })()
-      : (sponsorContractRows ?? []).map((row) => ({
-          ...row,
-          progress: normalizeSponsorProgress(row.progress),
-        }));
+  const sponsorContracts = (sponsorContractRows as unknown as SponsorContractRow[]).map((row) => ({
+    ...row,
+    progress: normalizeSponsorProgress(row.progress),
+  }));
   const sponsorOverview = !isSponsoringEnabled(game.settings)
     ? { ...EMPTY_SPONSOR_OVERVIEW, sponsor_prestige_tier: effectiveStatus, sponsor_prestige_label: SPONSOR_PRESTIGE_LABELS[effectiveStatus] }
-    : sponsorContracts.length || !isUndefinedTableError(sponsorContractsError)
-    ? buildClubSponsorOverview(sponsorContracts, game.phase, effectiveStatus)
-    : { ...EMPTY_SPONSOR_OVERVIEW, sponsor_prestige_tier: effectiveStatus, sponsor_prestige_label: SPONSOR_PRESTIGE_LABELS[effectiveStatus] };
+    : buildClubSponsorOverview(sponsorContracts, game.phase, effectiveStatus);
 
   return {
     season_number: seasonNumber,
-    sales_count: saleTransactions?.length ?? 0,
-    squad: clubPlayers ?? [],
-    staff: staffRows ?? [],
+    sales_count: saleTransactions.length,
+    squad: clubPlayers,
+    staff: staffRows,
     game_changers: allGameChangers,
     pending_game_changer_choices: pendingChoices,
     pending_effects: pendingEffects,
-    investments: investments ?? [],
+    investments,
     open_staff_offer: openStaffOffer,
     training: {
       events: trainingEvents,
@@ -2079,7 +1694,7 @@ async function getClubOverviewSnapshot(
         const extraPlayers = computeTrainingExtraPlayers({
           baseCapacity,
           offseasonTrainingCapacity: club.offseason_training_capacity ?? null,
-          staffEffects: (staffRows ?? []).flatMap((s) => (s.card?.effects ?? []) as Array<Record<string, unknown>>),
+          staffEffects: staffRows.flatMap((s) => (s.card?.effects ?? []) as Array<Record<string, unknown>>),
           pendingEffects: offseasonPending,
           phase: game.phase,
         });
@@ -2114,47 +1729,31 @@ async function getClubOverviewSnapshot(
 
 export async function getSavedGamesForCurrentUser() {
   const { userId } = await auth();
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !supabase) {
+  if (!userId) {
     return [];
   }
 
-  const { data: memberships, error: membershipsError } = await supabase
-    .from("game_members")
-    .select("game_id, is_host")
-    .eq("clerk_user_id", userId)
-    .returns<Array<{ game_id: string; is_host: boolean }>>();
+  const db = getDb();
+  const memberships = await db
+    .select({ game_id: t.gameMembers.game_id, is_host: t.gameMembers.is_host })
+    .from(t.gameMembers)
+    .where(eq(t.gameMembers.clerk_user_id, userId));
 
-  if (membershipsError) {
-    throw membershipsError;
-  }
-
-  const gameIds = [...new Set((memberships ?? []).map((membership) => membership.game_id))];
+  const gameIds = [...new Set(memberships.map((membership) => membership.game_id))];
 
   if (gameIds.length === 0) {
     return [];
   }
 
-  const [{ data: games, error: gamesError }, { data: clubs, error: clubsError }] = await Promise.all([
-    queryGamesByIds(supabase, gameIds),
-    supabase
-      .from("clubs")
-      .select(CLUB_SELECT)
-      .in("game_id", gameIds)
-      .returns<LobbyClub[]>(),
+  const [gameRows, clubRows] = await Promise.all([
+    db.select(pick(t.games, GAME_COLUMNS)).from(t.games).where(inArray(t.games.id, gameIds)).orderBy(desc(t.games.last_saved_at)),
+    db.select(pick(t.clubs, CLUB_COLUMNS)).from(t.clubs).where(inArray(t.clubs.game_id, gameIds)),
   ]);
+  const games = (gameRows as unknown as LobbyGame[]).map(normalizeGameRow);
+  const clubs = clubRows as unknown as LobbyClub[];
 
-  if (gamesError) {
-    throw gamesError;
-  }
-
-  if (clubsError) {
-    throw clubsError;
-  }
-
-  const clubsWithStars = await addSquadStars(clubs ?? []);
-  const membershipByGameId = new Map((memberships ?? []).map((membership) => [membership.game_id, membership]));
+  const clubsWithStars = await addSquadStars(clubs);
+  const membershipByGameId = new Map(memberships.map((membership) => [membership.game_id, membership]));
   const clubsByGameId = new Map<string, LobbyClub[]>();
 
   for (const club of clubsWithStars) {
@@ -2163,7 +1762,7 @@ export async function getSavedGamesForCurrentUser() {
     clubsByGameId.set(club.game_id, gameClubs);
   }
 
-  return (games ?? []).map((game): SavedGameSummary => {
+  return games.map((game): SavedGameSummary => {
     const gameClubs = clubsByGameId.get(game.id) ?? [];
     const ownClub = gameClubs.find((club) => club.clerk_user_id === userId);
 
@@ -2187,7 +1786,6 @@ export async function getSavedGamesForCurrentUser() {
 }
 
 async function addSquadStars(clubs: LobbyClub[]) {
-  const supabase = createSupabaseServiceClient();
   const missingClubs = clubs.filter((club) => club.squad_stars == null || club.squad_size == null);
   const clubIds = missingClubs.map((club) => club.id);
 
@@ -2199,28 +1797,15 @@ async function addSquadStars(clubs: LobbyClub[]) {
     }));
   }
 
-  if (!supabase) {
-    return clubs.map((club) => ({
-      ...club,
-      squad_stars: Number(club.squad_stars ?? 0),
-      squad_size: Number(club.squad_size ?? 0),
-    }));
-  }
-
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("club_id, current_stars")
-    .in("club_id", clubIds)
-    .returns<Array<{ club_id: string; current_stars: number | string }>>();
-
-  if (error) {
-    throw error;
-  }
+  const data = await getDb()
+    .select({ club_id: t.clubPlayers.club_id, current_stars: t.clubPlayers.current_stars })
+    .from(t.clubPlayers)
+    .where(inArray(t.clubPlayers.club_id, clubIds));
 
   const starsByClubId = new Map<string, number>();
   const sizeByClubId = new Map<string, number>();
 
-  for (const row of data ?? []) {
+  for (const row of data) {
     starsByClubId.set(row.club_id, (starsByClubId.get(row.club_id) ?? 0) + Number(row.current_stars));
     sizeByClubId.set(row.club_id, (sizeByClubId.get(row.club_id) ?? 0) + 1);
   }
@@ -2244,63 +1829,46 @@ type DraftRoundRow = {
 };
 
 async function getDraftSnapshot(game: LobbyGame, clubs: LobbyClub[]): Promise<DraftRoundSnapshot | null> {
-  const supabase = createSupabaseServiceClient();
-
-  if (!supabase || game.phase !== "draft") {
+  if (game.phase !== "draft") {
     return null;
   }
 
-  const { data: rounds, error: roundsError } = await supabase
-    .from("draft_rounds")
-    .select("id, game_id, round_index, board_player_ids, pick_order_club_ids, picks, completed, created_at")
-    .eq("game_id", game.id)
-    .order("completed", { ascending: true })
-    .order("round_index", { ascending: false })
-    .limit(1)
-    .returns<DraftRoundRow[]>();
+  const db = getDb();
+  const rounds = (await db
+    .select(
+      pick(t.draftRounds, ["id", "game_id", "round_index", "board_player_ids", "pick_order_club_ids", "picks", "completed", "created_at"]),
+    )
+    .from(t.draftRounds)
+    .where(eq(t.draftRounds.game_id, game.id))
+    .orderBy(asc(t.draftRounds.completed), desc(t.draftRounds.round_index))
+    .limit(1)) as unknown as DraftRoundRow[];
 
-  if (roundsError) {
-    throw roundsError;
-  }
-
-  const round = rounds?.[0];
+  const round = rounds[0];
 
   if (!round) {
     return null;
   }
 
   const boardPlayerIds = round.board_player_ids ?? [];
-  const [{ data: players, error: playersError }, { data: clubPlayers, error: clubPlayersError }] = await Promise.all([
+  const [players, clubPlayers] = await Promise.all([
     boardPlayerIds.length > 0
-      ? supabase.from("players").select(DRAFT_PLAYER_SELECT).in("id", boardPlayerIds).returns<DraftPlayerRow[]>()
-      : Promise.resolve({ data: [], error: null }),
+      ? db.select(pick(t.players, DRAFT_PLAYER_COLUMNS)).from(t.players).where(inArray(t.players.id, boardPlayerIds))
+      : [],
     clubs.length > 0
-      ? supabase
-          .from("club_players")
-          .select("club_id")
-          .in(
-            "club_id",
-            clubs.map((club) => club.id),
-          )
-          .returns<Array<{ club_id: string }>>()
-      : Promise.resolve({ data: [], error: null }),
+      ? db
+          .select({ club_id: t.clubPlayers.club_id })
+          .from(t.clubPlayers)
+          .where(inArray(t.clubPlayers.club_id, clubs.map((club) => club.id)))
+      : [],
   ]);
 
-  if (playersError) {
-    throw playersError;
-  }
-
-  if (clubPlayersError) {
-    throw clubPlayersError;
-  }
-
-  const playersById = new Map((players ?? []).map((player) => [player.id, player]));
+  const playersById = new Map((players as unknown as DraftPlayerRow[]).map((player) => [player.id, player]));
   const boardPlayers = boardPlayerIds
     .map((playerId) => playersById.get(playerId))
     .filter((player): player is DraftPlayerRow => Boolean(player));
   const squadCounts: Record<string, number> = {};
 
-  for (const clubPlayer of clubPlayers ?? []) {
+  for (const clubPlayer of clubPlayers) {
     squadCounts[clubPlayer.club_id] = (squadCounts[clubPlayer.club_id] ?? 0) + 1;
   }
 

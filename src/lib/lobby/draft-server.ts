@@ -1,7 +1,12 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { and, desc, eq, inArray, lte, notInArray } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { pick } from "@/db/query-helpers";
+import { clubPlayers, draftRounds, games, players } from "@/db/schema";
 import { DRAFT_SQUAD_SIZE, getDraftPickOrder } from "@/lib/game/rules";
-import { DRAFT_PLAYER_SELECT, shuffleDraftPlayers } from "./draft";
+import { DRAFT_PLAYER_COLUMNS, shuffleDraftPlayers } from "./draft";
 import type { DraftPlayerRow, LobbyClub, LobbyGame } from "./types";
+
+const DRAFT_ROUND_COLUMNS = ["id", "game_id", "round_index", "board_player_ids", "pick_order_club_ids", "picks", "completed"] as const;
 
 type DraftRoundRow = {
   id: string;
@@ -13,146 +18,89 @@ type DraftRoundRow = {
   completed: boolean;
 };
 
-export async function ensureDraftRound(params: {
-  supabase: SupabaseClient;
-  game: LobbyGame;
-  clubs: LobbyClub[];
-  roundIndex?: number;
-}) {
-  const { supabase, game, clubs, roundIndex = 0 } = params;
+export async function ensureDraftRound(params: { db: Queryable; game: LobbyGame; clubs: LobbyClub[]; roundIndex?: number }) {
+  const { db, game, clubs, roundIndex = 0 } = params;
 
-  const { data: existing, error: existingError } = await supabase
-    .from("draft_rounds")
-    .select("id, game_id, round_index, board_player_ids, pick_order_club_ids, picks, completed")
-    .eq("game_id", game.id)
-    .eq("completed", false)
-    .order("round_index", { ascending: false })
-    .limit(1)
-    .returns<DraftRoundRow[]>();
+  const [existing] = await db
+    .select(pick(draftRounds, DRAFT_ROUND_COLUMNS))
+    .from(draftRounds)
+    .where(and(eq(draftRounds.game_id, game.id), eq(draftRounds.completed, false)))
+    .orderBy(desc(draftRounds.round_index))
+    .limit(1);
 
-  if (existingError) {
-    throw existingError;
+  if (existing) {
+    return existing as DraftRoundRow;
   }
 
-  if (existing?.[0]) {
-    return existing[0];
-  }
-
-  return createDraftRound({ supabase, game, clubs, roundIndex });
+  return createDraftRound({ db, game, clubs, roundIndex });
 }
 
-export async function createDraftRound(params: {
-  supabase: SupabaseClient;
-  game: LobbyGame;
-  clubs: LobbyClub[];
-  roundIndex: number;
-}) {
-  const { supabase, game, clubs, roundIndex } = params;
+export async function createDraftRound(params: { db: Queryable; game: LobbyGame; clubs: LobbyClub[]; roundIndex: number }) {
+  const { db, game, clubs, roundIndex } = params;
   const clubIds = clubs.map((club) => club.id);
 
   if (clubIds.length < 1) {
     throw new Error("Der Draft braucht mindestens einen Club.");
   }
 
-  const ownedPlayerIds = await getOwnedPlayerIds(supabase, clubIds);
+  const ownedPlayerIds = await getOwnedPlayerIds(db, clubIds);
   const maxDraftStars = Number(game.settings?.max_draft_stars ?? 5);
-  let query = supabase
-    .from("players")
-    .select(DRAFT_PLAYER_SELECT)
-    .lte("base_stars", maxDraftStars)
-    .in("visibility", ["room", "public"])
-    .limit(300);
-
+  const conditions = [lte(players.base_stars, maxDraftStars), inArray(players.visibility, ["room", "public"])];
   if (ownedPlayerIds.length > 0) {
-    query = query.not("id", "in", `(${ownedPlayerIds.join(",")})`);
+    conditions.push(notInArray(players.id, ownedPlayerIds));
   }
 
-  const { data: players, error: playersError } = await query.returns<DraftPlayerRow[]>();
+  const candidates = (await db
+    .select(pick(players, DRAFT_PLAYER_COLUMNS))
+    .from(players)
+    .where(and(...conditions))
+    .limit(300)) as unknown as DraftPlayerRow[];
 
-  if (playersError) {
-    throw playersError;
-  }
-
-  const boardPlayers = shuffleDraftPlayers(players ?? []).slice(0, 16);
+  const boardPlayers = shuffleDraftPlayers(candidates).slice(0, 16);
 
   if (boardPlayers.length < 16) {
-    throw new Error(
-      `Nicht genug Draft-Spieler gefunden. Benoetigt werden 16 Spieler mit maximal ${maxDraftStars} Sternen.`,
-    );
+    throw new Error(`Nicht genug Draft-Spieler gefunden. Benoetigt werden 16 Spieler mit maximal ${maxDraftStars} Sternen.`);
   }
 
   const pickOrderClubIds = getDraftPickOrder(clubIds, roundIndex, 16);
-  const boardPlayerIds = boardPlayers.map((player) => player.id);
 
-  const { data: draftRound, error: insertError } = await supabase
-    .from("draft_rounds")
-    .insert({
+  const [draftRound] = await db
+    .insert(draftRounds)
+    .values({
       game_id: game.id,
       round_index: roundIndex,
-      board_player_ids: boardPlayerIds,
+      board_player_ids: boardPlayers.map((player) => player.id),
       pick_order_club_ids: pickOrderClubIds,
       picks: [],
       completed: false,
     })
-    .select("id, game_id, round_index, board_player_ids, pick_order_club_ids, picks, completed")
-    .single<DraftRoundRow>();
+    .returning(pick(draftRounds, DRAFT_ROUND_COLUMNS));
 
-  if (insertError) {
-    throw insertError;
-  }
+  await db.update(games).set({ current_turn_club_id: pickOrderClubIds[0] ?? null }).where(eq(games.id, game.id));
 
-  const { error: turnError } = await supabase
-    .from("games")
-    .update({ current_turn_club_id: pickOrderClubIds[0] ?? null })
-    .eq("id", game.id);
-
-  if (turnError) {
-    throw turnError;
-  }
-
-  return draftRound;
+  return draftRound as DraftRoundRow;
 }
 
-export async function getSquadCounts(supabase: SupabaseClient, clubIds: string[]) {
-  if (clubIds.length === 0) {
-    return new Map<string, number>();
-  }
-
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("club_id")
-    .in("club_id", clubIds)
-    .returns<Array<{ club_id: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
+export async function getSquadCounts(db: Queryable, clubIds: string[]) {
   const counts = new Map<string, number>();
+  if (clubIds.length === 0) {
+    return counts;
+  }
 
-  for (const row of data ?? []) {
+  const rows = await db.select({ club_id: clubPlayers.club_id }).from(clubPlayers).where(inArray(clubPlayers.club_id, clubIds));
+  for (const row of rows) {
     counts.set(row.club_id, (counts.get(row.club_id) ?? 0) + 1);
   }
-
   return counts;
 }
 
-export async function getOwnedPlayerIds(supabase: SupabaseClient, clubIds: string[]) {
+export async function getOwnedPlayerIds(db: Queryable, clubIds: string[]) {
   if (clubIds.length === 0) {
     return [];
   }
 
-  const { data, error } = await supabase
-    .from("club_players")
-    .select("player_id")
-    .in("club_id", clubIds)
-    .returns<Array<{ player_id: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  return [...new Set((data ?? []).map((row) => row.player_id))];
+  const rows = await db.select({ player_id: clubPlayers.player_id }).from(clubPlayers).where(inArray(clubPlayers.club_id, clubIds));
+  return [...new Set(rows.map((row) => row.player_id))];
 }
 
 export function allDraftSquadsComplete(squadCounts: Map<string, number>, clubIds: string[]) {

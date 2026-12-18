@@ -1,3 +1,6 @@
+import { and, eq, isNull } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { clubs } from "@/db/schema";
 import type { ClubStatus } from "@/lib/game/types";
 import { calculateManagerStandingScore } from "@/lib/game/rules";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -882,29 +885,15 @@ export async function maybeTriggerFinalSeason(
   };
 }
 
-export async function selectPhilosophyForClub(
-  supabase: ServiceClient,
-  gameId: string,
-  clubId: string,
-  philosophyId: PhilosophyId,
-) {
-  const { data: club, error } = await supabase
-    .from("clubs")
-    .select("philosophy_id")
-    .eq("id", clubId)
-    .eq("game_id", gameId)
-    .single<{ philosophy_id: string | null }>();
+export async function selectPhilosophyForClub(db: Queryable, gameId: string, clubId: string, philosophyId: PhilosophyId) {
+  // Only sets it while still empty, so a double click cannot overwrite a choice.
+  const updated = await db
+    .update(clubs)
+    .set({ philosophy_id: philosophyId })
+    .where(and(eq(clubs.id, clubId), eq(clubs.game_id, gameId), isNull(clubs.philosophy_id)))
+    .returning({ id: clubs.id });
 
-  if (error) {
-    throw error;
-  }
-
-  if (club.philosophy_id) {
+  if (updated.length === 0) {
     throw new Error("Philosophie wurde bereits gewaehlt.");
-  }
-
-  const { error: updateError } = await supabase.from("clubs").update({ philosophy_id: philosophyId }).eq("id", clubId);
-  if (updateError) {
-    throw updateError;
   }
 }

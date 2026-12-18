@@ -6,36 +6,33 @@ import { getActiveCpuTeams } from "@/lib/lobby/cpu-teams";
 import { getDb } from "@/db/client";
 import { getSavedGamesForCurrentUser } from "@/lib/lobby/data";
 import { DEFAULT_LOBBY_SETTINGS } from "@/lib/lobby/rules";
-import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import type { SavedGameSummary } from "@/lib/lobby/types";
-import { getServiceSupabaseConfigIssue } from "@/lib/supabase/config";
-import { getErrorMessage, getSupabaseSetupHint } from "@/lib/supabase/errors";
+import { getErrorMessage } from "@/lib/supabase/errors";
 import { isDevEnvironment } from "@/lib/dev/dev-tools";
 
 export const dynamic = "force-dynamic";
 
 export default async function LobbyPage() {
-  const supabaseConfigIssue = getServiceSupabaseConfigIssue();
   let savedGames: SavedGameSummary[] = [];
-  let savedGamesIssue = supabaseConfigIssue?.message ?? "";
+  let savedGamesIssue = "";
   let cpuTeamsIssue = "";
   let cpuTeams: Awaited<ReturnType<typeof getActiveCpuTeams>> = [];
 
-  if (!supabaseConfigIssue) {
-    const supabase = createSupabaseServiceClient();
-    try {
-      savedGames = await getSavedGamesForCurrentUser();
-    } catch (error) {
-      savedGamesIssue = getSupabaseSetupHint(error) ?? getErrorMessage(error, "Spielstaende konnten nicht geladen werden.");
-    }
+  const [savedGamesResult, cpuTeamsResult] = await Promise.allSettled([
+    getSavedGamesForCurrentUser(),
+    getActiveCpuTeams(getDb()),
+  ]);
 
-    try {
-      if (supabase) {
-        cpuTeams = await getActiveCpuTeams(getDb());
-      }
-    } catch (error) {
-      cpuTeamsIssue = getErrorMessage(error, "CPU-Mannschaften konnten nicht geladen werden.");
-    }
+  if (savedGamesResult.status === "fulfilled") {
+    savedGames = savedGamesResult.value;
+  } else {
+    savedGamesIssue = getErrorMessage(savedGamesResult.reason, "Spielstaende konnten nicht geladen werden.");
+  }
+
+  if (cpuTeamsResult.status === "fulfilled") {
+    cpuTeams = cpuTeamsResult.value;
+  } else {
+    cpuTeamsIssue = getErrorMessage(cpuTeamsResult.reason, "CPU-Mannschaften konnten nicht geladen werden.");
   }
 
   const showDevMenu = isDevEnvironment();

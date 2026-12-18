@@ -496,7 +496,7 @@ export async function makeDraftPickAction(formData: FormData) {
       .eq("id", playerId)
       .single<{ id: string; base_stars: number; potential_stars: number | string; skill_max: number | string | null }>(),
     getSquadCounts(
-      supabase,
+      getDb(),
       (clubs ?? []).map((club) => club.id),
     ),
   ]);
@@ -565,7 +565,7 @@ export async function makeDraftPickAction(formData: FormData) {
       }
     } else {
       await createDraftRound({
-        supabase,
+        db: getDb(),
         game,
         clubs: clubs ?? [],
         roundIndex: draftRound.round_index + 1,

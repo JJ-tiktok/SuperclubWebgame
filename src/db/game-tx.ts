@@ -1,5 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
-import type { Database, Tx } from "./client";
+import type { Database, Queryable, Tx } from "./client";
 import { clubs, games, transactions } from "./schema";
 
 /**
@@ -118,7 +118,7 @@ export type GameEventRow = {
 
 /** Appends a live event with the next per-game sequence number (SQL function append_game_event). */
 export async function appendGameEvent(
-  tx: Tx,
+  tx: Queryable,
   params: { gameId: string; type: string; actorClerkUserId?: string | null; payload?: Record<string, unknown> },
 ): Promise<GameEventRow> {
   const result = await tx.execute<GameEventRow>(

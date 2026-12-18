@@ -14,6 +14,7 @@ import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubPlayerInjury } from "@/lib/lobby/injury";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getDb } from "@/db/client";
 
 async function loadInjuryCandidates(
   supabase: SupabaseClient,
@@ -53,7 +54,7 @@ async function applyTargetedInjury(
   const target = selectInjuryTarget(effect, candidates);
   if (!target) return { applied: false };
   const until = injuryDurationMatchday(effect, ctx.matchday);
-  await applyClubPlayerInjury(supabase, {
+  await applyClubPlayerInjury(getDb(), {
     clubId,
     clubPlayerId: target.id,
     untilMatchday: until,
@@ -101,7 +102,7 @@ export async function dispatchGameChangerEffects(params: {
       const result = await applyTargetedInjury(supabase, clubId, effect, { matchday: ctx.matchday });
       if (result.detail) details.push(result.detail);
       if (result.applied && result.clubPlayerId && emitCtx) {
-        await emitGameEvent(supabase, {
+        await emitGameEvent(getDb(), {
           actorClerkUserId: emitCtx.actorClerkUserId,
           gameId: emitCtx.gameId,
           payload: {

@@ -1,4 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { eq } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { cpuTeams } from "@/db/schema";
 import { getRequiredCpuCount, getTargetLeagueSize } from "@/lib/lobby/season";
 import type { CpuStrengthTier, LobbySettings } from "@/lib/lobby/types";
 
@@ -75,27 +77,19 @@ export function getMinCpuTeamsForLobby(settings: Pick<LobbySettings, "target_lea
   return getRequiredCpuCount(1, getTargetLeagueSize(settings));
 }
 
-export async function getActiveCpuTeams(supabase: SupabaseClient): Promise<CpuTeamCatalogRow[]> {
-  const { data, error } = await supabase
-    .from("cpu_teams")
-    .select("id, content_key, display_name, color, strength_tier")
-    .eq("active", true)
-    .returns<CpuTeamCatalogRow[]>();
+export async function getActiveCpuTeams(db: Queryable): Promise<CpuTeamCatalogRow[]> {
+  const rows = await db
+    .select({
+      id: cpuTeams.id,
+      content_key: cpuTeams.content_key,
+      display_name: cpuTeams.display_name,
+      color: cpuTeams.color,
+      strength_tier: cpuTeams.strength_tier,
+    })
+    .from(cpuTeams)
+    .where(eq(cpuTeams.active, true));
 
-  if (error) {
-    if ((error as { code?: string }).code === "42703") {
-      const fallback = await supabase
-        .from("cpu_teams")
-        .select("id, content_key, display_name, color")
-        .eq("active", true)
-        .returns<Array<Omit<CpuTeamCatalogRow, "strength_tier">>>();
-      if (fallback.error) throw fallback.error;
-      return (fallback.data ?? []).map((row) => ({ ...row, strength_tier: "schwach" as const }));
-    }
-    throw error;
-  }
-
-  return (data ?? []).sort((a, b) => {
+  return (rows as CpuTeamCatalogRow[]).sort((a, b) => {
     const tierDiff = TIER_ORDER[a.strength_tier] - TIER_ORDER[b.strength_tier];
     if (tierDiff !== 0) return tierDiff;
     return a.display_name.localeCompare(b.display_name, "de");
@@ -139,11 +133,11 @@ export function pickCpuTeamsForSeason(
 }
 
 export async function validateCpuTeamSelection(
-  supabase: SupabaseClient,
+  db: Queryable,
   ids: string[],
   settings?: { target_league_size?: number } | null,
 ): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
-  const catalog = await getActiveCpuTeams(supabase);
+  const catalog = await getActiveCpuTeams(db);
   const catalogIds = new Set(catalog.map((t) => t.id));
   const minRequired = getMinCpuTeamsForLobby(settings);
 

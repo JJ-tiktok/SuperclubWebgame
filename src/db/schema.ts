@@ -1,4 +1,4 @@
-import { pgTable, foreignKey, unique, uuid, timestamp, index, uniqueIndex, check, integer, text, boolean, jsonb, bigint, numeric, smallint, primaryKey, pgEnum, type PgTableExtraConfigValue } from "drizzle-orm/pg-core"
+import { pgTable, foreignKey, unique, uuid, index, uniqueIndex, check, integer, text, boolean, jsonb, bigint, numeric, smallint, primaryKey, pgEnum, type PgTableExtraConfigValue } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 import { timestamptz } from "./column-types"
 

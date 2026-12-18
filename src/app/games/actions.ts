@@ -184,6 +184,7 @@ import type {
   LobbyPhase,
   ScoutingDrawSnapshot,
 } from "@/lib/lobby/types";
+import { getDb } from "@/db/client";
 
 export async function setReadyFromDashboardAction(formData: FormData) {
   const { userId } = await auth();
@@ -195,7 +196,7 @@ export async function setReadyFromDashboardAction(formData: FormData) {
   if (gameId && roomCode) {
     const result = await setReadyAction(gameId, ready);
     if (result.ok && userId && supabase) {
-      await emitGameEvent(supabase, {
+      await emitGameEvent(getDb(), {
         actorClerkUserId: userId,
         gameId,
         payload: { clerkUserId: userId, ready },
@@ -217,7 +218,7 @@ export async function startGameFromDashboardAction(formData: FormData) {
   if (gameId && roomCode) {
     const result = await startGameAction(gameId);
     if (result.ok && userId && supabase) {
-      await emitGameEvent(supabase, {
+      await emitGameEvent(getDb(), {
         actorClerkUserId: userId,
         gameId,
         payload: { phase: "draft" },
@@ -579,7 +580,7 @@ export async function makeDraftPickAction(formData: FormData) {
     }
   }
 
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -800,7 +801,7 @@ export async function trainPlayerAction(formData: FormData) {
       : new Map<string, { squad_size: number; squad_stars: number }>();
 
   if (resolution.afterStars !== resolution.beforeStars) {
-    await syncOwnedPlayerRowMarketValues(supabase, ownedPlayer.player_id, {
+    await syncOwnedPlayerRowMarketValues(getDb(), ownedPlayer.player_id, {
       current_stars: resolution.afterStars,
       player: ownedPlayer.player,
     });
@@ -841,7 +842,7 @@ export async function trainPlayerAction(formData: FormData) {
   }
 
   if (starsGained > 0) {
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -1019,7 +1020,7 @@ export async function drawScoutingPlayerAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1147,7 +1148,7 @@ export async function buyScoutedPlayerAction(formData: FormData) {
 
   const scoutingSquadStats = await syncClubSquadCache(supabase, ownClub.id);
 
-  await syncOwnedPlayerRowMarketValues(supabase, draw.player_id, {
+  await syncOwnedPlayerRowMarketValues(getDb(), draw.player_id, {
     current_stars: newSigningStars,
     player: draw.player,
   });
@@ -1203,7 +1204,7 @@ export async function buyScoutedPlayerAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1272,7 +1273,7 @@ export async function passScoutedPlayerAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1325,7 +1326,7 @@ export async function passAllScoutedPlayersAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1455,7 +1456,7 @@ export async function sellClubPlayerAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1599,7 +1600,7 @@ export async function createTransferOfferAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1657,7 +1658,7 @@ export async function renameClubPlayerAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1802,7 +1803,7 @@ export async function counterTransferOfferAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -1814,7 +1815,7 @@ export async function counterTransferOfferAction(formData: FormData) {
     },
     type: "TRANSFER_OFFER_RESOLVED",
   });
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2025,7 +2026,7 @@ export async function acceptTransferOfferAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2072,7 +2073,7 @@ export async function declineTransferOfferAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2119,7 +2120,7 @@ export async function cancelTransferOfferAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2565,7 +2566,7 @@ export async function initializeDeadlineDayAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2674,7 +2675,7 @@ export async function placeDeadlineBidAction(formData: FormData) {
     await touchGameSave(supabase, gameId, userId);
   }
 
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -2746,7 +2747,7 @@ export async function passDeadlineBidAction(formData: FormData) {
     await markDeadlineAuctionPassed(supabase, auction.id, passedClubIds);
     const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(game.settings?.seasonNumber ?? 1));
     await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -2798,7 +2799,7 @@ export async function passDeadlineBidAction(formData: FormData) {
   }
 
   if (shouldEmitPassEvent) {
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -2921,7 +2922,7 @@ export async function saveLineupAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -3060,7 +3061,7 @@ export async function lockFixtureLineupAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -3128,7 +3129,7 @@ export async function resolveFixtureAction(formData: FormData) {
     matchday: fixture.matchday,
     seasonNumber: fixture.season_number,
   });
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: { fixtureId },
@@ -3193,7 +3194,7 @@ export async function setPhaseDoneAction(formData: FormData) {
     throw error;
   }
 
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: { clerkUserId: userId, phaseDone: done },
@@ -3274,7 +3275,7 @@ async function insertNlzTalentForClub(supabase: SupabaseServiceClient, gameId: s
 
   await syncClubSquadCache(supabase, clubId);
 
-  await syncOwnedPlayerRowMarketValues(supabase, player.id, {
+  await syncOwnedPlayerRowMarketValues(getDb(), player.id, {
     current_stars: seed.base_stars,
     player: {
       base_stars: seed.base_stars,
@@ -3410,7 +3411,7 @@ export async function advancePhaseAction(formData: FormData) {
   }
 
   if (shouldAdvanceSeason(game.phase, nextPhase)) {
-    await incrementPlayerTenureForGame(supabase, gameId);
+    await incrementPlayerTenureForGame(getDb(), gameId);
   }
 
   if (nextPhase === "champions_league") {
@@ -3471,7 +3472,7 @@ export async function advancePhaseAction(formData: FormData) {
     );
   }
 
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -3483,7 +3484,7 @@ export async function advancePhaseAction(formData: FormData) {
   });
   // Prune non-rule-critical live/UI history each phase advance so long sessions
   // (4-5h) stay responsive. Best-effort: never blocks the phase transition.
-  await cleanupGameHistory(supabase, gameId);
+  await cleanupGameHistory(getDb(), gameId);
   revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}`);
 }
@@ -3687,7 +3688,7 @@ async function ensureSeasonSchedule(supabase: SupabaseServiceClient, gameId: str
   }
 
   const requiredCpu = getRequiredCpuCount(clubs?.length ?? 0, targetLeagueSize);
-  const cpuCatalog = await getActiveCpuTeams(supabase);
+  const cpuCatalog = await getActiveCpuTeams(getDb());
   const cpuPick = pickCpuTeamsForSeason(settings.cpu_team_ids, cpuCatalog, requiredCpu);
   if (!cpuPick.ok) {
     throw new Error(cpuPick.error);
@@ -3917,14 +3918,14 @@ async function applyFixtureInjuryEvent(
     return;
   }
 
-  await applyClubPlayerInjury(supabase, {
+  await applyClubPlayerInjury(getDb(), {
     clubId: params.clubId,
     clubPlayerId: params.playerId,
     untilMatchday: params.untilMatchday,
   });
 
   if (params.actorClerkUserId) {
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: params.actorClerkUserId,
       gameId: params.gameId,
       payload: {
@@ -4078,8 +4079,7 @@ async function resolveFixtureServer(params: {
 
   await consumePendingEffects(supabase, preMatchConsumed);
   if (!resolveOptions?.skipHealInjuries) {
-    await healExpiredInjuriesForClubs(
-      supabase,
+    await healExpiredInjuriesForClubs(getDb(),
       fixture.matchday,
       getFixtureParticipantClubIds(participants),
     );
@@ -4387,7 +4387,7 @@ export async function updateGameSettingsAction(formData: FormData) {
     throw updateError;
   }
 
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -4878,7 +4878,7 @@ export async function markReadyForNextThirdAction(formData: FormData) {
   if (!bothReady) {
     await Promise.all([
       touchGameSave(supabase, gameId, userId),
-      emitGameEvent(supabase, {
+      emitGameEvent(getDb(), {
         actorClerkUserId: userId,
         gameId,
         payload: {
@@ -5078,8 +5078,7 @@ export async function markReadyForNextThirdAction(formData: FormData) {
       awayThirdPoints: scores.away,
     });
   }
-  await healExpiredInjuriesForClubs(
-    supabase,
+  await healExpiredInjuriesForClubs(getDb(),
     fixture.matchday,
     getFixtureParticipantClubIds(participants),
   );
@@ -5090,7 +5089,7 @@ export async function markReadyForNextThirdAction(formData: FormData) {
   });
   await Promise.all([
     touchGameSave(supabase, gameId, userId),
-    emitGameEvent(supabase, {
+    emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -5204,7 +5203,7 @@ export async function playSecretWeaponAction(formData: FormData) {
   ]);
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -5522,12 +5521,12 @@ export async function playMatchCardAction(formData: FormData) {
           }
         }
         if (!victim) redirect(`/games/${roomCode}?view=matchday`);
-        await applyClubPlayerInjury(supabase, {
+        await applyClubPlayerInjury(getDb(), {
           clubId: opponentClub!.club_id!,
           clubPlayerId: victim!.id,
           untilMatchday: until,
         });
-        await emitGameEvent(supabase, {
+        await emitGameEvent(getDb(), {
           actorClerkUserId: userId,
           gameId,
           payload: {
@@ -6735,7 +6734,7 @@ async function resolveDeadlineAuction(
     await markDeadlineAuctionPassed(supabase, auction.id, auction.passed_club_ids ?? []);
     const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
     await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -6766,7 +6765,7 @@ async function resolveDeadlineAuction(
     await markDeadlineAuctionPassed(supabase, auction.id, auction.passed_club_ids ?? []);
     const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
     await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(supabase, {
+    await emitGameEvent(getDb(), {
       actorClerkUserId: userId,
       gameId,
       payload: {
@@ -6872,7 +6871,7 @@ async function resolveDeadlineAuction(
 
   const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {
@@ -7524,7 +7523,7 @@ export async function triggerDrawRerollAction(formData: FormData) {
   }
 
   await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(supabase, {
+  await emitGameEvent(getDb(), {
     actorClerkUserId: userId,
     gameId,
     payload: {

@@ -27,6 +27,7 @@ import type { ActionResult, LobbyClub, LobbyGame, LobbySettings } from "@/lib/lo
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { getServiceSupabaseConfigIssue } from "@/lib/supabase/config";
 import { getErrorMessage, getSupabaseSetupHint } from "@/lib/supabase/errors";
+import { getDb } from "@/db/client";
 
 type SupabaseServiceClient = NonNullable<ReturnType<typeof createSupabaseServiceClient>>;
 
@@ -278,7 +279,7 @@ async function createGame(formData: FormData) {
     cpu_team_ids: formData.get("cpu_team_ids") ?? undefined,
   });
   const cpuTeamIds = parseCpuTeamIdsFromFormData(formData);
-  const cpuValidation = await validateCpuTeamSelection(supabase, cpuTeamIds, settingsBase);
+  const cpuValidation = await validateCpuTeamSelection(getDb(), cpuTeamIds, settingsBase);
   if (!cpuValidation.ok) {
     throw new Error(cpuValidation.error);
   }

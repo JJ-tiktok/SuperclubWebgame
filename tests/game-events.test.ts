@@ -7,7 +7,6 @@ import {
   resetGameStoreForTests,
 } from "@/components/game/game-store";
 import type { GameEventSnapshot, LobbySnapshot } from "@/lib/lobby/types";
-import { isLiveEventsUnavailableError } from "@/lib/lobby/emit-game-event";
 
 function snapshot(): LobbySnapshot {
   return {
@@ -585,14 +584,5 @@ describe("game live event store", () => {
 
     assert.equal(applyGameEvent(event("MEMBER_READY_CHANGED", 1, { clerkUserId: "user-a", ready: false })).needsRefetch, false);
     assert.equal(getGameStoreStateForTests().snapshot?.clubs[0].is_ready, true);
-  });
-});
-
-describe("emitGameEvent availability", () => {
-  it("treats missing live-events schema as skippable", () => {
-    assert.equal(isLiveEventsUnavailableError({ code: "42703", message: 'column "live_seq" does not exist' }), true);
-    assert.equal(isLiveEventsUnavailableError({ code: "42883", message: "function append_game_event does not exist" }), true);
-    assert.equal(isLiveEventsUnavailableError({ code: "PGRST202", message: "Could not find the function public.append_game_event" }), true);
-    assert.equal(isLiveEventsUnavailableError({ message: "permission denied for table game_events" }), false);
   });
 });

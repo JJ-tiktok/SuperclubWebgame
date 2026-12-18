@@ -16,6 +16,7 @@ import {
   type SponsorContractRow,
   type SponsorProgress,
 } from "@/lib/lobby/sponsoring";
+import { getDb } from "@/db/client";
 
 type ServiceClient = SupabaseClient;
 
@@ -484,7 +485,7 @@ async function boostPlayerStars(supabase: ServiceClient, clubPlayerId: string, s
   const nextStars = Number(data?.current_stars ?? 0) + stars;
   await supabase.from("club_players").update({ current_stars: nextStars }).eq("id", clubPlayerId);
   if (data?.player_id && data.player) {
-    await syncOwnedPlayerRowMarketValues(supabase, data.player_id, {
+    await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
       current_stars: nextStars,
       player: data.player,
     });
@@ -510,7 +511,7 @@ async function boostPlayerPotential(supabase: ServiceClient, clubPlayerId: strin
   await supabase.from("players").update({ skill_max: newMax }).eq("id", data.player_id);
   const nextStars = Math.min(Number(data.current_stars ?? 0) + stars, newMax);
   await supabase.from("club_players").update({ current_stars: nextStars }).eq("id", clubPlayerId);
-  await syncOwnedPlayerRowMarketValues(supabase, data.player_id, {
+  await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
     current_stars: nextStars,
     player: {
       base_stars: data.player?.base_stars,
@@ -536,7 +537,7 @@ async function maxPlayerToSkillMax(supabase: ServiceClient, clubPlayerId: string
   const max = Number(data?.player?.skill_max ?? 0);
   await supabase.from("club_players").update({ current_stars: max }).eq("id", clubPlayerId);
   if (data?.player_id && data.player) {
-    await syncOwnedPlayerRowMarketValues(supabase, data.player_id, {
+    await syncOwnedPlayerRowMarketValues(getDb(), data.player_id, {
       current_stars: max,
       player: {
         base_stars: data.player.base_stars,

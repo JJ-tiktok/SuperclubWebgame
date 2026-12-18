@@ -6,6 +6,7 @@ import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubStatusDelta, normalizeClubStatus, resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import { resolvePendingEffectSeasonNumber } from "@/lib/lobby/offseason-pending-effects";
 import type { GameChangerCategory } from "@/lib/lobby/types";
+import { getDb } from "@/db/client";
 
 // ---------------------------------------------------------------------------
 // Effect union
@@ -418,7 +419,7 @@ export async function applyImmediateEffect(
       const newStars = Math.max(0, Number(cp.current_stars) - Math.max(1, Math.trunc(effect.stars)));
       await supabase.from("club_players").update({ current_stars: newStars }).eq("id", cp.id);
       if (cp.player) {
-        await syncOwnedPlayerRowMarketValues(supabase, cp.player_id, {
+        await syncOwnedPlayerRowMarketValues(getDb(), cp.player_id, {
           current_stars: newStars,
           player: cp.player,
         });

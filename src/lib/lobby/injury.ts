@@ -1,27 +1,24 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { and, eq, gt, inArray, lte } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { clubPlayers } from "@/db/schema";
 
 export async function applyClubPlayerInjury(
-  supabase: SupabaseClient,
+  db: Queryable,
   params: {
     clubId: string;
     clubPlayerId: string;
     untilMatchday: number;
   },
 ) {
-  const { error } = await supabase
-    .from("club_players")
-    .update({
+  await db
+    .update(clubPlayers)
+    .set({
       current_zone: "bench",
       injured: true,
       injured_until_matchday: params.untilMatchday,
       lineup_slot: null,
     })
-    .eq("id", params.clubPlayerId)
-    .eq("club_id", params.clubId);
-
-  if (error) {
-    throw error;
-  }
+    .where(and(eq(clubPlayers.id, params.clubPlayerId), eq(clubPlayers.club_id, params.clubId)));
 }
 
 export function getFixtureParticipantClubIds(participants: {
@@ -50,7 +47,7 @@ export function isInjuryExpiredAfterMatchday(
 
 /** Heals expired injuries only for clubs that just finished a fixture. */
 export async function healExpiredInjuriesForClubs(
-  supabase: SupabaseClient,
+  db: Queryable,
   currentMatchday: number,
   clubIds: string[],
 ): Promise<void> {
@@ -58,10 +55,14 @@ export async function healExpiredInjuriesForClubs(
     return;
   }
 
-  await supabase
-    .from("club_players")
-    .update({ injured: false, injured_until_matchday: null })
-    .gt("injured_until_matchday", 0)
-    .lte("injured_until_matchday", currentMatchday)
-    .in("club_id", clubIds);
+  await db
+    .update(clubPlayers)
+    .set({ injured: false, injured_until_matchday: null })
+    .where(
+      and(
+        gt(clubPlayers.injured_until_matchday, 0),
+        lte(clubPlayers.injured_until_matchday, currentMatchday),
+        inArray(clubPlayers.club_id, clubIds),
+      ),
+    );
 }

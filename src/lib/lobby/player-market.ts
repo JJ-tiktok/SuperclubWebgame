@@ -1,4 +1,6 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { eq } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { players } from "@/db/schema";
 
 const MILLION = 1_000_000;
 
@@ -182,22 +184,15 @@ export function toPlayerMarketColumns(market: { minimumBid: number; scoutingPric
 }
 
 export async function syncPlayerRowMarketValues(
-  supabase: SupabaseClient,
+  db: Queryable,
   playerId: string,
   input: PlayerMarketInput,
 ): Promise<void> {
-  const { error } = await supabase
-    .from("players")
-    .update(toPlayerMarketColumns(computePlayerMarketValues(input)))
-    .eq("id", playerId);
-
-  if (error) {
-    throw error;
-  }
+  await db.update(players).set(toPlayerMarketColumns(computePlayerMarketValues(input))).where(eq(players.id, playerId));
 }
 
 export async function syncOwnedPlayerRowMarketValues(
-  supabase: SupabaseClient,
+  db: Queryable,
   playerId: string,
   owned: {
     current_stars: number | string;
@@ -210,9 +205,5 @@ export async function syncOwnedPlayerRowMarketValues(
 ): Promise<void> {
   const market = computeOwnedPlayerMarketValues(owned);
 
-  const { error } = await supabase.from("players").update(toPlayerMarketColumns(market)).eq("id", playerId);
-
-  if (error) {
-    throw error;
-  }
+  await db.update(players).set(toPlayerMarketColumns(market)).where(eq(players.id, playerId));
 }

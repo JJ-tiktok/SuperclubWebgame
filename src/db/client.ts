@@ -1,5 +1,3 @@
-import "server-only";
-
 import { neonConfig, Pool } from "@neondatabase/serverless";
 import { drizzle, type NeonDatabase } from "drizzle-orm/neon-serverless";
 import ws from "ws";
@@ -13,6 +11,10 @@ import * as schema from "./schema";
  * transactions, and every game mutation runs in one (see `withGameTx`).
  * The pool lives for the lifetime of the server instance; on Vercel Fluid
  * Compute instances are reused across requests.
+ *
+ * Deliberately no `import "server-only"`: game logic in src/lib imports this
+ * module and is also loaded by the unit tests (plain Node), where that guard
+ * throws. Nothing here works in a browser anyway (WebSocket pool, no public env).
  */
 
 neonConfig.webSocketConstructor = ws;

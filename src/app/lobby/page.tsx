@@ -3,6 +3,7 @@ import { DevAdminMenu } from "@/components/dev/dev-admin-menu";
 import { LobbyEntryForms } from "@/components/lobby/lobby-entry-forms";
 import { SavedGamesList } from "@/components/lobby/saved-games-list";
 import { getActiveCpuTeams } from "@/lib/lobby/cpu-teams";
+import { getDb } from "@/db/client";
 import { getSavedGamesForCurrentUser } from "@/lib/lobby/data";
 import { DEFAULT_LOBBY_SETTINGS } from "@/lib/lobby/rules";
 import { createSupabaseServiceClient } from "@/lib/supabase/server";
@@ -30,7 +31,7 @@ export default async function LobbyPage() {
 
     try {
       if (supabase) {
-        cpuTeams = await getActiveCpuTeams(supabase);
+        cpuTeams = await getActiveCpuTeams(getDb());
       }
     } catch (error) {
       cpuTeamsIssue = getErrorMessage(error, "CPU-Mannschaften konnten nicht geladen werden.");

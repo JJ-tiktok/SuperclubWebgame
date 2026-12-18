@@ -1,5 +1,6 @@
 "use server";
 
+import { getDb } from "@/db/client";
 import { auth } from "@clerk/nextjs/server";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { revalidatePath } from "next/cache";
@@ -122,7 +123,7 @@ export async function devApplyGameChangerAction(formData: FormData) {
     const matchday = await resolveLatestMatchday(supabase, game.id, seasonNumber);
 
     const result = await dispatchGameChangerEffects({
-      supabase,
+      db: getDb(),
       clubId: ownClub.id,
       clubGameChangerId,
       effects,

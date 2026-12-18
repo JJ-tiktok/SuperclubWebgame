@@ -1,4 +1,7 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { clubPendingEffects, clubPlayers, clubs, players, transactions } from "@/db/schema";
+import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { refreshOffseasonScoutingSnapshot } from "@/lib/lobby/scouting-server";
 import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
 import { cancelOpenSwapTransferOffersForClubPlayer } from "@/lib/lobby/transfers-server";
@@ -6,7 +9,6 @@ import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubStatusDelta, normalizeClubStatus, resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import { resolvePendingEffectSeasonNumber } from "@/lib/lobby/offseason-pending-effects";
 import type { GameChangerCategory } from "@/lib/lobby/types";
-import { getDb } from "@/db/client";
 
 // ---------------------------------------------------------------------------
 // Effect union
@@ -192,6 +194,12 @@ export function getMatchCardChoiceKind(effects: GameChangerEffect[]): MatchCardC
 // Human-readable description
 // ---------------------------------------------------------------------------
 
+const FACILITY_COLUMN = {
+  training: "training_level",
+  scouting: "scouting_level",
+  stadium: "stadium_level",
+} as const satisfies Record<FacilityKey, string>;
+
 const FACILITY_LABEL: Record<FacilityKey, string> = {
   training: "Trainingsplatz",
   scouting: "Scouting",
@@ -313,59 +321,45 @@ export type ImmediateContext = {
 };
 
 export async function applyImmediateEffect(
-  supabase: SupabaseClient,
+  db: Queryable,
   clubId: string,
   effect: GameChangerEffect,
   ctx: ImmediateContext = {},
 ): Promise<{ applied: boolean; detail?: string }> {
   switch (effect.type) {
     case "money_change": {
-      const { data: club } = await supabase
-        .from("clubs")
-        .select("money")
-        .eq("id", clubId)
-        .maybeSingle<{ money: number }>();
-      if (club != null) {
-        await supabase
-          .from("clubs")
-          .update({ money: Number(club.money) + effect.amount })
-          .eq("id", clubId);
-      }
+      // Atomic add; a club may go into debt through bad news.
+      await db.update(clubs).set({ money: sql`${clubs.money} + ${Math.trunc(effect.amount)}` }).where(eq(clubs.id, clubId));
       return { applied: true, detail: describeEffect(effect) };
     }
 
     case "heal_random_injury": {
-      const { data: injured } = await supabase
-        .from("club_players")
-        .select("id, custom_name, player:players(display_name)")
-        .eq("club_id", clubId)
-        .eq("injured", true)
-        .limit(1)
-        .maybeSingle<{ custom_name?: string | null; id: string; player: { display_name: string } | null }>();
+      const [injured] = await db
+        .select({ id: clubPlayers.id, custom_name: clubPlayers.custom_name, display_name: players.display_name })
+        .from(clubPlayers)
+        .innerJoin(players, eq(players.id, clubPlayers.player_id))
+        .where(and(eq(clubPlayers.club_id, clubId), eq(clubPlayers.injured, true)))
+        .limit(1);
       if (injured) {
-        await supabase
-          .from("club_players")
-          .update({ injured: false, injured_until_matchday: null })
-          .eq("id", injured.id);
-        return { applied: true, detail: `${getClubPlayerDisplayNameFromRow(injured)} geheilt` };
+        await db.update(clubPlayers).set({ injured: false, injured_until_matchday: null }).where(eq(clubPlayers.id, injured.id));
+        return {
+          applied: true,
+          detail: `${getClubPlayerDisplayNameFromRow({ custom_name: injured.custom_name, player: { display_name: injured.display_name } })} geheilt`,
+        };
       }
       return { applied: false };
     }
 
     case "free_facility_upgrade": {
-      const column = `${effect.facility}_level`;
-      const { data: club } = await supabase
-        .from("clubs")
-        .select(column)
-        .eq("id", clubId)
-        .maybeSingle<Record<string, number>>();
+      const column = FACILITY_COLUMN[effect.facility];
+      const [club] = await db.select({ level: clubs[column] }).from(clubs).where(eq(clubs.id, clubId));
       if (!club) return { applied: false };
-      const currentLevel = Number(club[column] ?? 1);
+      const currentLevel = Number(club.level ?? 1);
       const newLevel = Math.min(4, currentLevel + Math.max(1, Math.trunc(effect.levels)));
       if (newLevel === currentLevel) return { applied: false, detail: "Max Level erreicht" };
-      await supabase.from("clubs").update({ [column]: newLevel }).eq("id", clubId);
+      await db.update(clubs).set({ [column]: newLevel }).where(eq(clubs.id, clubId));
       if (effect.facility === "scouting") {
-        await refreshOffseasonScoutingSnapshot(getDb(), clubId, newLevel);
+        await refreshOffseasonScoutingSnapshot(db, clubId, newLevel);
       }
       return { applied: true, detail: `${FACILITY_LABEL[effect.facility]} jetzt Level ${newLevel}` };
     }
@@ -373,58 +367,54 @@ export async function applyImmediateEffect(
     case "player_potential_bonus": {
       const clubPlayerId = (ctx.resolvedPayload?.club_player_id as string | undefined) ?? "";
       if (!clubPlayerId) return { applied: false, detail: "Kein Spieler gewaehlt" };
-      const { data: cp } = await supabase
-        .from("club_players")
-        .select("id, custom_name, current_stars, player:players(id, display_name, skill_max)")
-        .eq("id", clubPlayerId)
-        .eq("club_id", clubId)
-        .maybeSingle<{ custom_name?: string | null; id: string; current_stars: number | string; player: { id: string; display_name: string; skill_max: number | string } | null }>();
-      if (!cp || !cp.player) return { applied: false };
-      const skillMax = Number(cp.player.skill_max ?? 0);
-      const newSkillMax = skillMax + Math.max(1, Math.trunc(effect.stars));
-      await supabase.from("players").update({ skill_max: newSkillMax }).eq("id", cp.player.id);
-      return { applied: true, detail: `${getClubPlayerDisplayNameFromRow(cp)}: Talent +${effect.stars}` };
+      const [cp] = await db
+        .select({ custom_name: clubPlayers.custom_name, player_id: players.id, display_name: players.display_name, skill_max: players.skill_max })
+        .from(clubPlayers)
+        .innerJoin(players, eq(players.id, clubPlayers.player_id))
+        .where(and(eq(clubPlayers.id, clubPlayerId), eq(clubPlayers.club_id, clubId)));
+      if (!cp) return { applied: false };
+      const newSkillMax = Number(cp.skill_max ?? 0) + Math.max(1, Math.trunc(effect.stars));
+      await db.update(players).set({ skill_max: newSkillMax }).where(eq(players.id, cp.player_id));
+      return {
+        applied: true,
+        detail: `${getClubPlayerDisplayNameFromRow({ custom_name: cp.custom_name, player: { display_name: cp.display_name } })}: Talent +${effect.stars}`,
+      };
     }
 
     case "last_trained_star_loss": {
-      const { data: events } = await supabase
-        .from("transactions")
-        .select("id, created_at, metadata")
-        .eq("club_id", clubId)
-        .eq("reason", "training")
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .returns<Array<{ id: string; created_at: string; metadata: { club_player_id?: string } }>>();
-      const last = events?.[0];
-      const clubPlayerId = last?.metadata?.club_player_id;
+      const [last] = await db
+        .select({ metadata: transactions.metadata })
+        .from(transactions)
+        .where(and(eq(transactions.club_id, clubId), eq(transactions.reason, "training")))
+        .orderBy(desc(transactions.created_at))
+        .limit(1);
+      const clubPlayerId = (last?.metadata as { club_player_id?: string } | undefined)?.club_player_id;
       if (!clubPlayerId) return { applied: false };
-      const { data: cp } = await supabase
-        .from("club_players")
-        .select("id, custom_name, current_stars, player_id, player:players(display_name, base_stars, potential_stars, skill_max)")
-        .eq("id", clubPlayerId)
-        .eq("club_id", clubId)
-        .maybeSingle<{
-          id: string;
-          custom_name?: string | null;
-          current_stars: number | string;
-          player: {
-            base_stars?: number | string | null;
-            display_name: string;
-            potential_stars?: number | string | null;
-            skill_max?: number | string | null;
-          } | null;
-          player_id: string;
-        }>();
+      const [cp] = await db
+        .select({
+          id: clubPlayers.id,
+          custom_name: clubPlayers.custom_name,
+          current_stars: clubPlayers.current_stars,
+          player_id: clubPlayers.player_id,
+          display_name: players.display_name,
+          base_stars: players.base_stars,
+          potential_stars: players.potential_stars,
+          skill_max: players.skill_max,
+        })
+        .from(clubPlayers)
+        .innerJoin(players, eq(players.id, clubPlayers.player_id))
+        .where(and(eq(clubPlayers.id, clubPlayerId), eq(clubPlayers.club_id, clubId)));
       if (!cp) return { applied: false };
       const newStars = Math.max(0, Number(cp.current_stars) - Math.max(1, Math.trunc(effect.stars)));
-      await supabase.from("club_players").update({ current_stars: newStars }).eq("id", cp.id);
-      if (cp.player) {
-        await syncOwnedPlayerRowMarketValues(getDb(), cp.player_id, {
-          current_stars: newStars,
-          player: cp.player,
-        });
-      }
-      return { applied: true, detail: `${getClubPlayerDisplayNameFromRow(cp)}: -${effect.stars} Stern` };
+      await db.update(clubPlayers).set({ current_stars: newStars }).where(eq(clubPlayers.id, cp.id));
+      await syncOwnedPlayerRowMarketValues(db, cp.player_id, {
+        current_stars: newStars,
+        player: { base_stars: cp.base_stars, potential_stars: cp.potential_stars, skill_max: cp.skill_max },
+      });
+      return {
+        applied: true,
+        detail: `${getClubPlayerDisplayNameFromRow({ custom_name: cp.custom_name, player: { display_name: cp.display_name } })}: -${effect.stars} Stern`,
+      };
     }
 
     case "force_release_stars": {
@@ -434,18 +424,11 @@ export async function applyImmediateEffect(
         return { applied: false };
       }
 
-      const { data: players, error } = await supabase
-        .from("club_players")
-        .select("id, custom_name, current_stars, player:players(display_name)")
-        .eq("club_id", clubId)
-        .in("id", selectedIds)
-        .returns<Array<{ custom_name?: string | null; id: string; current_stars: number | string; player: { display_name: string } | null }>>();
-
-      if (error) {
-        return { applied: false, detail: error.message };
-      }
-
-      const rows = players ?? [];
+      const rows = await db
+        .select({ id: clubPlayers.id, custom_name: clubPlayers.custom_name, current_stars: clubPlayers.current_stars, display_name: players.display_name })
+        .from(clubPlayers)
+        .innerJoin(players, eq(players.id, clubPlayers.player_id))
+        .where(and(eq(clubPlayers.club_id, clubId), inArray(clubPlayers.id, selectedIds)));
       if (rows.length !== selectedIds.length) {
         return { applied: false, detail: "Ungueltige Spielerauswahl" };
       }
@@ -455,68 +438,27 @@ export async function applyImmediateEffect(
         return { applied: false, detail: `Mindestens ${target} Sterne muessen entlassen werden` };
       }
 
-      const removed = rows.map((row) => ({
-        id: row.id,
-        name: getClubPlayerDisplayNameFromRow(row),
-        stars: Math.trunc(Number(row.current_stars)),
-      }));
-
+      const names = rows.map((row) => getClubPlayerDisplayNameFromRow({ custom_name: row.custom_name, player: { display_name: row.display_name } }));
       for (const id of selectedIds) {
-        await cancelOpenSwapTransferOffersForClubPlayer(getDb(), id, "expired");
+        await cancelOpenSwapTransferOffersForClubPlayer(db, id, "expired");
       }
-
-      await supabase.from("club_players").delete().in("id", selectedIds);
-      return { applied: true, detail: `Entlassen: ${removed.map((r) => r.name).join(", ")} (${removedStars} Sterne)` };
+      await db.update(clubs).set({ captain_club_player_id: null }).where(and(eq(clubs.id, clubId), inArray(clubs.captain_club_player_id, selectedIds)));
+      await db.delete(clubPlayers).where(and(eq(clubPlayers.club_id, clubId), inArray(clubPlayers.id, selectedIds)));
+      await syncClubSquadCache(db, clubId);
+      return { applied: true, detail: `Entlassen: ${names.join(", ")} (${removedStars} Sterne)` };
     }
 
     case "status_tier_change": {
       const seasonNumber = Math.max(1, Math.trunc(ctx.seasonNumber ?? 1));
-      const clubResult = await supabase
-        .from("clubs")
-        .select("status, status_override, status_override_until_season")
-        .eq("id", clubId)
-        .maybeSingle<{
-          status: string;
-          status_override: string | null;
-          status_override_until_season: number | null;
-        }>();
-      let club = clubResult.data;
-      const clubError = clubResult.error;
-
-      if (clubError?.code === "42703") {
-        const fallback = await supabase
-          .from("clubs")
-          .select("status")
-          .eq("id", clubId)
-          .maybeSingle<{ status: string }>();
-        if (fallback.error) {
-          return { applied: false, detail: fallback.error.message };
-        }
-        club = fallback.data
-          ? { status: fallback.data.status, status_override: null, status_override_until_season: null }
-          : null;
-      } else if (clubError) {
-        return { applied: false, detail: clubError.message };
-      }
-
+      const [club] = await db
+        .select({ status: clubs.status, status_override: clubs.status_override, status_override_until_season: clubs.status_override_until_season })
+        .from(clubs)
+        .where(eq(clubs.id, clubId));
       if (!club) return { applied: false, detail: "Club nicht gefunden" };
 
       const currentStatus = resolveEffectiveClubStatus(club, seasonNumber);
       const newStatus = applyClubStatusDelta(currentStatus, effect.delta);
-
-      let { error: updateError } = await supabase
-        .from("clubs")
-        .update({ status_override: newStatus, status_override_until_season: seasonNumber })
-        .eq("id", clubId);
-
-      if (updateError?.code === "42703") {
-        const fallback = await supabase.from("clubs").update({ status: newStatus }).eq("id", clubId);
-        updateError = fallback.error;
-      }
-
-      if (updateError) {
-        return { applied: false, detail: updateError.message };
-      }
+      await db.update(clubs).set({ status_override: newStatus, status_override_until_season: seasonNumber }).where(eq(clubs.id, clubId));
 
       const label = normalizeClubStatus(newStatus);
       if (label === currentStatus && effect.delta > 0) {
@@ -527,10 +469,10 @@ export async function applyImmediateEffect(
 
     case "stadium_income_cap": {
       const seasonNumber = Math.max(1, Math.trunc(ctx.seasonNumber ?? 1));
-      await supabase
-        .from("clubs")
-        .update({ stadium_level_cap: effect.level, stadium_level_cap_until_season: seasonNumber })
-        .eq("id", clubId);
+      await db
+        .update(clubs)
+        .set({ stadium_level_cap: effect.level, stadium_level_cap_until_season: seasonNumber })
+        .where(eq(clubs.id, clubId));
       return { applied: true, detail: `Stadion gedeckelt auf Level ${effect.level}` };
     }
 
@@ -612,7 +554,7 @@ export function effectToPendingScope(effect: GameChangerEffect): { scope: Effect
 }
 
 export async function enqueuePendingEffect(
-  supabase: SupabaseClient,
+  db: Queryable,
   clubId: string,
   effect: GameChangerEffect,
   ctx: ImmediateContext = {},
@@ -620,7 +562,7 @@ export async function enqueuePendingEffect(
   const pending = effectToPendingScope(effect);
   if (!pending) return false;
   const drawSeason = Math.max(1, Math.trunc(ctx.seasonNumber ?? 1));
-  await supabase.from("club_pending_effects").insert({
+  await db.insert(clubPendingEffects).values({
     club_id: clubId,
     season_number: resolvePendingEffectSeasonNumber({
       drawSeason,

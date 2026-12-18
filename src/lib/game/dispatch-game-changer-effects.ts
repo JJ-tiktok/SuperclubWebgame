@@ -13,48 +13,43 @@ import {
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubPlayerInjury } from "@/lib/lobby/injury";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { getDb } from "@/db/client";
+import { and, eq } from "drizzle-orm";
+import type { Queryable } from "@/db/client";
+import { clubGameChangers, clubPlayers, players } from "@/db/schema";
 
-async function loadInjuryCandidates(
-  supabase: SupabaseClient,
-  clubId: string,
-): Promise<InjuryCandidate[]> {
-  const { data } = await supabase
-    .from("club_players")
-    .select("id, custom_name, current_stars, current_zone, injured, player:players(display_name, position)")
-    .eq("club_id", clubId)
-    .eq("injured", false)
-    .returns<
-      Array<{
-        id: string;
-        custom_name?: string | null;
-        current_stars: number | string;
-        current_zone: string;
-        injured: boolean;
-        player: { display_name: string; position: string | null } | null;
-      }>
-    >();
-  return (data ?? []).map((row) => ({
+async function loadInjuryCandidates(db: Queryable, clubId: string): Promise<InjuryCandidate[]> {
+  const rows = await db
+    .select({
+      id: clubPlayers.id,
+      custom_name: clubPlayers.custom_name,
+      current_stars: clubPlayers.current_stars,
+      current_zone: clubPlayers.current_zone,
+      display_name: players.display_name,
+      position: players.position,
+    })
+    .from(clubPlayers)
+    .innerJoin(players, eq(players.id, clubPlayers.player_id))
+    .where(and(eq(clubPlayers.club_id, clubId), eq(clubPlayers.injured, false)));
+  return rows.map((row) => ({
     id: row.id,
     current_stars: Number(row.current_stars),
     current_zone: row.current_zone,
-    position: row.player?.position ?? null,
-    display_name: getClubPlayerDisplayNameFromRow(row),
+    position: row.position ?? null,
+    display_name: getClubPlayerDisplayNameFromRow({ custom_name: row.custom_name, player: { display_name: row.display_name } }),
   }));
 }
 
 async function applyTargetedInjury(
-  supabase: SupabaseClient,
+  db: Queryable,
   clubId: string,
   effect: Extract<GameChangerEffect, { type: "targeted_injury" }>,
   ctx: { matchday: number },
 ): Promise<{ applied: boolean; detail?: string; clubPlayerId?: string }> {
-  const candidates = await loadInjuryCandidates(supabase, clubId);
+  const candidates = await loadInjuryCandidates(db, clubId);
   const target = selectInjuryTarget(effect, candidates);
   if (!target) return { applied: false };
   const until = injuryDurationMatchday(effect, ctx.matchday);
-  await applyClubPlayerInjury(getDb(), {
+  await applyClubPlayerInjury(db, {
     clubId,
     clubPlayerId: target.id,
     untilMatchday: until,
@@ -73,14 +68,14 @@ export type DispatchGameChangerResult = {
  * Central dispatcher for a newly drawn Good/Bad News card.
  */
 export async function dispatchGameChangerEffects(params: {
-  supabase: SupabaseClient;
+  db: Queryable;
   clubId: string;
   clubGameChangerId: string | null;
   effects: GameChangerEffect[];
   ctx: ImmediateContext & { matchday: number };
   emitCtx?: { actorClerkUserId: string; gameId: string };
 }): Promise<DispatchGameChangerResult> {
-  const { supabase, clubId, clubGameChangerId, effects, ctx, emitCtx } = params;
+  const { db, clubId, clubGameChangerId, effects, ctx, emitCtx } = params;
   const details: string[] = [];
   let pendingChoice: PendingChoice | null = null;
   let pendingChoiceEffectIdx = -1;
@@ -99,10 +94,10 @@ export async function dispatchGameChangerEffects(params: {
     const effect = effects[i];
 
     if (effect.type === "targeted_injury") {
-      const result = await applyTargetedInjury(supabase, clubId, effect, { matchday: ctx.matchday });
+      const result = await applyTargetedInjury(db, clubId, effect, { matchday: ctx.matchday });
       if (result.detail) details.push(result.detail);
       if (result.applied && result.clubPlayerId && emitCtx) {
-        await emitGameEvent(getDb(), {
+        await emitGameEvent(db, {
           actorClerkUserId: emitCtx.actorClerkUserId,
           gameId: emitCtx.gameId,
           payload: {
@@ -119,7 +114,7 @@ export async function dispatchGameChangerEffects(params: {
 
     const persistent = effectToPendingScope(effect);
     if (persistent) {
-      await enqueuePendingEffect(supabase, clubId, effect, {
+      await enqueuePendingEffect(db, clubId, effect, {
         ...ctx,
         sourceClubGameChangerId: clubGameChangerId ?? undefined,
       });
@@ -127,27 +122,23 @@ export async function dispatchGameChangerEffects(params: {
       continue;
     }
 
-    const result = await applyImmediateEffect(supabase, clubId, effect, ctx);
+    const result = await applyImmediateEffect(db, clubId, effect, ctx);
     if (result.detail && result.detail !== "persistent") details.push(result.detail);
   }
 
   if (pendingChoice && clubGameChangerId) {
-    await supabase
-      .from("club_game_changers")
-      .update({ status: "pending", choice_payload: pendingChoice as unknown as Record<string, unknown> })
-      .eq("id", clubGameChangerId);
+    await db
+      .update(clubGameChangers)
+      .set({ status: "pending", choice_payload: pendingChoice as unknown as Record<string, unknown> })
+      .where(eq(clubGameChangers.id, clubGameChangerId));
     return { status: "pending", choice: pendingChoice, details };
   }
 
   if (clubGameChangerId) {
-    await supabase
-      .from("club_game_changers")
-      .update({
-        status: "resolved",
-        used_at: new Date().toISOString(),
-        fixture_id: ctx.fixtureId ?? null,
-      })
-      .eq("id", clubGameChangerId);
+    await db
+      .update(clubGameChangers)
+      .set({ status: "resolved", used_at: new Date().toISOString(), fixture_id: ctx.fixtureId ?? null })
+      .where(eq(clubGameChangers.id, clubGameChangerId));
   }
 
   return { status: "resolved", choice: null, details };

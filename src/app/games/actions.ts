@@ -5,18 +5,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { setReadyAction, startGameAction } from "@/app/lobby/actions";
 import { applyStatusTierUp, calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getPlacementReward, getScoutingCapacity, getStadiumIncome, getTrainingCapacity } from "@/lib/game/rules";
-import {
-  canPlaceDeadlineBid,
-  DEADLINE_BID_STEP,
-  getDeadlineAuctionCount,
-  getFirstDeadlineBidClubId,
-  getNextDeadlineBidClubId,
-} from "@/lib/lobby/deadline";
-import { DRAFT_PLAYER_SELECT } from "@/lib/lobby/draft";
 import { areArchetypesEnabled, normalizeApplicablePlayerArchetype } from "@/lib/lobby/archetypes";
 import { makeDraftPick } from "@/lib/lobby/draft-server";
 import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { upgradeInvestment } from "@/lib/lobby/investments-server";
+import {
+  areDeadlineAuctionsComplete,
+  initializeDeadlineDay,
+  passDeadlineBid,
+  placeDeadlineBid,
+  resolveDeadlineAuctionByHost,
+} from "@/lib/lobby/deadline-server";
 import {
   acceptPoachRequest,
   acceptTransferOffer,
@@ -41,7 +40,6 @@ import { trainPlayer } from "@/lib/lobby/training-server";
 import {
   buyScoutedPlayer,
   drawScoutingPlayer,
-  getClubSquadCount,
   passAllScoutedPlayers,
   passScoutedPlayer,
   type ScoutingResult,
@@ -79,7 +77,6 @@ import {
 import { isPrestigeEnabled, normalizePrestigeState } from "@/lib/lobby/prestige";
 import { incrementPlayerTenureForGame } from "@/lib/lobby/player-tenure";
 import { applyClubPlayerInjury, getFixtureParticipantClubIds, healExpiredInjuriesForClubs } from "@/lib/lobby/injury";
-import { isMarketPoolPlayer } from "@/lib/lobby/player-pool";
 import {
   applyLastPlaceMoneyBonus,
   applyLastPlaceTrainingBonus,
@@ -92,7 +89,6 @@ import {
 } from "@/lib/lobby/last-place-bonus";
 import {
   notifySponsorFixtureComplete,
-  onSponsorNewSigning,
   onSponsorOffseasonBudgetCheck,
   processSponsorContractsAtSeasonEnd,
 } from "@/lib/lobby/sponsoring-server";
@@ -141,8 +137,6 @@ import {
   isOffseasonPhase,
 } from "@/lib/lobby/scouting";
 import {
-  computePlayerMarketValues,
-  resolvePlayerMarketMax,
   syncOwnedPlayerRowMarketValues,
 } from "@/lib/lobby/player-market";
 import {
@@ -158,7 +152,6 @@ import { createSupabaseServiceClient } from "@/lib/supabase/server";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";
 import { cleanupGameHistory } from "@/lib/lobby/cleanup-history";
 import type {
-  DraftPlayerRow,
   LobbyClub,
   LobbyGame,
   LobbyPhase,
@@ -466,339 +459,38 @@ async function closePoachRequestFromForm(formData: FormData, status: "declined" 
 
 export async function initializeDeadlineDayAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !supabase) {
-    redirect(`/games/${roomCode}?view=deadline`);
+  const [gameId, roomCode] = formFields(formData, "game_id", "room_code");
+  if (userId && gameId && roomCode && (await initializeDeadlineDay(getDb(), { gameId, userId }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { game, clubs } = await getGameClubContext(supabase, gameId, userId);
-  if (game.phase !== "deadline_day" || game.host_clerk_user_id !== userId) {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-  const existingAuctions = await getDeadlineAuctions(supabase, gameId, seasonNumber);
-  if (existingAuctions.length > 0) {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const auctionCount = getDeadlineAuctionCount(clubs.length);
-  const players = await pickDeadlinePlayers({ count: auctionCount, gameId, seasonNumber, supabase });
-  const bidOrderClubIds = clubs.map((club) => club.id);
-  const firstClubId = getFirstDeadlineBidClubId(clubs);
-
-  if (players.length < auctionCount || !firstClubId) {
-    throw new Error("Nicht genug verfuegbare Spieler fuer den Deadline Day gefunden.");
-  }
-
-  const now = new Date().toISOString();
-  const auctionRows = players.map((player, index) => ({
-    auction_index: index,
-    bid_order_club_ids: bidOrderClubIds,
-    current_amount: 0,
-    current_bid_club_id: index === 0 ? firstClubId : null,
-    game_id: gameId,
-    minimum_bid: computePlayerMarketValues({
-      potentialCeiling: resolvePlayerMarketMax({
-        baseStars: player.base_stars,
-        currentStars: player.base_stars,
-        potentialStars: player.potential_stars,
-        skillMax: player.skill_max,
-      }),
-      stars: Number(player.base_stars ?? 1),
-    }).minimumBid,
-    passed_club_ids: [],
-    player_id: player.id,
-    season_number: seasonNumber,
-    status: index === 0 ? "open" : "scheduled",
-    turn_started_at: index === 0 ? now : null,
-  }));
-  const { data: insertedAuctions, error } = await supabase.from("auctions").insert(
-    auctionRows,
-  ).select("id, status").returns<Array<{ id: string; status: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      activeAuctionId: insertedAuctions?.find((auction) => auction.status === "open")?.id ?? null,
-      auctionCount: insertedAuctions?.length ?? auctionRows.length,
-      needsRefetch: true,
-    },
-    type: "DEADLINE_INITIALIZED",
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=deadline`);
 }
 
 export async function placeDeadlineBidAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const auctionId = String(formData.get("auction_id") || "");
+  const [gameId, roomCode, auctionId] = formFields(formData, "game_id", "room_code", "auction_id");
   const amountMillions = Number(formData.get("amount_millions") || 0);
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !auctionId || !supabase) {
-    redirect(`/games/${roomCode}?view=deadline`);
+  if (userId && gameId && roomCode && auctionId && (await placeDeadlineBid(getDb(), { gameId, userId, auctionId, amountMillions }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { game, ownClub } = await getGameClubContext(supabase, gameId, userId);
-  if (game.phase !== "deadline_day") {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const [auction, squadCount, bidStaffRows] = await Promise.all([
-    getDeadlineAuction(supabase, auctionId),
-    getClubSquadCount(getDb(), ownClub.id),
-    supabase
-      .from("club_staff")
-      .select("card:staff_cards(effects)")
-      .eq("club_id", ownClub.id)
-      .returns<Array<{ card: { effects: Array<Record<string, unknown>> } }>>(),
-  ]);
-
-  if (!auction || auction.game_id !== gameId || auction.status !== "open") {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const auctionDiscount = (bidStaffRows.data ?? [])
-    .flatMap((s) => s.card?.effects ?? [])
-    .filter((e) => e.type === "auction_discount")
-    .reduce((sum, e) => sum + Number(e.amount ?? 0), 0);
-
-  const bidCheck = canPlaceDeadlineBid({
-    amount: amountMillions * DEADLINE_BID_STEP,
-    currentAmount: Number(auction.current_amount ?? 0),
-    currentBidClubId: auction.current_bid_club_id,
-    minimumBid: Math.max(0, Number(auction.minimum_bid ?? 0) - auctionDiscount),
-    ownClubId: ownClub.id,
-    ownMoney: Number(ownClub.money),
-    squadSize: squadCount,
-  });
-
-  if (!bidCheck.ok) {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const nextClubId = getNextDeadlineBidClubId({
-    bidOrderClubIds: auction.bid_order_club_ids,
-    currentClubId: ownClub.id,
-    highestBidClubId: ownClub.id,
-    passedClubIds: auction.passed_club_ids,
-  });
-
-  const { data: bidRow, error: bidError } = await supabase.from("bids").upsert(
-    {
-      amount: bidCheck.normalizedAmount,
-      auction_id: auction.id,
-      club_id: ownClub.id,
-      locked: true,
-    },
-    { onConflict: "auction_id,club_id" },
-  ).select("id").single<{ id: string }>();
-
-  if (bidError) {
-    throw bidError;
-  }
-
-  const turnStartedAt = nextClubId ? new Date().toISOString() : null;
-  const { error: auctionError } = await supabase
-    .from("auctions")
-    .update({
-      current_amount: bidCheck.normalizedAmount,
-      current_bid_club_id: nextClubId,
-      status: nextClubId ? "open" : "resolving",
-      turn_started_at: turnStartedAt,
-      winning_club_id: ownClub.id,
-    })
-    .eq("id", auction.id);
-
-  if (auctionError) {
-    throw auctionError;
-  }
-
-  if (!nextClubId) {
-    await resolveDeadlineAuction(supabase, auction.id, gameId, userId, {
-      sponsoringEnabled: isSponsoringEnabled(game.settings),
-    });
-  } else {
-    await touchGameSave(supabase, gameId, userId);
-  }
-
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      amount: bidCheck.normalizedAmount,
-      auctionId: auction.id,
-      bidId: bidRow?.id,
-      clubId: ownClub.id,
-      currentAmount: bidCheck.normalizedAmount,
-      nextClubId,
-      passedClubIds: auction.passed_club_ids,
-      status: nextClubId ? "open" : "resolving",
-      turnStartedAt,
-      winningClubId: ownClub.id,
-    },
-    type: "AUCTION_BID_PLACED",
-  });
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=deadline`);
 }
 
 export async function passDeadlineBidAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const auctionId = String(formData.get("auction_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !auctionId || !supabase) {
-    redirect(`/games/${roomCode}?view=deadline`);
+  const [gameId, roomCode, auctionId] = formFields(formData, "game_id", "room_code", "auction_id");
+  if (userId && gameId && roomCode && auctionId && (await passDeadlineBid(getDb(), { gameId, userId, auctionId }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { game, ownClub } = await getGameClubContext(supabase, gameId, userId);
-  const auction = await getDeadlineAuction(supabase, auctionId);
-
-  if (!auction || game.phase !== "deadline_day" || auction.game_id !== gameId || auction.status !== "open" || auction.current_bid_club_id !== ownClub.id) {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  const passedClubIds = [...new Set([...auction.passed_club_ids, ownClub.id])];
-  const highestBidClubId = auction.winning_club_id ?? null;
-  const nextClubId = getNextDeadlineBidClubId({
-    bidOrderClubIds: auction.bid_order_club_ids,
-    currentClubId: ownClub.id,
-    highestBidClubId,
-    passedClubIds,
-  });
-
-  const { data: bidRow, error: bidError } = await supabase.from("bids").upsert(
-    {
-      amount: 0,
-      auction_id: auction.id,
-      club_id: ownClub.id,
-      locked: true,
-    },
-    { onConflict: "auction_id,club_id" },
-  ).select("id").single<{ id: string }>();
-
-  if (bidError) {
-    throw bidError;
-  }
-
-  let passStatus: "open" | "passed" | "resolving" = "open";
-  let turnStartedAt: string | null = null;
-  let needsRefetch = false;
-  let shouldEmitPassEvent = true;
-
-  if (!highestBidClubId && !nextClubId) {
-    await markDeadlineAuctionPassed(supabase, auction.id, passedClubIds);
-    const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(game.settings?.seasonNumber ?? 1));
-    await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(getDb(), {
-      actorClerkUserId: userId,
-      gameId,
-      payload: {
-        auctionId: auction.id,
-        needsRefetch: true,
-        nextAuctionId: nextAuction?.id ?? null,
-        nextClubId: nextAuction?.firstClubId ?? null,
-        nextTurnStartedAt: nextAuction?.turnStartedAt ?? null,
-        passedClubIds,
-        status: "passed",
-      },
-      type: "AUCTION_CLOSED",
-    });
-    passStatus = "passed";
-    needsRefetch = true;
-    shouldEmitPassEvent = false;
-  } else if (!nextClubId) {
-    const { error } = await supabase
-      .from("auctions")
-      .update({ current_bid_club_id: null, passed_club_ids: passedClubIds, status: "resolving", turn_started_at: null })
-      .eq("id", auction.id);
-
-    if (error) {
-      throw error;
-    }
-
-    await resolveDeadlineAuction(supabase, auction.id, gameId, userId, {
-      sponsoringEnabled: isSponsoringEnabled(game.settings),
-    });
-    passStatus = "resolving";
-    needsRefetch = true;
-    shouldEmitPassEvent = false;
-  } else {
-    turnStartedAt = new Date().toISOString();
-    const { error } = await supabase
-      .from("auctions")
-      .update({
-        current_bid_club_id: nextClubId,
-        passed_club_ids: passedClubIds,
-        turn_started_at: turnStartedAt,
-      })
-      .eq("id", auction.id);
-
-    if (error) {
-      throw error;
-    }
-
-    await touchGameSave(supabase, gameId, userId);
-  }
-
-  if (shouldEmitPassEvent) {
-    await emitGameEvent(getDb(), {
-      actorClerkUserId: userId,
-      gameId,
-      payload: {
-        auctionId: auction.id,
-        bidId: bidRow?.id,
-        clubId: ownClub.id,
-        needsRefetch,
-        nextClubId,
-        passedClubIds,
-        status: passStatus,
-        turnStartedAt,
-      },
-      type: "AUCTION_PASSED",
-    });
-  }
-
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=deadline`);
 }
 
 export async function resolveDeadlineAuctionAction(formData: FormData) {
   const { userId } = await auth();
-  const gameId = String(formData.get("game_id") || "");
-  const roomCode = String(formData.get("room_code") || "");
-  const auctionId = String(formData.get("auction_id") || "");
-  const supabase = createSupabaseServiceClient();
-
-  if (!userId || !gameId || !roomCode || !auctionId || !supabase) {
-    redirect(`/games/${roomCode}?view=deadline`);
+  const [gameId, roomCode, auctionId] = formFields(formData, "game_id", "room_code", "auction_id");
+  if (userId && gameId && roomCode && auctionId && (await resolveDeadlineAuctionByHost(getDb(), { gameId, userId, auctionId }))) {
+    revalidatePath(`/games/${roomCode}`);
   }
-
-  const { game } = await getGameClubContext(supabase, gameId, userId);
-  if (game.phase !== "deadline_day" || game.host_clerk_user_id !== userId) {
-    redirect(`/games/${roomCode}?view=deadline`);
-  }
-
-  await resolveDeadlineAuction(supabase, auctionId, gameId, userId, {
-    sponsoringEnabled: isSponsoringEnabled(game.settings),
-  });
-  revalidatePath(`/games/${roomCode}`);
   redirect(`/games/${roomCode}?view=deadline`);
 }
 
@@ -1285,7 +977,7 @@ export async function advancePhaseAction(formData: FormData) {
 
   if (game.phase === "deadline_day") {
     const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const deadlineComplete = await areDeadlineAuctionsComplete(supabase, gameId, seasonNumber);
+    const deadlineComplete = await areDeadlineAuctionsComplete(getDb(), gameId, seasonNumber);
 
     if (!deadlineComplete) {
       redirect(`/games/${roomCode}?view=deadline`);
@@ -3928,22 +3620,6 @@ function parseLineupPayload(value: string): SubmittedLineupItem[] {
   return items;
 }
 
-type DeadlineAuctionActionRow = {
-  auction_index: number;
-  bid_order_club_ids: string[];
-  current_amount: number | string;
-  current_bid_club_id?: string | null;
-  game_id: string;
-  id: string;
-  minimum_bid: number | string;
-  passed_club_ids: string[];
-  player_id: string;
-  season_number: number;
-  status: "scheduled" | "open" | "resolving" | "resolved" | "passed";
-  turn_started_at?: string | null;
-  winning_club_id?: string | null;
-};
-
 async function getGameClubContext(supabase: SupabaseServiceClient, gameId: string, userId: string) {
   const [{ data: game, error: gameError }, { data: clubs, error: clubsError }] = await Promise.all([
     supabase
@@ -3976,354 +3652,6 @@ async function getGameClubContext(supabase: SupabaseServiceClient, gameId: strin
   }
 
   return { clubs: clubs ?? [], game, ownClub };
-}
-
-async function getDeadlineAuctions(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  const { data, error } = await supabase
-    .from("auctions")
-    .select("id, game_id, player_id, status, minimum_bid, winning_club_id, season_number, auction_index, current_bid_club_id, current_amount, turn_started_at, passed_club_ids, bid_order_club_ids")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .order("auction_index", { ascending: true })
-    .returns<DeadlineAuctionActionRow[]>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data ?? [];
-}
-
-async function getDeadlineAuction(supabase: SupabaseServiceClient, auctionId: string) {
-  const { data, error } = await supabase
-    .from("auctions")
-    .select("id, game_id, player_id, status, minimum_bid, winning_club_id, season_number, auction_index, current_bid_club_id, current_amount, turn_started_at, passed_club_ids, bid_order_club_ids")
-    .eq("id", auctionId)
-    .maybeSingle<DeadlineAuctionActionRow>();
-
-  if (error) {
-    throw error;
-  }
-
-  return data;
-}
-
-async function areDeadlineAuctionsComplete(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  const { data, error } = await supabase
-    .from("auctions")
-    .select("status")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .returns<Array<{ status: string }>>();
-
-  if (error) {
-    throw error;
-  }
-
-  return Boolean(data?.length) && data.every((auction) => auction.status === "resolved" || auction.status === "passed");
-}
-
-async function pickDeadlinePlayers(params: {
-  count: number;
-  gameId: string;
-  seasonNumber: number;
-  supabase: SupabaseServiceClient;
-}) {
-  const { count, gameId, seasonNumber, supabase } = params;
-  const [{ data: clubs, error: clubsError }, { data: auctionRows, error: auctionError }, { data: players, error: playersError }] = await Promise.all([
-    supabase.from("clubs").select("id").eq("game_id", gameId).returns<Array<{ id: string }>>(),
-    supabase
-      .from("auctions")
-      .select("player_id")
-      .eq("game_id", gameId)
-      .eq("season_number", seasonNumber)
-      .returns<Array<{ player_id: string }>>(),
-    supabase
-      .from("players")
-      .select(DRAFT_PLAYER_SELECT)
-      .in("visibility", ["public", "room"])
-      .neq("region", "academy")
-      .returns<DraftPlayerRow[]>(),
-  ]);
-
-  if (clubsError) {
-    throw clubsError;
-  }
-
-  if (auctionError) {
-    throw auctionError;
-  }
-
-  if (playersError) {
-    throw playersError;
-  }
-
-  const clubIds = (clubs ?? []).map((club) => club.id);
-  const ownedPlayerIds = new Set<string>();
-  const auctionPlayerIds = new Set((auctionRows ?? []).map((row) => row.player_id));
-
-  if (clubIds.length > 0) {
-    const { data: ownedRows, error: ownedError } = await supabase
-      .from("club_players")
-      .select("player_id")
-      .in("club_id", clubIds)
-      .returns<Array<{ player_id: string }>>();
-
-    if (ownedError) {
-      throw ownedError;
-    }
-
-    for (const row of ownedRows ?? []) {
-      ownedPlayerIds.add(row.player_id);
-    }
-  }
-
-  const available = (players ?? []).filter(
-    (player) =>
-      isMarketPoolPlayer(player) && !ownedPlayerIds.has(player.id) && !auctionPlayerIds.has(player.id),
-  );
-  return shuffle(available).slice(0, count);
-}
-
-async function resolveDeadlineAuction(
-  supabase: SupabaseServiceClient,
-  auctionId: string,
-  gameId: string,
-  userId: string,
-  opts: { sponsoringEnabled?: boolean } = {},
-) {
-  const auction = await getDeadlineAuction(supabase, auctionId);
-
-  if (!auction || auction.game_id !== gameId) {
-    return;
-  }
-
-  if (!auction.winning_club_id || Number(auction.current_amount ?? 0) <= 0) {
-    await markDeadlineAuctionPassed(supabase, auction.id, auction.passed_club_ids ?? []);
-    const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
-    await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(getDb(), {
-      actorClerkUserId: userId,
-      gameId,
-      payload: {
-        auctionId: auction.id,
-        needsRefetch: true,
-        nextAuctionId: nextAuction?.id ?? null,
-        nextClubId: nextAuction?.firstClubId ?? null,
-        nextTurnStartedAt: nextAuction?.turnStartedAt ?? null,
-        passedClubIds: auction.passed_club_ids ?? [],
-        status: "passed",
-      },
-      type: "AUCTION_CLOSED",
-    });
-    return;
-  }
-
-  const [{ data: club, error: clubError }, squadCount] = await Promise.all([
-    supabase.from("clubs").select("id, money").eq("id", auction.winning_club_id).single<{ id: string; money: number | string }>(),
-    getClubSquadCount(getDb(), auction.winning_club_id),
-  ]);
-
-  if (clubError) {
-    throw clubError;
-  }
-
-  const winningAmount = Number(auction.current_amount ?? 0);
-  if (Number(club.money) < winningAmount || squadCount >= 23) {
-    await markDeadlineAuctionPassed(supabase, auction.id, auction.passed_club_ids ?? []);
-    const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
-    await touchGameSave(supabase, gameId, userId);
-    await emitGameEvent(getDb(), {
-      actorClerkUserId: userId,
-      gameId,
-      payload: {
-        auctionId: auction.id,
-        needsRefetch: true,
-        nextAuctionId: nextAuction?.id ?? null,
-        nextClubId: nextAuction?.firstClubId ?? null,
-        nextTurnStartedAt: nextAuction?.turnStartedAt ?? null,
-        passedClubIds: auction.passed_club_ids ?? [],
-        status: "passed",
-      },
-      type: "AUCTION_CLOSED",
-    });
-    return;
-  }
-
-  const [{ data: player, error: playerError }, { data: deadlineStaffRows }] = await Promise.all([
-    supabase
-      .from("players")
-      .select("id, base_stars, skill_max")
-      .eq("id", auction.player_id)
-      .single<{ id: string; base_stars: number | string; skill_max: number | null }>(),
-    supabase
-      .from("club_staff")
-      .select("card:staff_cards(effects)")
-      .eq("club_id", auction.winning_club_id)
-      .returns<Array<{ card: { effects: Array<Record<string, unknown>> } }>>(),
-  ]);
-
-  if (playerError) {
-    throw playerError;
-  }
-
-  const deadlineNewSigningBonus = (deadlineStaffRows ?? [])
-    .flatMap((s) => s.card?.effects ?? [])
-    .filter((e) => e.type === "new_signing_star_bonus")
-    .reduce((sum, e) => sum + Number(e.stars ?? 0), 0);
-  const deadlineSkillMax = Number(player.skill_max ?? player.base_stars);
-  const deadlineStars = Math.min(deadlineSkillMax, Number(player.base_stars) + deadlineNewSigningBonus);
-
-  const { error: insertPlayerError } = await supabase.from("club_players").insert({
-    club_id: auction.winning_club_id,
-    current_stars: deadlineStars,
-    current_zone: "bench",
-    player_id: auction.player_id,
-    purchase_price: winningAmount,
-    stars_at_acquisition: deadlineStars,
-  });
-
-  if (insertPlayerError) {
-    throw insertPlayerError;
-  }
-
-  await syncClubSquadCache(getDb(), auction.winning_club_id);
-
-  const { error: clubUpdateError } = await supabase
-    .from("clubs")
-    .update({ money: Number(club.money) - winningAmount })
-    .eq("id", auction.winning_club_id);
-
-  if (clubUpdateError) {
-    throw clubUpdateError;
-  }
-
-  const { error: auctionError } = await supabase
-    .from("auctions")
-    .update({
-      current_bid_club_id: null,
-      resolved_at: new Date().toISOString(),
-      status: "resolved",
-      turn_started_at: null,
-    })
-    .eq("id", auction.id);
-
-  if (auctionError) {
-    throw auctionError;
-  }
-
-  const { error: transactionError } = await supabase.from("transactions").insert({
-    amount: -winningAmount,
-    club_id: auction.winning_club_id,
-    game_id: gameId,
-    metadata: {
-      auction_id: auction.id,
-      player_id: auction.player_id,
-      season_number: auction.season_number,
-    },
-    reason: "deadline_purchase",
-  });
-
-  if (transactionError) {
-    throw transactionError;
-  }
-
-  if (opts.sponsoringEnabled !== false) {
-    await onSponsorNewSigning(getDb(),
-      auction.winning_club_id,
-      Number(auction.season_number ?? 1),
-      winningAmount,
-    );
-  }
-
-  const nextAuction = await openNextDeadlineAuction(supabase, gameId, Number(auction.season_number ?? 1));
-  await touchGameSave(supabase, gameId, userId);
-  await emitGameEvent(getDb(), {
-    actorClerkUserId: userId,
-    gameId,
-    payload: {
-      amount: winningAmount,
-      auctionId: auction.id,
-      needsRefetch: true,
-      nextAuctionId: nextAuction?.id ?? null,
-      nextClubId: nextAuction?.firstClubId ?? null,
-      nextTurnStartedAt: nextAuction?.turnStartedAt ?? null,
-      playerId: auction.player_id,
-      resolvedAt: new Date().toISOString(),
-      status: "resolved",
-      winningClubId: auction.winning_club_id,
-    },
-    type: "AUCTION_CLOSED",
-  });
-}
-
-async function markDeadlineAuctionPassed(supabase: SupabaseServiceClient, auctionId: string, passedClubIds: string[]) {
-  const { error } = await supabase
-    .from("auctions")
-    .update({
-      current_bid_club_id: null,
-      passed_club_ids: passedClubIds,
-      resolved_at: new Date().toISOString(),
-      status: "passed",
-      turn_started_at: null,
-    })
-    .eq("id", auctionId);
-
-  if (error) {
-    throw error;
-  }
-}
-
-async function openNextDeadlineAuction(supabase: SupabaseServiceClient, gameId: string, seasonNumber: number) {
-  const { data: nextAuction, error: nextError } = await supabase
-    .from("auctions")
-    .select("id, bid_order_club_ids")
-    .eq("game_id", gameId)
-    .eq("season_number", seasonNumber)
-    .eq("status", "scheduled")
-    .order("auction_index", { ascending: true })
-    .limit(1)
-    .maybeSingle<{ id: string; bid_order_club_ids: string[] | null }>();
-
-  if (nextError) {
-    throw nextError;
-  }
-
-  if (!nextAuction) {
-    return null;
-  }
-
-  const firstClubId = nextAuction.bid_order_club_ids?.[0] ?? null;
-  const turnStartedAt = firstClubId ? new Date().toISOString() : null;
-  const { error } = await supabase
-    .from("auctions")
-    .update({
-      current_bid_club_id: firstClubId,
-      status: "open",
-      turn_started_at: turnStartedAt,
-    })
-    .eq("id", nextAuction.id);
-
-  if (error) {
-    throw error;
-  }
-
-  return {
-    firstClubId,
-    id: nextAuction.id,
-    turnStartedAt,
-  };
-}
-
-function shuffle<T>(items: T[]) {
-  const copy = [...items];
-
-  for (let index = copy.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [copy[index], copy[swapIndex]] = [copy[swapIndex], copy[index]];
-  }
-
-  return copy;
 }
 
 async function touchGameSave(supabase: SupabaseServiceClient, gameId: string, userId: string) {

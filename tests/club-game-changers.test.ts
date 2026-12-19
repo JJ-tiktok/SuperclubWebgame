@@ -16,6 +16,7 @@ function row(partial: Partial<ClubGameChangerSnapshot> & Pick<ClubGameChangerSna
     status: "resolved",
     used_at: null,
     card: {
+      id: "card-1",
       category: "secret_weapon",
       content_key: "sw-1",
       description: "Test",

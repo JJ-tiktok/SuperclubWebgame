@@ -459,9 +459,12 @@ describe("game live event store", () => {
           to_club_id: "club-a",
         },
       ],
+      incoming_poach_requests: [],
       manager_departures_count: 0,
       other_clubs: [],
       outgoing_offers: [],
+      outgoing_poach_requests: [],
+      poachable_clubs: [],
     };
     hydrateGameStore(base);
 

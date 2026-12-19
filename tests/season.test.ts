@@ -358,7 +358,7 @@ describe("season and matchday rules", () => {
       awayDice: [1, 2],
       home: side({
         participantId: "home",
-        lineup: { ATT: ["att-1", "att-2"] },
+        lineup: { ATT: ["att-1", "att-2"], DEF: [], GK: [], MID: [] },
         powers: { ATT: 9, DEF: 8, MID: 9 },
         zone_players: [{ current_stars: 6, current_zone: "ATT", id: "att-1", lineup_slot: 1 }],
       }),

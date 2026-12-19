@@ -1,12 +1,24 @@
 "use client";
 
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useId, useState, useSyncExternalStore } from "react";
 import type { GameView } from "@/components/game/lib/dashboard-helpers";
 import { filterVisibleSections, getViewGuide } from "@/components/game/lib/view-guides";
 import { ViewSectionNav } from "@/components/game/shared/view-section-nav";
 import { Panel } from "@/components/ui/panel";
 import { cn } from "@/lib/utils";
+
+function subscribeNothing() {
+  return () => {};
+}
+
+function readStoredCollapsed(storageKey: string) {
+  try {
+    return window.localStorage.getItem(storageKey) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function getCollapsedStorageKey(roomCode: string, view: GameView) {
   return `view-guide-collapsed:${roomCode}:${view}`;
@@ -24,29 +36,21 @@ export function ViewGuidePanel({
   const guide = getViewGuide(view);
   const contentId = useId();
   const storageKey = getCollapsedStorageKey(roomCode, view);
-  const [collapsed, setCollapsed] = useState(false);
-  const [hydrated, setHydrated] = useState(false);
+  // The stored value is read on the client only; the server always renders it expanded.
+  const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
+  const stored = useSyncExternalStore(subscribeNothing, () => readStoredCollapsed(storageKey), () => false);
+  const [override, setOverride] = useState<{ key: string; collapsed: boolean } | null>(null);
+  const collapsed = override?.key === storageKey ? override.collapsed : stored;
   const sections = filterVisibleSections(guide.sections, hiddenSectionIds);
 
-  useEffect(() => {
-    try {
-      setCollapsed(window.localStorage.getItem(storageKey) === "1");
-    } catch {
-      setCollapsed(false);
-    }
-    setHydrated(true);
-  }, [storageKey]);
-
   function toggleCollapsed() {
-    setCollapsed((current) => {
-      const next = !current;
-      try {
-        window.localStorage.setItem(storageKey, next ? "1" : "0");
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
+    const next = !collapsed;
+    setOverride({ key: storageKey, collapsed: next });
+    try {
+      window.localStorage.setItem(storageKey, next ? "1" : "0");
+    } catch {
+      // ignore storage errors
+    }
   }
 
   return (

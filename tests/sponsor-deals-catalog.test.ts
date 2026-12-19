@@ -28,8 +28,8 @@ describe("Sponsor deals catalog", () => {
     }
   });
 
-  it("matches CSV slugs from public/Sponsoring.csv", () => {
-    const csv = readFileSync(join(process.cwd(), "public", "Sponsoring.csv"), "utf8");
+  it("matches CSV slugs from content/source/Sponsoring.csv", () => {
+    const csv = readFileSync(join(process.cwd(), "content", "source", "Sponsoring.csv"), "utf8");
     const lines = csv.split(/\r?\n/).filter((line) => line.trim().length > 0);
     const dataLines = lines.slice(1);
     assert.ok(dataLines.length >= 19);

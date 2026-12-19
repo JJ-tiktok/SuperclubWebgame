@@ -8,6 +8,8 @@ const SNAPSHOT_RECOVERY_DEBOUNCE_MS = 750;
 const VISIBILITY_RECOVERY_AFTER_MS = 60_000;
 const MIN_SNAPSHOT_POLL_MS = 15_000;
 const EVENT_POLL_MS = 2_500;
+// Events arrive every few seconds; the full snapshot is only a safety net.
+const ACTIVE_PHASE_SNAPSHOT_POLL_MS = 60_000;
 
 export function GameRealtimeBridge({
   currentUserId,
@@ -156,7 +158,7 @@ function getSnapshotPollMs(phase: string) {
     phase === "match" ||
     phase === "champions_league"
   ) {
-    return MIN_SNAPSHOT_POLL_MS;
+    return ACTIVE_PHASE_SNAPSHOT_POLL_MS;
   }
 
   return 0;

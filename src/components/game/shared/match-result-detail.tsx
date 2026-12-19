@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowLeftRight, ArrowUpRight } from "lucide-react";
 import { getThirdLabel } from "@/components/game/lib/dashboard-helpers";
 import { ARCHETYPE_META, type PlayerArchetype } from "@/lib/lobby/archetypes";
@@ -93,21 +93,17 @@ export function MatchResultDetail({
     typeof window !== "undefined" && revealStorageKey ? window.sessionStorage.getItem(revealStorageKey) === "1" : false;
   const shouldAnimate = animateReveal && thirds.length === 3 && !alreadyRevealed;
   const [revealedCount, setRevealedCount] = useState(shouldAnimate ? 0 : thirds.length);
-  const animationKeyRef = useRef(`${fixture.status}-${thirds.length}`);
-
-  useEffect(() => {
-    const animationKey = `${fixture.status}-${thirds.length}`;
-    if (!shouldAnimate) {
-      setRevealedCount(thirds.length);
-      animationKeyRef.current = animationKey;
-      return;
-    }
-
-    if (animationKeyRef.current !== animationKey) {
-      animationKeyRef.current = animationKey;
+  const animationKey = `${fixture.status}-${thirds.length}`;
+  const [trackedAnimationKey, setTrackedAnimationKey] = useState(animationKey);
+  if (!shouldAnimate && revealedCount !== thirds.length) {
+    setRevealedCount(thirds.length);
+  }
+  if (trackedAnimationKey !== animationKey) {
+    setTrackedAnimationKey(animationKey);
+    if (shouldAnimate) {
       setRevealedCount(0);
     }
-  }, [fixture.status, shouldAnimate, thirds.length]);
+  }
 
   useEffect(() => {
     if (!shouldAnimate || revealedCount < thirds.length || !revealStorageKey) {

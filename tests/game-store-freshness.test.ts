@@ -168,7 +168,7 @@ describe("snapshot freshness", () => {
           consecutive_last_seasons: 1,
           blocked_reason: null,
         },
-      } as LobbySnapshot["club_overview"],
+      } as unknown as LobbySnapshot["club_overview"],
     });
     const client = baseSnapshot({
       game: { ...baseSnapshot().game, live_seq: 5 },
@@ -180,7 +180,7 @@ describe("snapshot freshness", () => {
           consecutive_last_seasons: 1,
           blocked_reason: null,
         },
-      } as LobbySnapshot["club_overview"],
+      } as unknown as LobbySnapshot["club_overview"],
     });
 
     const merged = mergePendingGameChangerSnapshot(server, client);

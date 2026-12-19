@@ -198,13 +198,14 @@ describe("player market values", () => {
 
   it("computes catalog market values from base stars, not stored prices", () => {
     assert.deepEqual(
+      // Stored prices on the row are ignored.
       computeCatalogPlayerMarketValues({
         base_stars: 1,
         minimum_bid: 30_000_000,
         potential_stars: 0,
         scouting_price: 15_000_000,
         skill_max: 5,
-      }),
+      } as Parameters<typeof computeCatalogPlayerMarketValues>[0]),
       {
         minimumBid: 26_000_000,
         scoutingPrice: 13_000_000,

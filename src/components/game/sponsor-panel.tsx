@@ -2,7 +2,7 @@
 
 import { Handshake, Trophy } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { pickSponsorRewardPlayerAction, signSponsorDealAction } from "@/app/games/actions/offseason";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -64,10 +64,11 @@ export function SponsorPanel({
   const prestigeLabel = overview.sponsor_prestige_label;
   const accessibleTiers = useMemo(() => getAccessiblePrestigeTiers(prestigeTier), [prestigeTier]);
   const [selectedTier, setSelectedTier] = useState<ClubStatus>(prestigeTier);
-
-  useEffect(() => {
+  const [tierSource, setTierSource] = useState<ClubStatus>(prestigeTier);
+  if (tierSource !== prestigeTier) {
+    setTierSource(prestigeTier);
     setSelectedTier(prestigeTier);
-  }, [prestigeTier]);
+  }
 
   const consumedTierSet = useMemo(() => {
     const tiers = new Set<string>(overview.sponsor_history.map((entry) => entry.prestige_tier));

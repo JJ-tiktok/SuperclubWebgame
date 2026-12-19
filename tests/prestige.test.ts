@@ -29,6 +29,8 @@ import type { ClubPlayerSnapshot } from "@/lib/lobby/types";
 function player(partial: Partial<ClubPlayerSnapshot> & Pick<ClubPlayerSnapshot, "id" | "current_stars">): ClubPlayerSnapshot {
   return {
     club_id: "club-1",
+    player_id: `player-${partial.id}`,
+    injured: false,
     current_zone: "MID",
     custom_name: null,
     lineup_slot: 0,

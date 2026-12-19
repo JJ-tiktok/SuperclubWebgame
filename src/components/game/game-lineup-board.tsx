@@ -136,14 +136,13 @@ export function GameLineupBoard({
     writeStoredFormation(roomCode, selectedFormation);
   }, [roomCode, selectedFormation]);
 
-  useEffect(() => {
+  const [syncedInputs, setSyncedInputs] = useState<{ cards: typeof cards; formationSlots: typeof formationSlots } | null>(null);
+  if (syncedInputs?.cards !== cards || syncedInputs?.formationSlots !== formationSlots) {
+    setSyncedInputs({ cards, formationSlots });
     const pool = ensureDefaultKeeper(cards);
     const byId = new Map(pool.map((card) => [card.id, card]));
-    setAssignments((current) => {
-      const stripped = stripUnavailableAssignments(current, byId);
-      return ensureGoalkeeperAssigned(stripped, pool, formationSlots);
-    });
-  }, [cards, formationSlots]);
+    setAssignments((current) => ensureGoalkeeperAssigned(stripUnavailableAssignments(current, byId), pool, formationSlots));
+  }
   const assignedIds = new Set(Object.values(assignments));
   const benchCards = cardsWithDefaultKeeper.filter((card) => !assignedIds.has(card.id) && !card.lockedDefault);
   const chemistryLinks = getChemistryLinks(assignments, cardById, formationSlots);

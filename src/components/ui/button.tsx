@@ -1,5 +1,9 @@
+"use client";
+
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2 } from "lucide-react";
 import type { ButtonHTMLAttributes } from "react";
+import { useFormStatus } from "react-dom";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
@@ -28,6 +32,27 @@ const buttonVariants = cva(
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants>;
 
-export function Button({ className, variant, size, ...props }: ButtonProps) {
-  return <button className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+/**
+ * Inside a form, a submit button locks while the form's server action runs and
+ * the button that was clicked shows a spinner, so a slow request is visible and
+ * a second click cannot send it again.
+ */
+export function Button({ className, variant, size, disabled, children, ...props }: ButtonProps) {
+  const { pending, data } = useFormStatus();
+  const isSubmit = props.type === "submit";
+  const busy = isSubmit && pending;
+  // The clicked submit button's own name/value is part of the submitted data.
+  const clicked = busy && (!props.name || data?.get(props.name) === String(props.value ?? ""));
+
+  return (
+    <button
+      className={cn(buttonVariants({ variant, size }), className)}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...props}
+    >
+      {clicked ? <Loader2 className="h-4 w-4 shrink-0 animate-spin" aria-hidden /> : null}
+      {clicked && size === "icon" ? null : children}
+    </button>
+  );
 }

@@ -69,7 +69,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70" />
-      <div className={`relative z-10 w-full max-w-md rounded-lg border-2 p-6 shadow-2xl ${style.bg} ${style.border}`}>
+      <div className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}>
         <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{style.label} · Auswahl noetig</p>
         <h2 className="mt-1 text-lg font-bold text-zinc-50">
           {payload.type === "pick_offseason_card" ? "Comeback-Bonus: Neue Impulse" : choice.card.display_name}

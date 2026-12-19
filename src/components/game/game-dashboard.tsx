@@ -17,6 +17,7 @@ import {
   Medal,
   PanelLeftClose,
   PanelLeftOpen,
+  Menu,
   Play,
   Settings,
   Shield,
@@ -150,7 +151,7 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
 
   return (
     <main
-      className="min-h-screen px-4 py-6 text-zinc-100 sm:px-6 lg:px-8"
+      className="min-h-screen px-3 pb-6 text-zinc-100 sm:px-6 lg:px-8 lg:pt-6"
       style={
         {
           "--club-color": theme.color,
@@ -181,13 +182,14 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
           squad={snapshot.club_overview?.squad ?? []}
         />
       ))}
+      <MobileGameNav activeView={view} isHost={isHost} snapshot={snapshot} />
       <div
         className={cn(
-          "mx-auto grid w-full max-w-[1480px] gap-5 transition-[grid-template-columns]",
+          "mx-auto grid w-full max-w-[1480px] gap-4 pt-3 transition-[grid-template-columns] sm:gap-5 lg:pt-0",
           sidebarCollapsed ? "lg:grid-cols-[76px_minmax(0,1fr)]" : "lg:grid-cols-[270px_minmax(0,1fr)]",
         )}
       >
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className="hidden lg:sticky lg:top-6 lg:block lg:self-start">
           <AppSidebar
             activeView={view}
             collapsed={sidebarCollapsed}
@@ -339,6 +341,42 @@ function AppSidebar({
         </div>
       </div>
     </nav>
+  );
+}
+
+/** Phones: a sticky bar with the current view; the full menu opens as a drawer. */
+function MobileGameNav({ activeView, isHost, snapshot }: { activeView: GameView; isHost: boolean; snapshot: LobbySnapshot }) {
+  const [open, setOpen] = useState(false);
+  const [openedView, setOpenedView] = useState(activeView);
+  if (openedView !== activeView) {
+    setOpenedView(activeView);
+    setOpen(false);
+  }
+  const label = [...mainMenu, ...phaseMenu].find((item) => item.id === activeView)?.label ?? "Menü";
+
+  return (
+    <>
+      <div className="sticky top-0 z-30 -mx-3 flex items-center justify-between gap-3 border-b border-[var(--club-border)] bg-zinc-950/90 px-3 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:hidden">
+        <button
+          aria-expanded={open}
+          className="inline-flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm font-semibold text-zinc-100 hover:bg-zinc-800"
+          onClick={() => setOpen(true)}
+          type="button"
+        >
+          <Menu size={18} aria-hidden />
+          <span className="truncate">{label}</span>
+        </button>
+        <Badge className="shrink-0">{getPhaseLabel(snapshot.game.phase)}</Badge>
+      </div>
+      {open ? (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menü">
+          <button aria-label="Menü schließen" className="absolute inset-0 bg-black/60" onClick={() => setOpen(false)} type="button" />
+          <div className="absolute inset-y-0 left-0 w-[85%] max-w-xs overflow-y-auto">
+            <AppSidebar activeView={activeView} collapsed={false} isHost={isHost} onToggle={() => setOpen(false)} snapshot={snapshot} />
+          </div>
+        </div>
+      ) : null}
+    </>
   );
 }
 
@@ -611,14 +649,14 @@ function GameHeader({
   return (
     <header className="overflow-hidden rounded-lg border border-[var(--club-border)] bg-zinc-950/90 shadow-sm shadow-black/30">
       <div className="h-1.5 bg-[var(--club-color)]" />
-      <div className="flex flex-col gap-4 p-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 p-3 sm:gap-4 sm:p-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <span className="rounded-full bg-[var(--club-color)] px-2.5 py-1 text-xs font-medium text-white shadow-sm">
               {ownClub?.club_name ?? "Verein wird geladen"}
             </span>
-            <Badge tone="green">Room {snapshot.game.room_code}</Badge>
-            <Badge>{snapshot.game.phase.toUpperCase()}</Badge>
+            <Badge className="hidden sm:inline-flex" tone="green">Room {snapshot.game.room_code}</Badge>
+            <Badge>{getPhaseLabel(snapshot.game.phase)}</Badge>
             {finalSeasonActive ? (
               <Badge tone="amber" title="Letzte Saison des Spiels">
                 FINALE SAISON {seasonNumber}
@@ -631,14 +669,14 @@ function GameHeader({
             ) : null}
             {snapshot.game.phase === "completed" ? <Badge tone="green">Spiel beendet</Badge> : null}
             <Badge>{phaseDoneCount}/{phaseDoneTotal} fertig</Badge>
-            <Badge>Save v{snapshot.game.save_version ?? 1}</Badge>
-            <Badge tone={snapshot.game.settings.continental_cup_enabled === false ? "neutral" : "blue"}>
+            <Badge className="hidden sm:inline-flex">Save v{snapshot.game.save_version ?? 1}</Badge>
+            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.continental_cup_enabled === false ? "neutral" : "blue"}>
               Continental Cup {snapshot.game.settings.continental_cup_enabled === false ? "aus" : "an"}
             </Badge>
-            <Badge tone={snapshot.game.settings.sponsoring_enabled === false ? "neutral" : "blue"}>
+            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.sponsoring_enabled === false ? "neutral" : "blue"}>
               Sponsoring {snapshot.game.settings.sponsoring_enabled === false ? "aus" : "an"}
             </Badge>
-            <Badge tone={snapshot.game.settings.archetypes_enabled === false ? "neutral" : "blue"}>
+            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.archetypes_enabled === false ? "neutral" : "blue"}>
               Archetypes {snapshot.game.settings.archetypes_enabled === false ? "aus" : "an"}
             </Badge>
             <ActiveEffectsChip
@@ -651,7 +689,7 @@ function GameHeader({
               </Badge>
             ) : null}
           </div>
-          <h1 className="mt-3 text-2xl font-semibold text-zinc-50">{ownClub?.club_name ?? "Spielstand"}</h1>
+          <h1 className="mt-2 truncate text-xl font-semibold text-zinc-50 sm:mt-3 sm:text-2xl">{ownClub?.club_name ?? "Spielstand"}</h1>
           <p className="mt-1 text-sm text-zinc-400">
             {ownClub?.club_slogan ? `${ownClub.club_slogan} - ` : ""}
             {currentTurnClub ? `${currentTurnClub.club_name} ist am Zug` : formatSavedLine(snapshot.game.last_saved_at)}
@@ -676,7 +714,7 @@ function GameHeader({
             href="/lobby"
           >
             <ArrowLeft size={16} aria-hidden />
-            Savegames
+            <span className="hidden sm:inline">Savegames</span>
           </Link>
           {snapshot.game.phase === "lobby" && ownClub ? (
             <form action={setReadyFromDashboardAction}>

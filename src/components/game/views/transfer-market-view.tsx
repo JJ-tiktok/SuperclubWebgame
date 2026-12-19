@@ -735,7 +735,7 @@ export function CounterTransferOfferModal({
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-4 py-6">
-      <div className="w-full max-w-3xl rounded-lg border border-zinc-700 bg-zinc-950 p-4 shadow-2xl shadow-black">
+      <div className="max-h-[calc(100dvh-3rem)] w-full max-w-3xl overflow-y-auto rounded-lg border border-zinc-700 bg-zinc-950 p-4 shadow-2xl shadow-black">
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-lg font-bold text-zinc-50">Gegenangebot senden</p>

@@ -115,7 +115,7 @@ export function GameChangerPopup({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={dismiss} aria-hidden />
       <div
-        className={`relative z-10 w-full max-w-md rounded-lg border-2 p-6 shadow-2xl ${style.bg} ${style.border}`}
+        className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}
         role="dialog"
         aria-labelledby="gc-modal-title"
         aria-describedby="gc-modal-detail"

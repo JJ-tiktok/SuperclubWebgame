@@ -10,7 +10,8 @@ import {
   isOffseasonPendingScopeActive,
 } from "./offseason-pending-effects";
 import { getActivePendingEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
-import { resolvePlayerPotentialCeiling, resolvePlayerSkillDisplayMax, syncOwnedPlayerRowMarketValues } from "./player-market";
+import { resolvePlayerPotentialCeiling, resolvePlayerSkillDisplayMax } from "./player-market";
+import { ownedSkillMax } from "@/lib/lobby/owned-skill-max";
 import { isSponsoringEnabled } from "./sponsoring";
 import { hasActiveTrainingLock, onSponsorPlayerGrowth, onSponsorTrainingUsed } from "./sponsoring-server";
 import { syncClubSquadCache } from "./squad-cache";
@@ -58,7 +59,7 @@ export async function trainPlayer(
           offseason_training_capacity: clubs.offseason_training_capacity,
           youth_academy_level: clubs.youth_academy_level,
           base_stars: players.base_stars,
-          skill_max: players.skill_max,
+          skill_max: ownedSkillMax,
           potential_stars: players.potential_stars,
           metadata: players.metadata,
         })
@@ -175,10 +176,6 @@ export async function trainPlayer(
     if (starsGained !== 0) {
       await tx.update(clubPlayers).set({ current_stars: resolution.afterStars }).where(eq(clubPlayers.id, owned.id));
       squadStars = (await syncClubSquadCache(tx, owned.club_id)).get(owned.club_id)?.squad_stars;
-      await syncOwnedPlayerRowMarketValues(tx, owned.player_id, {
-        current_stars: resolution.afterStars,
-        player: { base_stars: owned.base_stars, potential_stars: owned.potential_stars, skill_max: owned.skill_max },
-      });
     }
 
     await tx.insert(transactions).values({ amount: 0, club_id: owned.club_id, game_id: gameId, metadata, reason: "training" });

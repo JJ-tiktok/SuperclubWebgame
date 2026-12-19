@@ -103,7 +103,7 @@ import { normalizeSeasonsAtClub } from "@/lib/lobby/player-tenure";
 
 const CLUB_PLAYER_COLUMNS = [
   "id", "club_id", "player_id", "custom_name", "current_stars", "current_zone", "injured", "lineup_slot", "acquired_at",
-  "seasons_at_club", "stars_at_acquisition", "unavailable_until_season", "purchase_price",
+  "seasons_at_club", "stars_at_acquisition", "unavailable_until_season", "purchase_price", "skill_max_bonus",
 ] as const;
 
 const GAME_COLUMNS = [
@@ -145,7 +145,13 @@ async function loadClubPlayerSnapshots(db: Queryable, where: SQL | undefined): P
     .where(where)
     .orderBy(asc(t.clubPlayers.acquired_at));
   const withPlayer = await embedOne(db, rows, { fk: "player_id", as: "player", table: t.players, columns: DRAFT_PLAYER_COLUMNS });
-  return withPlayer as unknown as ClubPlayerSnapshot[];
+  // The talent limit can grow per club (cards, sponsors); the catalog stays shared.
+  return withPlayer.map(({ skill_max_bonus, ...row }) => {
+    const player = row.player as { skill_max?: number | null } | null;
+    return player && skill_max_bonus
+      ? { ...row, player: { ...player, skill_max: Number(player.skill_max ?? 0) + Number(skill_max_bonus) } }
+      : row;
+  }) as unknown as ClubPlayerSnapshot[];
 }
 
 /** Game changer rows with their card attached as `card`, oldest first. */

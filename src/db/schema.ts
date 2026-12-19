@@ -347,6 +347,7 @@ export const clubPlayers = pgTable("club_players", {
 	injured_until_matchday: integer(),
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	purchase_price: bigint({ mode: "number" }),
+	skill_max_bonus: numeric({ precision: 3, scale: 1, mode: "number" }).default(0).notNull(),
 }, (table): PgTableExtraConfigValue[] => [
 	index("club_players_club_acquired_at_idx").using("btree", table.club_id.asc().nullsLast(), table.acquired_at.asc().nullsLast()),
 	index("club_players_club_zone_slot_idx").using("btree", table.club_id.asc().nullsLast(), table.current_zone.asc().nullsLast(), table.lineup_slot.asc().nullsLast()),

@@ -1,0 +1,1 @@
+ALTER TABLE "club_players" ADD COLUMN "skill_max_bonus" numeric(3, 1) DEFAULT 0 NOT NULL;

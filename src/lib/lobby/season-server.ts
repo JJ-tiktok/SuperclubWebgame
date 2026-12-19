@@ -32,7 +32,6 @@ import { autoSimulateCpuOnlyFixtures, ensureSeasonSchedule } from "./match-serve
 import { shouldPromoteOffseasonEffectsOnPhaseAdvance } from "./offseason-pending-effects";
 import { expireCurrentOffseasonEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
 import { getNextLobbyPhase, getSettingsForNextPhase, shouldAdvanceSeason } from "./phases";
-import { syncOwnedPlayerRowMarketValues } from "./player-market";
 import { incrementPlayerTenureForGame } from "./player-tenure";
 import { isPrestigeEnabled } from "./prestige";
 import {
@@ -266,10 +265,6 @@ async function insertNlzTalentForClub(db: Queryable, clubId: string) {
     stars_at_acquisition: seed.base_stars,
   });
   await syncClubSquadCache(db, clubId);
-  await syncOwnedPlayerRowMarketValues(db, player.id, {
-    current_stars: seed.base_stars,
-    player: { base_stars: seed.base_stars, potential_stars: seed.potential_stars, skill_max: seed.skill_max },
-  });
 }
 
 /** Off-season start: scouting/training capacities, season counters reset, youth talents. */

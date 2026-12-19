@@ -3,7 +3,6 @@ import type { Queryable } from "@/db/client";
 import { clubPendingEffects, clubPlayers, clubs, players, transactions } from "@/db/schema";
 import { syncClubSquadCache } from "@/lib/lobby/squad-cache";
 import { refreshOffseasonScoutingSnapshot } from "@/lib/lobby/scouting-server";
-import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
 import { cancelOpenSwapTransferOffersForClubPlayer } from "@/lib/lobby/transfers-server";
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { applyClubStatusDelta, normalizeClubStatus, resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
@@ -368,13 +367,15 @@ export async function applyImmediateEffect(
       const clubPlayerId = (ctx.resolvedPayload?.club_player_id as string | undefined) ?? "";
       if (!clubPlayerId) return { applied: false, detail: "Kein Spieler gewaehlt" };
       const [cp] = await db
-        .select({ custom_name: clubPlayers.custom_name, player_id: players.id, display_name: players.display_name, skill_max: players.skill_max })
+        .select({ custom_name: clubPlayers.custom_name, display_name: players.display_name })
         .from(clubPlayers)
         .innerJoin(players, eq(players.id, clubPlayers.player_id))
         .where(and(eq(clubPlayers.id, clubPlayerId), eq(clubPlayers.club_id, clubId)));
       if (!cp) return { applied: false };
-      const newSkillMax = Number(cp.skill_max ?? 0) + Math.max(1, Math.trunc(effect.stars));
-      await db.update(players).set({ skill_max: newSkillMax }).where(eq(players.id, cp.player_id));
+      await db
+        .update(clubPlayers)
+        .set({ skill_max_bonus: sql`${clubPlayers.skill_max_bonus} + ${Math.max(1, Math.trunc(effect.stars))}` })
+        .where(eq(clubPlayers.id, clubPlayerId));
       return {
         applied: true,
         detail: `${getClubPlayerDisplayNameFromRow({ custom_name: cp.custom_name, player: { display_name: cp.display_name } })}: Talent +${effect.stars}`,
@@ -397,9 +398,6 @@ export async function applyImmediateEffect(
           current_stars: clubPlayers.current_stars,
           player_id: clubPlayers.player_id,
           display_name: players.display_name,
-          base_stars: players.base_stars,
-          potential_stars: players.potential_stars,
-          skill_max: players.skill_max,
         })
         .from(clubPlayers)
         .innerJoin(players, eq(players.id, clubPlayers.player_id))
@@ -407,10 +405,6 @@ export async function applyImmediateEffect(
       if (!cp) return { applied: false };
       const newStars = Math.max(0, Number(cp.current_stars) - Math.max(1, Math.trunc(effect.stars)));
       await db.update(clubPlayers).set({ current_stars: newStars }).where(eq(clubPlayers.id, cp.id));
-      await syncOwnedPlayerRowMarketValues(db, cp.player_id, {
-        current_stars: newStars,
-        player: { base_stars: cp.base_stars, potential_stars: cp.potential_stars, skill_max: cp.skill_max },
-      });
       return {
         applied: true,
         detail: `${getClubPlayerDisplayNameFromRow({ custom_name: cp.custom_name, player: { display_name: cp.display_name } })}: -${effect.stars} Stern`,

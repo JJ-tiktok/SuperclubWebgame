@@ -1,5 +1,6 @@
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
+import { ownedSkillMax } from "@/lib/lobby/owned-skill-max";
 import {
   clubPlayers,
   clubs,
@@ -237,7 +238,7 @@ async function loadClubSquad(db: Queryable, clubId: string): Promise<ClubPlayerS
       display_name: players.display_name,
       position: players.position,
       metadata: players.metadata,
-      skill_max: players.skill_max,
+      skill_max: ownedSkillMax,
       potential_stars: players.potential_stars,
       base_stars: players.base_stars,
       region: players.region,

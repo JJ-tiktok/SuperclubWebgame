@@ -8,7 +8,7 @@ import { DRAFT_PLAYER_COLUMNS } from "./draft";
 import { touchGameSave, loadGameClubContext } from "./game-context";
 import { isOffseasonPendingEffectWindow, isOffseasonPendingScopeActive } from "./offseason-pending-effects";
 import { consumePendingEffects, getActivePendingEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
-import { computePlayerMarketValues, resolvePlayerMarketMax, syncOwnedPlayerRowMarketValues } from "./player-market";
+import { computePlayerMarketValues, resolvePlayerMarketMax } from "./player-market";
 import { isMarketPoolPlayer } from "./player-pool";
 import {
   canBuyScoutedPlayer,
@@ -319,7 +319,6 @@ export async function buyScoutedPlayer(
       stars_at_acquisition: newSigningStars,
     });
     const squadStats = await syncClubSquadCache(tx, ownClub.id);
-    await syncOwnedPlayerRowMarketValues(tx, draw.player_id, { current_stars: newSigningStars, player: draw.player });
 
     await adjustClubMoney(tx, {
       gameId,

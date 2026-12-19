@@ -1,7 +1,3 @@
-import { eq } from "drizzle-orm";
-import type { Queryable } from "@/db/client";
-import { players } from "@/db/schema";
-
 const MILLION = 1_000_000;
 
 /**
@@ -183,27 +179,3 @@ export function toPlayerMarketColumns(market: { minimumBid: number; scoutingPric
   };
 }
 
-export async function syncPlayerRowMarketValues(
-  db: Queryable,
-  playerId: string,
-  input: PlayerMarketInput,
-): Promise<void> {
-  await db.update(players).set(toPlayerMarketColumns(computePlayerMarketValues(input))).where(eq(players.id, playerId));
-}
-
-export async function syncOwnedPlayerRowMarketValues(
-  db: Queryable,
-  playerId: string,
-  owned: {
-    current_stars: number | string;
-    player: {
-      base_stars?: number | string | null;
-      potential_stars?: number | string | null;
-      skill_max?: number | string | null;
-    };
-  },
-): Promise<void> {
-  const market = computeOwnedPlayerMarketValues(owned);
-
-  await db.update(players).set(toPlayerMarketColumns(market)).where(eq(players.id, playerId));
-}

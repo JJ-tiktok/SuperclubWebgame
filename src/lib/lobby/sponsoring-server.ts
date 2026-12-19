@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database, Queryable } from "@/db/client";
 import { adjustClubMoney, withGameTx } from "@/db/game-tx";
 import {
@@ -15,7 +15,7 @@ import {
 import { resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import type { LobbyGame } from "@/lib/lobby/types";
 import type { ClubStatus } from "@/lib/game/types";
-import { syncOwnedPlayerRowMarketValues } from "@/lib/lobby/player-market";
+import { ownedSkillMax } from "@/lib/lobby/owned-skill-max";
 import { applyStatusTierUp } from "@/lib/game/rules";
 import { getSponsorDealById } from "@/lib/lobby/sponsor-deals";
 import {
@@ -468,7 +468,7 @@ async function loadOwnedPlayer(db: Queryable, clubPlayerId: string) {
       player_id: clubPlayers.player_id,
       base_stars: players.base_stars,
       potential_stars: players.potential_stars,
-      skill_max: players.skill_max,
+      skill_max: ownedSkillMax,
     })
     .from(clubPlayers)
     .innerJoin(players, eq(players.id, clubPlayers.player_id))
@@ -476,39 +476,32 @@ async function loadOwnedPlayer(db: Queryable, clubPlayerId: string) {
   return row;
 }
 
-async function setOwnedPlayerStars(
-  db: Queryable,
-  clubPlayerId: string,
-  row: NonNullable<Awaited<ReturnType<typeof loadOwnedPlayer>>>,
-  nextStars: number,
-  skillMax = row.skill_max,
-) {
+async function setOwnedPlayerStars(db: Queryable, clubPlayerId: string, nextStars: number) {
   await db.update(clubPlayers).set({ current_stars: nextStars }).where(eq(clubPlayers.id, clubPlayerId));
-  await syncOwnedPlayerRowMarketValues(db, row.player_id, {
-    current_stars: nextStars,
-    player: { base_stars: row.base_stars, potential_stars: row.potential_stars, skill_max: skillMax },
-  });
 }
 
 async function boostPlayerStars(db: Queryable, clubPlayerId: string, stars: number) {
   const row = await loadOwnedPlayer(db, clubPlayerId);
   if (!row) return;
-  await setOwnedPlayerStars(db, clubPlayerId, row, Number(row.current_stars ?? 0) + stars);
+  await setOwnedPlayerStars(db, clubPlayerId, Number(row.current_stars ?? 0) + stars);
 }
 
 async function boostPlayerPotential(db: Queryable, clubPlayerId: string, stars: number) {
   const row = await loadOwnedPlayer(db, clubPlayerId);
   if (!row) return;
   const newMax = Number(row.skill_max ?? 0) + stars;
-  await db.update(players).set({ skill_max: newMax }).where(eq(players.id, row.player_id));
-  await setOwnedPlayerStars(db, clubPlayerId, row, Math.min(Number(row.current_stars ?? 0) + stars, newMax), newMax);
+  await db
+    .update(clubPlayers)
+    .set({ skill_max_bonus: sql`${clubPlayers.skill_max_bonus} + ${stars}` })
+    .where(eq(clubPlayers.id, clubPlayerId));
+  await setOwnedPlayerStars(db, clubPlayerId, Math.min(Number(row.current_stars ?? 0) + stars, newMax));
 }
 
 async function maxPlayerToSkillMax(db: Queryable, clubPlayerId: string) {
   const row = await loadOwnedPlayer(db, clubPlayerId);
   if (!row) return;
   const max = Number(row.skill_max ?? 0);
-  await setOwnedPlayerStars(db, clubPlayerId, row, max, max);
+  await setOwnedPlayerStars(db, clubPlayerId, max);
 }
 
 export async function signSponsorContract(

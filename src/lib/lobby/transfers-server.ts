@@ -8,6 +8,7 @@ import { resolvePoachAttractivenessStars } from "./club-status";
 import { loadGameClubContext, touchGameSave } from "./game-context";
 import { getActivePendingEffects } from "./pending-effects-server";
 import { getClubPlayerMarketValues } from "./player-market";
+import { ownedSkillMax } from "@/lib/lobby/owned-skill-max";
 import { getClubPlayerDisplayNameFromRow, normalizeClubPlayerCustomName } from "./player-names";
 import { canAcceptPoachRequest, canCreatePoachRequest, getPoachUnavailableSeason, resolvePoachMinimumBid } from "./poach";
 import { isPrestigeEnabled } from "./prestige";
@@ -193,7 +194,7 @@ export async function sellClubPlayer(
         purchase_price: clubPlayers.purchase_price,
         base_stars: players.base_stars,
         potential_stars: players.potential_stars,
-        skill_max: players.skill_max,
+        skill_max: ownedSkillMax,
         metadata: players.metadata,
       })
       .from(clubPlayers)

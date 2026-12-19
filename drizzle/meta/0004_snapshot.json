@@ -1,0 +1,6261 @@
+{
+  "id": "2e680ac2-a68d-4a64-a916-755f095e37a4",
+  "prevId": "3b54cc58-8717-42be-9407-ef37ca4d75a5",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.auctions": {
+      "name": "auctions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "auction_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "minimum_bid": {
+          "name": "minimum_bid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "winning_club_id": {
+          "name": "winning_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "opened_by_club_id": {
+          "name": "opened_by_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "auction_index": {
+          "name": "auction_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "current_bid_club_id": {
+          "name": "current_bid_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_amount": {
+          "name": "current_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "turn_started_at": {
+          "name": "turn_started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "passed_club_ids": {
+          "name": "passed_club_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "bid_order_club_ids": {
+          "name": "bid_order_club_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "auctions_game_season_index_idx": {
+          "name": "auctions_game_season_index_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "auction_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "auctions_current_bid_club_id_fkey": {
+          "name": "auctions_current_bid_club_id_fkey",
+          "tableFrom": "auctions",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "current_bid_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "auctions_game_id_fkey": {
+          "name": "auctions_game_id_fkey",
+          "tableFrom": "auctions",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "auctions_opened_by_club_id_fkey": {
+          "name": "auctions_opened_by_club_id_fkey",
+          "tableFrom": "auctions",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "opened_by_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "auctions_player_id_fkey": {
+          "name": "auctions_player_id_fkey",
+          "tableFrom": "auctions",
+          "tableTo": "players",
+          "columnsFrom": [
+            "player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "auctions_winning_club_id_fkey": {
+          "name": "auctions_winning_club_id_fkey",
+          "tableFrom": "auctions",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "winning_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "auctions_game_id_season_number_auction_index_key": {
+          "name": "auctions_game_id_season_number_auction_index_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "season_number",
+            "auction_index"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "auctions_auction_index_check": {
+          "name": "auctions_auction_index_check",
+          "value": "auction_index >= 0"
+        },
+        "auctions_current_amount_check": {
+          "name": "auctions_current_amount_check",
+          "value": "current_amount >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.bids": {
+      "name": "bids",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "auction_id": {
+          "name": "auction_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "locked": {
+          "name": "locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "bids_auction_created_at_idx": {
+          "name": "bids_auction_created_at_idx",
+          "columns": [
+            {
+              "expression": "auction_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "bids_auction_id_fkey": {
+          "name": "bids_auction_id_fkey",
+          "tableFrom": "bids",
+          "tableTo": "auctions",
+          "columnsFrom": [
+            "auction_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bids_club_id_fkey": {
+          "name": "bids_club_id_fkey",
+          "tableFrom": "bids",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "bids_auction_id_club_id_key": {
+          "name": "bids_auction_id_club_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "auction_id",
+            "club_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "bids_amount_check": {
+          "name": "bids_amount_check",
+          "value": "amount >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_game_changers": {
+      "name": "club_game_changers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "game_changer_card_id": {
+          "name": "game_changer_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_third": {
+          "name": "applied_third",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "applied_window": {
+          "name": "applied_window",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'resolved'"
+        },
+        "choice_payload": {
+          "name": "choice_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_payload": {
+          "name": "resolved_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_game_changers_club_created_at_idx": {
+          "name": "club_game_changers_club_created_at_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_game_changers_club_season_created_at_idx": {
+          "name": "club_game_changers_club_season_created_at_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_game_changers_club_id_fkey": {
+          "name": "club_game_changers_club_id_fkey",
+          "tableFrom": "club_game_changers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_game_changers_fixture_id_fkey": {
+          "name": "club_game_changers_fixture_id_fkey",
+          "tableFrom": "club_game_changers",
+          "tableTo": "fixtures",
+          "columnsFrom": [
+            "fixture_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "club_game_changers_game_changer_card_id_fkey": {
+          "name": "club_game_changers_game_changer_card_id_fkey",
+          "tableFrom": "club_game_changers",
+          "tableTo": "game_changer_cards",
+          "columnsFrom": [
+            "game_changer_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "club_game_changers_status_check": {
+          "name": "club_game_changers_status_check",
+          "value": "status = ANY (ARRAY['pending'::text, 'resolved'::text, 'consumed'::text, 'expired'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_pending_effects": {
+      "name": "club_pending_effects",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "effect_type": {
+          "name": "effect_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_club_game_changer_id": {
+          "name": "source_club_game_changer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_pending_effects_club_scope_idx": {
+          "name": "club_pending_effects_club_scope_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "scope",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(consumed_at IS NULL)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_pending_effects_club_season_open_idx": {
+          "name": "club_pending_effects_club_season_open_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(consumed_at IS NULL)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_pending_effects_club_id_fkey": {
+          "name": "club_pending_effects_club_id_fkey",
+          "tableFrom": "club_pending_effects",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_pending_effects_fixture_id_fkey": {
+          "name": "club_pending_effects_fixture_id_fkey",
+          "tableFrom": "club_pending_effects",
+          "tableTo": "fixtures",
+          "columnsFrom": [
+            "fixture_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "club_pending_effects_source_club_game_changer_id_fkey": {
+          "name": "club_pending_effects_source_club_game_changer_id_fkey",
+          "tableFrom": "club_pending_effects",
+          "tableTo": "club_game_changers",
+          "columnsFrom": [
+            "source_club_game_changer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "club_pending_effects_scope_check": {
+          "name": "club_pending_effects_scope_check",
+          "value": "scope = ANY (ARRAY['next_match'::text, 'next_transfer'::text, 'next_offseason'::text, 'current_offseason'::text, 'this_season'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_players": {
+      "name": "club_players",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "custom_name": {
+          "name": "custom_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_stars": {
+          "name": "current_stars",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_zone": {
+          "name": "current_zone",
+          "type": "lineup_zone",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'bench'"
+        },
+        "injured": {
+          "name": "injured",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "lineup_slot": {
+          "name": "lineup_slot",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "acquired_at": {
+          "name": "acquired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "seasons_at_club": {
+          "name": "seasons_at_club",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "stars_at_acquisition": {
+          "name": "stars_at_acquisition",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "unavailable_until_season": {
+          "name": "unavailable_until_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "injured_until_matchday": {
+          "name": "injured_until_matchday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "purchase_price": {
+          "name": "purchase_price",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "skill_max_bonus": {
+          "name": "skill_max_bonus",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {
+        "club_players_club_acquired_at_idx": {
+          "name": "club_players_club_acquired_at_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "acquired_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_players_club_zone_slot_idx": {
+          "name": "club_players_club_zone_slot_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "current_zone",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lineup_slot",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_players_club_id_fkey": {
+          "name": "club_players_club_id_fkey",
+          "tableFrom": "club_players",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_players_player_id_fkey": {
+          "name": "club_players_player_id_fkey",
+          "tableFrom": "club_players",
+          "tableTo": "players",
+          "columnsFrom": [
+            "player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "club_players_club_id_player_id_key": {
+          "name": "club_players_club_id_player_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "club_id",
+            "player_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "club_players_custom_name_check": {
+          "name": "club_players_custom_name_check",
+          "value": "(custom_name IS NULL) OR (char_length(custom_name) <= 32)"
+        },
+        "club_players_custom_name_length_check": {
+          "name": "club_players_custom_name_length_check",
+          "value": "(custom_name IS NULL) OR (char_length(custom_name) <= 32)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_sponsor_contracts": {
+      "name": "club_sponsor_contracts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deal_id": {
+          "name": "deal_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "prestige_tier": {
+          "name": "prestige_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "signed_season": {
+          "name": "signed_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ends_season": {
+          "name": "ends_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seasons_elapsed": {
+          "name": "seasons_elapsed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "progress": {
+          "name": "progress",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "reward_payload": {
+          "name": "reward_payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_season": {
+          "name": "resolved_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "club_sponsor_contracts_club_created_at_idx": {
+          "name": "club_sponsor_contracts_club_created_at_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_sponsor_contracts_club_status_idx": {
+          "name": "club_sponsor_contracts_club_status_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "club_sponsor_contracts_one_active_idx": {
+          "name": "club_sponsor_contracts_one_active_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = 'active'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "club_sponsor_contracts_club_id_fkey": {
+          "name": "club_sponsor_contracts_club_id_fkey",
+          "tableFrom": "club_sponsor_contracts",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_sponsor_contracts_deal_id_fkey": {
+          "name": "club_sponsor_contracts_deal_id_fkey",
+          "tableFrom": "club_sponsor_contracts",
+          "tableTo": "sponsor_deals",
+          "columnsFrom": [
+            "deal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "club_sponsor_contracts_game_id_fkey": {
+          "name": "club_sponsor_contracts_game_id_fkey",
+          "tableFrom": "club_sponsor_contracts",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "club_sponsor_contracts_club_id_prestige_tier_key": {
+          "name": "club_sponsor_contracts_club_id_prestige_tier_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "club_id",
+            "prestige_tier"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "club_sponsor_contracts_prestige_tier_check": {
+          "name": "club_sponsor_contracts_prestige_tier_check",
+          "value": "prestige_tier = ANY (ARRAY['newly_promoted'::text, 'established'::text, 'mid_table'::text, 'title_contender'::text])"
+        },
+        "club_sponsor_contracts_status_check": {
+          "name": "club_sponsor_contracts_status_check",
+          "value": "status = ANY (ARRAY['active'::text, 'completed'::text, 'failed'::text, 'awaiting_reward_pick'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.club_staff": {
+      "name": "club_staff",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "staff_card_id": {
+          "name": "staff_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hired_at": {
+          "name": "hired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "club_staff_club_id_fkey": {
+          "name": "club_staff_club_id_fkey",
+          "tableFrom": "club_staff",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "club_staff_staff_card_id_fkey": {
+          "name": "club_staff_staff_card_id_fkey",
+          "tableFrom": "club_staff",
+          "tableTo": "staff_cards",
+          "columnsFrom": [
+            "staff_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "club_staff_club_id_staff_card_id_key": {
+          "name": "club_staff_club_id_staff_card_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "club_id",
+            "staff_card_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.club_templates": {
+      "name": "club_templates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slogan": {
+          "name": "slogan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tailwind": {
+          "name": "tailwind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "vibe": {
+          "name": "vibe",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_active": {
+          "name": "is_active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "club_templates_name_key": {
+          "name": "club_templates_name_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "name"
+          ]
+        },
+        "club_templates_sort_order_key": {
+          "name": "club_templates_sort_order_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "sort_order"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "club_templates_color_check": {
+          "name": "club_templates_color_check",
+          "value": "color ~ '^#[0-9a-fA-F]{6}$'::text"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.clubs": {
+      "name": "clubs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_template_id": {
+          "name": "club_template_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "club_name": {
+          "name": "club_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_slogan": {
+          "name": "club_slogan",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "club_color": {
+          "name": "club_color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "manager_name": {
+          "name": "manager_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_ready": {
+          "name": "is_ready",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "money": {
+          "name": "money",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 120000000
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "season_rank": {
+          "name": "season_rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'newly_promoted'"
+        },
+        "attractiveness_stars": {
+          "name": "attractiveness_stars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "stadium_level": {
+          "name": "stadium_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "scouting_level": {
+          "name": "scouting_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "training_level": {
+          "name": "training_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "offseason_scouting_capacity": {
+          "name": "offseason_scouting_capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offseason_training_capacity": {
+          "name": "offseason_training_capacity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "supercup_cards": {
+          "name": "supercup_cards",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "captain_boost_rank": {
+          "name": "captain_boost_rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "captain_club_player_id": {
+          "name": "captain_club_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "squad_stars": {
+          "name": "squad_stars",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "squad_size": {
+          "name": "squad_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "status_override": {
+          "name": "status_override",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status_override_until_season": {
+          "name": "status_override_until_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stadium_level_cap": {
+          "name": "stadium_level_cap",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stadium_level_cap_until_season": {
+          "name": "stadium_level_cap_until_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "medical_center_level": {
+          "name": "medical_center_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "analytics_hub_level": {
+          "name": "analytics_hub_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "youth_academy_level": {
+          "name": "youth_academy_level",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "construction_yard_built": {
+          "name": "construction_yard_built",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "medical_heals_used_season": {
+          "name": "medical_heals_used_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "staff_heals_window": {
+          "name": "staff_heals_window",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "staff_heals_used": {
+          "name": "staff_heals_used",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "nlz_archetype_respecs_used_season": {
+          "name": "nlz_archetype_respecs_used_season",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "prestige_points": {
+          "name": "prestige_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "continental_wins": {
+          "name": "continental_wins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "philosophy_id": {
+          "name": "philosophy_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "philosophy_fulfilled": {
+          "name": "philosophy_fulfilled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "prestige_state": {
+          "name": "prestige_state",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        }
+      },
+      "indexes": {
+        "clubs_game_created_at_idx": {
+          "name": "clubs_game_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "clubs_game_template_unique": {
+          "name": "clubs_game_template_unique",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "club_template_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(club_template_id IS NOT NULL)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "clubs_captain_club_player_id_fkey": {
+          "name": "clubs_captain_club_player_id_fkey",
+          "tableFrom": "clubs",
+          "tableTo": "club_players",
+          "columnsFrom": [
+            "captain_club_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "clubs_club_template_id_fkey": {
+          "name": "clubs_club_template_id_fkey",
+          "tableFrom": "clubs",
+          "tableTo": "club_templates",
+          "columnsFrom": [
+            "club_template_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clubs_game_id_fkey": {
+          "name": "clubs_game_id_fkey",
+          "tableFrom": "clubs",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "clubs_game_id_clerk_user_id_key": {
+          "name": "clubs_game_id_clerk_user_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "clerk_user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "clubs_analytics_hub_level_check": {
+          "name": "clubs_analytics_hub_level_check",
+          "value": "(analytics_hub_level >= 0) AND (analytics_hub_level <= 3)"
+        },
+        "clubs_attractiveness_stars_check": {
+          "name": "clubs_attractiveness_stars_check",
+          "value": "(attractiveness_stars >= 1) AND (attractiveness_stars <= 6)"
+        },
+        "clubs_club_color_check": {
+          "name": "clubs_club_color_check",
+          "value": "(club_color IS NULL) OR (club_color ~ '^#[0-9a-fA-F]{6}$'::text)"
+        },
+        "clubs_continental_wins_check": {
+          "name": "clubs_continental_wins_check",
+          "value": "continental_wins >= 0"
+        },
+        "clubs_medical_center_level_check": {
+          "name": "clubs_medical_center_level_check",
+          "value": "(medical_center_level >= 0) AND (medical_center_level <= 3)"
+        },
+        "clubs_medical_heals_used_season_check": {
+          "name": "clubs_medical_heals_used_season_check",
+          "value": "medical_heals_used_season >= 0"
+        },
+        "clubs_nlz_archetype_respecs_used_season_check": {
+          "name": "clubs_nlz_archetype_respecs_used_season_check",
+          "value": "nlz_archetype_respecs_used_season >= 0"
+        },
+        "clubs_scouting_level_check": {
+          "name": "clubs_scouting_level_check",
+          "value": "(scouting_level >= 1) AND (scouting_level <= 4)"
+        },
+        "clubs_stadium_level_check": {
+          "name": "clubs_stadium_level_check",
+          "value": "(stadium_level >= 1) AND (stadium_level <= 4)"
+        },
+        "clubs_training_level_check": {
+          "name": "clubs_training_level_check",
+          "value": "(training_level >= 1) AND (training_level <= 4)"
+        },
+        "clubs_youth_academy_level_check": {
+          "name": "clubs_youth_academy_level_check",
+          "value": "(youth_academy_level >= 0) AND (youth_academy_level <= 3)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.continental_cpu_lineups": {
+      "name": "continental_cpu_lineups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "continental_cpu_team_id": {
+          "name": "continental_cpu_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "def_stars": {
+          "name": "def_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_stars": {
+          "name": "mid_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "att_stars": {
+          "name": "att_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "continental_cpu_lineups_continental_cpu_team_id_fkey": {
+          "name": "continental_cpu_lineups_continental_cpu_team_id_fkey",
+          "tableFrom": "continental_cpu_lineups",
+          "tableTo": "continental_cpu_teams",
+          "columnsFrom": [
+            "continental_cpu_team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "continental_cpu_lineups_continental_cpu_team_id_sort_order_key": {
+          "name": "continental_cpu_lineups_continental_cpu_team_id_sort_order_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "continental_cpu_team_id",
+            "sort_order"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "continental_cpu_lineups_att_stars_check": {
+          "name": "continental_cpu_lineups_att_stars_check",
+          "value": "att_stars >= (0)::numeric"
+        },
+        "continental_cpu_lineups_def_stars_check": {
+          "name": "continental_cpu_lineups_def_stars_check",
+          "value": "def_stars >= (0)::numeric"
+        },
+        "continental_cpu_lineups_mid_stars_check": {
+          "name": "continental_cpu_lineups_mid_stars_check",
+          "value": "mid_stars >= (0)::numeric"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.continental_cpu_teams": {
+      "name": "continental_cpu_teams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'#52525b'"
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "continental_cpu_teams_content_key_key": {
+          "name": "continental_cpu_teams_content_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "content_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.continental_fixtures": {
+      "name": "continental_fixtures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round": {
+          "name": "round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "match_index": {
+          "name": "match_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_participant_id": {
+          "name": "home_participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "away_participant_id": {
+          "name": "away_participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_continental_cpu_lineup_id": {
+          "name": "home_continental_cpu_lineup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_continental_cpu_lineup_id": {
+          "name": "away_continental_cpu_lineup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_lineup_locked": {
+          "name": "home_lineup_locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "away_lineup_locked": {
+          "name": "away_lineup_locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "home_locked_def": {
+          "name": "home_locked_def",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_locked_mid": {
+          "name": "home_locked_mid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_locked_att": {
+          "name": "home_locked_att",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_def": {
+          "name": "away_locked_def",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_mid": {
+          "name": "away_locked_mid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_att": {
+          "name": "away_locked_att",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "match_state": {
+          "name": "match_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "current_third": {
+          "name": "current_third",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "home_ready_for_next_third": {
+          "name": "home_ready_for_next_third",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "away_ready_for_next_third": {
+          "name": "away_ready_for_next_third",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "partial_result": {
+          "name": "partial_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_score": {
+          "name": "home_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_score": {
+          "name": "away_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_third_points": {
+          "name": "home_third_points",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_third_points": {
+          "name": "away_third_points",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "winner_participant_id": {
+          "name": "winner_participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_cpu_formation_index": {
+          "name": "home_cpu_formation_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_cpu_formation_index": {
+          "name": "away_cpu_formation_index",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "continental_fixtures_away_continental_cpu_lineup_id_fkey": {
+          "name": "continental_fixtures_away_continental_cpu_lineup_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_cpu_lineups",
+          "columnsFrom": [
+            "away_continental_cpu_lineup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "continental_fixtures_away_participant_id_fkey": {
+          "name": "continental_fixtures_away_participant_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_participants",
+          "columnsFrom": [
+            "away_participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "continental_fixtures_home_continental_cpu_lineup_id_fkey": {
+          "name": "continental_fixtures_home_continental_cpu_lineup_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_cpu_lineups",
+          "columnsFrom": [
+            "home_continental_cpu_lineup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "continental_fixtures_home_participant_id_fkey": {
+          "name": "continental_fixtures_home_participant_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_participants",
+          "columnsFrom": [
+            "home_participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "continental_fixtures_tournament_id_fkey": {
+          "name": "continental_fixtures_tournament_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_tournaments",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "continental_fixtures_winner_participant_id_fkey": {
+          "name": "continental_fixtures_winner_participant_id_fkey",
+          "tableFrom": "continental_fixtures",
+          "tableTo": "continental_participants",
+          "columnsFrom": [
+            "winner_participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "continental_fixtures_tournament_id_round_match_index_key": {
+          "name": "continental_fixtures_tournament_id_round_match_index_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tournament_id",
+            "round",
+            "match_index"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "continental_fixtures_away_cpu_formation_index_check": {
+          "name": "continental_fixtures_away_cpu_formation_index_check",
+          "value": "(away_cpu_formation_index IS NULL) OR ((away_cpu_formation_index >= 0) AND (away_cpu_formation_index <= 2))"
+        },
+        "continental_fixtures_check": {
+          "name": "continental_fixtures_check",
+          "value": "home_participant_id <> away_participant_id"
+        },
+        "continental_fixtures_home_cpu_formation_index_check": {
+          "name": "continental_fixtures_home_cpu_formation_index_check",
+          "value": "(home_cpu_formation_index IS NULL) OR ((home_cpu_formation_index >= 0) AND (home_cpu_formation_index <= 2))"
+        },
+        "continental_fixtures_match_index_check": {
+          "name": "continental_fixtures_match_index_check",
+          "value": "match_index >= 0"
+        },
+        "continental_fixtures_match_state_check": {
+          "name": "continental_fixtures_match_state_check",
+          "value": "match_state = ANY (ARRAY['scheduled'::text, 'in_progress'::text, 'completed'::text])"
+        },
+        "continental_fixtures_round_check": {
+          "name": "continental_fixtures_round_check",
+          "value": "round = ANY (ARRAY[32, 16, 8, 4, 2, 1])"
+        },
+        "continental_fixtures_status_check": {
+          "name": "continental_fixtures_status_check",
+          "value": "status = ANY (ARRAY['scheduled'::text, 'completed'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.continental_participants": {
+      "name": "continental_participants",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tournament_id": {
+          "name": "tournament_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "continental_cpu_team_id": {
+          "name": "continental_cpu_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bracket_seed": {
+          "name": "bracket_seed",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "eliminated_round": {
+          "name": "eliminated_round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "cpu_strength_tier": {
+          "name": "cpu_strength_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "continental_participants_club_id_fkey": {
+          "name": "continental_participants_club_id_fkey",
+          "tableFrom": "continental_participants",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "continental_participants_continental_cpu_team_id_fkey": {
+          "name": "continental_participants_continental_cpu_team_id_fkey",
+          "tableFrom": "continental_participants",
+          "tableTo": "continental_cpu_teams",
+          "columnsFrom": [
+            "continental_cpu_team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "continental_participants_tournament_id_fkey": {
+          "name": "continental_participants_tournament_id_fkey",
+          "tableFrom": "continental_participants",
+          "tableTo": "continental_tournaments",
+          "columnsFrom": [
+            "tournament_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "continental_participants_tournament_id_club_id_key": {
+          "name": "continental_participants_tournament_id_club_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tournament_id",
+            "club_id"
+          ]
+        },
+        "continental_participants_tournament_id_continental_cpu_team_key": {
+          "name": "continental_participants_tournament_id_continental_cpu_team_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tournament_id",
+            "continental_cpu_team_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "continental_participants_check": {
+          "name": "continental_participants_check",
+          "value": "((kind = 'human'::text) AND (club_id IS NOT NULL) AND (continental_cpu_team_id IS NULL)) OR ((kind = 'cpu'::text) AND (continental_cpu_team_id IS NOT NULL) AND (club_id IS NULL))"
+        },
+        "continental_participants_cpu_strength_tier_check": {
+          "name": "continental_participants_cpu_strength_tier_check",
+          "value": "(cpu_strength_tier IS NULL) OR (cpu_strength_tier = ANY (ARRAY['underdog'::text, 'schwer'::text, 'sehr_schwer'::text, 'elite'::text]))"
+        },
+        "continental_participants_kind_check": {
+          "name": "continental_participants_kind_check",
+          "value": "kind = ANY (ARRAY['human'::text, 'cpu'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.continental_tournaments": {
+      "name": "continental_tournaments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'setup'"
+        },
+        "bracket_size": {
+          "name": "bracket_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 32
+        },
+        "prize_amount": {
+          "name": "prize_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 100000000
+        },
+        "winner_club_id": {
+          "name": "winner_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "current_round": {
+          "name": "current_round",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 32
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "continental_tournaments_game_id_fkey": {
+          "name": "continental_tournaments_game_id_fkey",
+          "tableFrom": "continental_tournaments",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "continental_tournaments_winner_club_id_fkey": {
+          "name": "continental_tournaments_winner_club_id_fkey",
+          "tableFrom": "continental_tournaments",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "winner_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "continental_tournaments_game_id_season_number_key": {
+          "name": "continental_tournaments_game_id_season_number_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "season_number"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "continental_tournaments_status_check": {
+          "name": "continental_tournaments_status_check",
+          "value": "status = ANY (ARRAY['setup'::text, 'in_progress'::text, 'completed'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cpu_lineups": {
+      "name": "cpu_lineups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "cpu_team_id": {
+          "name": "cpu_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "def_stars": {
+          "name": "def_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mid_stars": {
+          "name": "mid_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "att_stars": {
+          "name": "att_stars",
+          "type": "numeric(4, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "cpu_lineups_cpu_team_id_fkey": {
+          "name": "cpu_lineups_cpu_team_id_fkey",
+          "tableFrom": "cpu_lineups",
+          "tableTo": "cpu_teams",
+          "columnsFrom": [
+            "cpu_team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cpu_lineups_cpu_team_id_sort_order_key": {
+          "name": "cpu_lineups_cpu_team_id_sort_order_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "cpu_team_id",
+            "sort_order"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "cpu_lineups_att_stars_check": {
+          "name": "cpu_lineups_att_stars_check",
+          "value": "att_stars >= (0)::numeric"
+        },
+        "cpu_lineups_def_stars_check": {
+          "name": "cpu_lineups_def_stars_check",
+          "value": "def_stars >= (0)::numeric"
+        },
+        "cpu_lineups_mid_stars_check": {
+          "name": "cpu_lineups_mid_stars_check",
+          "value": "mid_stars >= (0)::numeric"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.cpu_teams": {
+      "name": "cpu_teams",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "color": {
+          "name": "color",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'#52525b'"
+        },
+        "active": {
+          "name": "active",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "strength_tier": {
+          "name": "strength_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'schwach'"
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "cpu_teams_content_key_key": {
+          "name": "cpu_teams_content_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "content_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "cpu_teams_strength_tier_check": {
+          "name": "cpu_teams_strength_tier_check",
+          "value": "strength_tier = ANY (ARRAY['stark'::text, 'mittel'::text, 'schwach'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.draft_rounds": {
+      "name": "draft_rounds",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "round_index": {
+          "name": "round_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "board_player_ids": {
+          "name": "board_player_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pick_order_club_ids": {
+          "name": "pick_order_club_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "picks": {
+          "name": "picks",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "completed": {
+          "name": "completed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "draft_rounds_game_completed_round_idx": {
+          "name": "draft_rounds_game_completed_round_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "completed",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "round_index",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "draft_rounds_game_id_fkey": {
+          "name": "draft_rounds_game_id_fkey",
+          "tableFrom": "draft_rounds",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "draft_rounds_game_id_round_index_key": {
+          "name": "draft_rounds_game_id_round_index_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "round_index"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.fixtures": {
+      "name": "fixtures",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "matchday": {
+          "name": "matchday",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_participant_id": {
+          "name": "home_participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "away_participant_id": {
+          "name": "away_participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "home_cpu_lineup_id": {
+          "name": "home_cpu_lineup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_cpu_lineup_id": {
+          "name": "away_cpu_lineup_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_lineup_locked": {
+          "name": "home_lineup_locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "away_lineup_locked": {
+          "name": "away_lineup_locked",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "home_locked_def": {
+          "name": "home_locked_def",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_locked_mid": {
+          "name": "home_locked_mid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_locked_att": {
+          "name": "home_locked_att",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_def": {
+          "name": "away_locked_def",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_mid": {
+          "name": "away_locked_mid",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_locked_att": {
+          "name": "away_locked_att",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "match_state": {
+          "name": "match_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'scheduled'"
+        },
+        "current_third": {
+          "name": "current_third",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "home_ready_for_next_third": {
+          "name": "home_ready_for_next_third",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "away_ready_for_next_third": {
+          "name": "away_ready_for_next_third",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "partial_result": {
+          "name": "partial_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_score": {
+          "name": "home_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_score": {
+          "name": "away_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "home_third_points": {
+          "name": "home_third_points",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "away_third_points": {
+          "name": "away_third_points",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "result": {
+          "name": "result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "derby_day": {
+          "name": "derby_day",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "retro_win_used": {
+          "name": "retro_win_used",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "retro_win_result": {
+          "name": "retro_win_result",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "fixtures_game_season_matchday_idx": {
+          "name": "fixtures_game_season_matchday_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "matchday",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fixtures_away_cpu_lineup_id_fkey": {
+          "name": "fixtures_away_cpu_lineup_id_fkey",
+          "tableFrom": "fixtures",
+          "tableTo": "cpu_lineups",
+          "columnsFrom": [
+            "away_cpu_lineup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fixtures_away_participant_id_fkey": {
+          "name": "fixtures_away_participant_id_fkey",
+          "tableFrom": "fixtures",
+          "tableTo": "season_participants",
+          "columnsFrom": [
+            "away_participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fixtures_game_id_fkey": {
+          "name": "fixtures_game_id_fkey",
+          "tableFrom": "fixtures",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "fixtures_home_cpu_lineup_id_fkey": {
+          "name": "fixtures_home_cpu_lineup_id_fkey",
+          "tableFrom": "fixtures",
+          "tableTo": "cpu_lineups",
+          "columnsFrom": [
+            "home_cpu_lineup_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "fixtures_home_participant_id_fkey": {
+          "name": "fixtures_home_participant_id_fkey",
+          "tableFrom": "fixtures",
+          "tableTo": "season_participants",
+          "columnsFrom": [
+            "home_participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "fixtures_game_id_season_number_matchday_home_participant_id_key": {
+          "name": "fixtures_game_id_season_number_matchday_home_participant_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "season_number",
+            "matchday",
+            "home_participant_id",
+            "away_participant_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "fixtures_check": {
+          "name": "fixtures_check",
+          "value": "home_participant_id <> away_participant_id"
+        },
+        "fixtures_match_state_check": {
+          "name": "fixtures_match_state_check",
+          "value": "match_state = ANY (ARRAY['scheduled'::text, 'in_progress'::text, 'completed'::text])"
+        },
+        "fixtures_matchday_check": {
+          "name": "fixtures_matchday_check",
+          "value": "matchday > 0"
+        },
+        "fixtures_status_check": {
+          "name": "fixtures_status_check",
+          "value": "status = ANY (ARRAY['scheduled'::text, 'completed'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.game_changer_cards": {
+      "name": "game_changer_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'secret_weapon'"
+        },
+        "timing": {
+          "name": "timing",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'after_match'"
+        },
+        "draw_weight": {
+          "name": "draw_weight",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "play_window": {
+          "name": "play_window",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "effects": {
+          "name": "effects",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "card_visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'private'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "game_changer_cards_content_key_key": {
+          "name": "game_changer_cards_content_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "content_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "game_changer_cards_category_check": {
+          "name": "game_changer_cards_category_check",
+          "value": "category = ANY (ARRAY['good_news'::text, 'bad_news'::text, 'secret_weapon'::text])"
+        },
+        "game_changer_cards_play_window_check": {
+          "name": "game_changer_cards_play_window_check",
+          "value": "play_window = ANY (ARRAY['before_match'::text, 'during_match'::text, 'after_match'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.game_events": {
+      "name": "game_events",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seq": {
+          "name": "seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_clerk_user_id": {
+          "name": "actor_clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "game_events_game_created_at_idx": {
+          "name": "game_events_game_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "game_events_game_seq_desc_idx": {
+          "name": "game_events_game_seq_desc_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "game_events_game_seq_idx": {
+          "name": "game_events_game_seq_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "seq",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "game_events_game_id_fkey": {
+          "name": "game_events_game_id_fkey",
+          "tableFrom": "game_events",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "game_events_game_id_seq_key": {
+          "name": "game_events_game_id_seq_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "seq"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.game_members": {
+      "name": "game_members",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "clerk_user_id": {
+          "name": "clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_host": {
+          "name": "is_host",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "phase_done": {
+          "name": "phase_done",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "phase_done_at": {
+          "name": "phase_done_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "game_members_game_joined_at_idx": {
+          "name": "game_members_game_joined_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "joined_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "game_members_game_id_fkey": {
+          "name": "game_members_game_id_fkey",
+          "tableFrom": "game_members",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "game_members_game_id_clerk_user_id_key": {
+          "name": "game_members_game_id_clerk_user_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "clerk_user_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.game_saves": {
+      "name": "game_saves",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "saved_by_clerk_user_id": {
+          "name": "saved_by_clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "save_name": {
+          "name": "save_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "save_version": {
+          "name": "save_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phase": {
+          "name": "phase",
+          "type": "game_phase",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "snapshot": {
+          "name": "snapshot",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "game_saves_game_id_fkey": {
+          "name": "game_saves_game_id_fkey",
+          "tableFrom": "game_saves",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "game_saves_game_id_save_version_key": {
+          "name": "game_saves_game_id_save_version_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "save_version"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "game_saves_save_version_check": {
+          "name": "game_saves_save_version_check",
+          "value": "save_version > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.games": {
+      "name": "games",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "room_code": {
+          "name": "room_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phase": {
+          "name": "phase",
+          "type": "game_phase",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'lobby'"
+        },
+        "settings": {
+          "name": "settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{\"season_number\":1,\"squad_max_size\":23,\"starting_money\":120000000,\"max_draft_stars\":3,\"squad_draft_size\":16,\"archetypes_enabled\":true,\"sponsoring_enabled\":true}'::jsonb"
+        },
+        "host_clerk_user_id": {
+          "name": "host_clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_turn_club_id": {
+          "name": "current_turn_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "save_name": {
+          "name": "save_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'Superclub Spielstand'"
+        },
+        "save_status": {
+          "name": "save_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "save_version": {
+          "name": "save_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "live_seq": {
+          "name": "live_seq",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "last_saved_at": {
+          "name": "last_saved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_saved_by_clerk_user_id": {
+          "name": "last_saved_by_clerk_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "games_current_turn_club_id_fkey": {
+          "name": "games_current_turn_club_id_fkey",
+          "tableFrom": "games",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "current_turn_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "games_room_code_key": {
+          "name": "games_room_code_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "room_code"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "games_save_status_check": {
+          "name": "games_save_status_check",
+          "value": "save_status = ANY (ARRAY['active'::text, 'paused'::text, 'completed'::text])"
+        },
+        "games_save_version_check": {
+          "name": "games_save_version_check",
+          "value": "save_version > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.investments": {
+      "name": "investments",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cost": {
+          "name": "cost",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "investments_club_season_created_at_idx": {
+          "name": "investments_club_season_created_at_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "investments_one_department_per_offseason": {
+          "name": "investments_one_department_per_offseason",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "action",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "investments_club_id_fkey": {
+          "name": "investments_club_id_fkey",
+          "tableFrom": "investments",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "investments_game_id_fkey": {
+          "name": "investments_game_id_fkey",
+          "tableFrom": "investments",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "investments_action_check": {
+          "name": "investments_action_check",
+          "value": "action = ANY (ARRAY['training'::text, 'scouting'::text, 'stadium'::text, 'staff'::text, 'medical'::text, 'analytics'::text, 'youth_academy'::text, 'construction_yard'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.match_news": {
+      "name": "match_news",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fixture_id": {
+          "name": "fixture_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "headline": {
+          "name": "headline",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "detail": {
+          "name": "detail",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "club_game_changer_id": {
+          "name": "club_game_changer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "match_news_game_created_at_idx": {
+          "name": "match_news_game_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "match_news_game_fixture_created_at_idx": {
+          "name": "match_news_game_fixture_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "fixture_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "match_news_club_game_changer_id_fkey": {
+          "name": "match_news_club_game_changer_id_fkey",
+          "tableFrom": "match_news",
+          "tableTo": "club_game_changers",
+          "columnsFrom": [
+            "club_game_changer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "match_news_club_id_fkey": {
+          "name": "match_news_club_id_fkey",
+          "tableFrom": "match_news",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "match_news_fixture_id_fkey": {
+          "name": "match_news_fixture_id_fkey",
+          "tableFrom": "match_news",
+          "tableTo": "fixtures",
+          "columnsFrom": [
+            "fixture_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "match_news_game_id_fkey": {
+          "name": "match_news_game_id_fkey",
+          "tableFrom": "match_news",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "match_news_category_check": {
+          "name": "match_news_category_check",
+          "value": "category = ANY (ARRAY['good_news'::text, 'bad_news'::text, 'secret_weapon'::text, 'injury'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.players": {
+      "name": "players",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "player_position",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attacker_archetype": {
+          "name": "attacker_archetype",
+          "type": "player_archetype",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "defender_archetype": {
+          "name": "defender_archetype",
+          "type": "player_archetype",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "nationality": {
+          "name": "nationality",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "age": {
+          "name": "age",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "age_group": {
+          "name": "age_group",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'prime'"
+        },
+        "eligible_positions": {
+          "name": "eligible_positions",
+          "type": "player_position[]",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "base_stars": {
+          "name": "base_stars",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "potential_stars": {
+          "name": "potential_stars",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "skill_max": {
+          "name": "skill_max",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 5
+        },
+        "veteran_fallback": {
+          "name": "veteran_fallback",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "chemistry": {
+          "name": "chemistry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'none'"
+        },
+        "chemistry_left": {
+          "name": "chemistry_left",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "chemistry_right": {
+          "name": "chemistry_right",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "chemistry_symbol": {
+          "name": "chemistry_symbol",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'star'"
+        },
+        "scouting_price": {
+          "name": "scouting_price",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "minimum_bid": {
+          "name": "minimum_bid",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "region": {
+          "name": "region",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'generic'"
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "card_visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'private'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "card_tier": {
+          "name": "card_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'standard'"
+        },
+        "card_theme": {
+          "name": "card_theme",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "players_content_key_key": {
+          "name": "players_content_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "content_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "players_age_check": {
+          "name": "players_age_check",
+          "value": "(age IS NULL) OR (age > 0)"
+        },
+        "players_age_group_check": {
+          "name": "players_age_group_check",
+          "value": "age_group = ANY (ARRAY['talent'::text, 'prime'::text, 'veteran'::text])"
+        },
+        "players_base_stars_check": {
+          "name": "players_base_stars_check",
+          "value": "base_stars >= (0)::numeric"
+        },
+        "players_card_tier_check": {
+          "name": "players_card_tier_check",
+          "value": "card_tier = ANY (ARRAY['standard'::text, 'rare'::text, 'epic'::text, 'legend'::text, 'veteran'::text])"
+        },
+        "players_chemistry_check": {
+          "name": "players_chemistry_check",
+          "value": "chemistry = ANY (ARRAY['none'::text, 'left'::text, 'right'::text, 'both'::text])"
+        },
+        "players_chemistry_left_check": {
+          "name": "players_chemistry_left_check",
+          "value": "chemistry_left = ANY (ARRAY[true, false])"
+        },
+        "players_chemistry_right_check": {
+          "name": "players_chemistry_right_check",
+          "value": "chemistry_right = ANY (ARRAY[true, false])"
+        },
+        "players_chemistry_symbol_check": {
+          "name": "players_chemistry_symbol_check",
+          "value": "chemistry_symbol = ANY (ARRAY['star'::text, 'dot'::text, 'link'::text])"
+        },
+        "players_potential_stars_check": {
+          "name": "players_potential_stars_check",
+          "value": "potential_stars >= (0)::numeric"
+        },
+        "players_skill_max_check": {
+          "name": "players_skill_max_check",
+          "value": "skill_max > (0)::numeric"
+        },
+        "players_veteran_fallback_check": {
+          "name": "players_veteran_fallback_check",
+          "value": "(veteran_fallback IS NULL) OR (veteran_fallback >= (0)::numeric)"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.poach_requests": {
+      "name": "poach_requests",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_club_id": {
+          "name": "from_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_club_id": {
+          "name": "to_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_club_player_id": {
+          "name": "target_club_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_player_id": {
+          "name": "target_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cash_amount": {
+          "name": "cash_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "poach_requests_game_season_idx": {
+          "name": "poach_requests_game_season_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "poach_requests_open_buyer_target_unique": {
+          "name": "poach_requests_open_buyer_target_unique",
+          "columns": [
+            {
+              "expression": "from_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_club_player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = 'open'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "poach_requests_season_pair_unique": {
+          "name": "poach_requests_season_pair_unique",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "from_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "to_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = ANY (ARRAY['open'::text, 'accepted'::text, 'declined'::text]))",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "poach_requests_to_club_season_idx": {
+          "name": "poach_requests_to_club_season_idx",
+          "columns": [
+            {
+              "expression": "to_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "poach_requests_from_club_id_fkey": {
+          "name": "poach_requests_from_club_id_fkey",
+          "tableFrom": "poach_requests",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "from_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "poach_requests_game_id_fkey": {
+          "name": "poach_requests_game_id_fkey",
+          "tableFrom": "poach_requests",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "poach_requests_target_club_player_id_fkey": {
+          "name": "poach_requests_target_club_player_id_fkey",
+          "tableFrom": "poach_requests",
+          "tableTo": "club_players",
+          "columnsFrom": [
+            "target_club_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "poach_requests_target_player_id_fkey": {
+          "name": "poach_requests_target_player_id_fkey",
+          "tableFrom": "poach_requests",
+          "tableTo": "players",
+          "columnsFrom": [
+            "target_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "poach_requests_to_club_id_fkey": {
+          "name": "poach_requests_to_club_id_fkey",
+          "tableFrom": "poach_requests",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "to_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "poach_requests_cash_amount_check": {
+          "name": "poach_requests_cash_amount_check",
+          "value": "cash_amount >= 0"
+        },
+        "poach_requests_check": {
+          "name": "poach_requests_check",
+          "value": "from_club_id <> to_club_id"
+        },
+        "poach_requests_status_check": {
+          "name": "poach_requests_status_check",
+          "value": "status = ANY (ARRAY['open'::text, 'accepted'::text, 'declined'::text, 'cancelled'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.prestige_awards": {
+      "name": "prestige_awards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ref": {
+          "name": "ref",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "points": {
+          "name": "points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "prestige_awards_club_created_idx": {
+          "name": "prestige_awards_club_created_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "prestige_awards_game_club_idx": {
+          "name": "prestige_awards_game_club_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "prestige_awards_club_id_fkey": {
+          "name": "prestige_awards_club_id_fkey",
+          "tableFrom": "prestige_awards",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "prestige_awards_game_id_fkey": {
+          "name": "prestige_awards_game_id_fkey",
+          "tableFrom": "prestige_awards",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "prestige_awards_club_id_category_ref_key": {
+          "name": "prestige_awards_club_id_category_ref_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "club_id",
+            "category",
+            "ref"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "prestige_awards_points_check": {
+          "name": "prestige_awards_points_check",
+          "value": "points <> 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.scouting_draws": {
+      "name": "scouting_draws",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "pile_key": {
+          "name": "pile_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "draw_index": {
+          "name": "draw_index",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'drawn'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "scouting_draws_game_season_club_draw_idx": {
+          "name": "scouting_draws_game_season_club_draw_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "draw_index",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "scouting_draws_open_player_unique": {
+          "name": "scouting_draws_open_player_unique",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = 'drawn'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "scouting_draws_club_id_fkey": {
+          "name": "scouting_draws_club_id_fkey",
+          "tableFrom": "scouting_draws",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scouting_draws_game_id_fkey": {
+          "name": "scouting_draws_game_id_fkey",
+          "tableFrom": "scouting_draws",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "scouting_draws_player_id_fkey": {
+          "name": "scouting_draws_player_id_fkey",
+          "tableFrom": "scouting_draws",
+          "tableTo": "players",
+          "columnsFrom": [
+            "player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "scouting_draws_game_id_club_id_season_number_draw_index_key": {
+          "name": "scouting_draws_game_id_club_id_season_number_draw_index_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "club_id",
+            "season_number",
+            "draw_index"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "scouting_draws_draw_index_check": {
+          "name": "scouting_draws_draw_index_check",
+          "value": "draw_index >= 0"
+        },
+        "scouting_draws_pile_key_check": {
+          "name": "scouting_draws_pile_key_check",
+          "value": "pile_key = ANY (ARRAY['europe'::text, 'africa'::text, 'asia'::text, 'north_america'::text, 'south_america'::text, 'oceania'::text])"
+        },
+        "scouting_draws_status_check": {
+          "name": "scouting_draws_status_check",
+          "value": "status = ANY (ARRAY['drawn'::text, 'bought'::text, 'passed'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.season_participants": {
+      "name": "season_participants",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cpu_team_id": {
+          "name": "cpu_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "season_participants_club_id_fkey": {
+          "name": "season_participants_club_id_fkey",
+          "tableFrom": "season_participants",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "season_participants_cpu_team_id_fkey": {
+          "name": "season_participants_cpu_team_id_fkey",
+          "tableFrom": "season_participants",
+          "tableTo": "cpu_teams",
+          "columnsFrom": [
+            "cpu_team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "season_participants_game_id_fkey": {
+          "name": "season_participants_game_id_fkey",
+          "tableFrom": "season_participants",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "season_participants_game_id_season_number_club_id_key": {
+          "name": "season_participants_game_id_season_number_club_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "season_number",
+            "club_id"
+          ]
+        },
+        "season_participants_game_id_season_number_cpu_team_id_key": {
+          "name": "season_participants_game_id_season_number_cpu_team_id_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "game_id",
+            "season_number",
+            "cpu_team_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "season_participants_check": {
+          "name": "season_participants_check",
+          "value": "((kind = 'human'::text) AND (club_id IS NOT NULL) AND (cpu_team_id IS NULL)) OR ((kind = 'cpu'::text) AND (cpu_team_id IS NOT NULL) AND (club_id IS NULL))"
+        },
+        "season_participants_kind_check": {
+          "name": "season_participants_kind_check",
+          "value": "kind = ANY (ARRAY['human'::text, 'cpu'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.season_standings": {
+      "name": "season_standings",
+      "schema": "",
+      "columns": {
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "participant_id": {
+          "name": "participant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "played": {
+          "name": "played",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "wins": {
+          "name": "wins",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "draws": {
+          "name": "draws",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "losses": {
+          "name": "losses",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "match_points": {
+          "name": "match_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "manager_match_points": {
+          "name": "manager_match_points",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "third_points_for": {
+          "name": "third_points_for",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "third_points_against": {
+          "name": "third_points_against",
+          "type": "numeric(5, 1)",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fixture_points_for": {
+          "name": "fixture_points_for",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "fixture_points_against": {
+          "name": "fixture_points_against",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "rank": {
+          "name": "rank",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "season_standings_game_season_rank_idx": {
+          "name": "season_standings_game_season_rank_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "rank",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "season_standings_game_id_fkey": {
+          "name": "season_standings_game_id_fkey",
+          "tableFrom": "season_standings",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "season_standings_participant_id_fkey": {
+          "name": "season_standings_participant_id_fkey",
+          "tableFrom": "season_standings",
+          "tableTo": "season_participants",
+          "columnsFrom": [
+            "participant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "season_standings_pkey": {
+          "name": "season_standings_pkey",
+          "columns": [
+            "game_id",
+            "season_number",
+            "participant_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sponsor_deals": {
+      "name": "sponsor_deals",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "prestige_tier": {
+          "name": "prestige_tier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "task_description": {
+          "name": "task_description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "flavor_text": {
+          "name": "flavor_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "objective_type": {
+          "name": "objective_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "objective_config": {
+          "name": "objective_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "duration_seasons": {
+          "name": "duration_seasons",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reward_type": {
+          "name": "reward_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reward_config": {
+          "name": "reward_config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "sponsor_deals_duration_seasons_check": {
+          "name": "sponsor_deals_duration_seasons_check",
+          "value": "(duration_seasons >= 1) AND (duration_seasons <= 3)"
+        },
+        "sponsor_deals_prestige_tier_check": {
+          "name": "sponsor_deals_prestige_tier_check",
+          "value": "prestige_tier = ANY (ARRAY['newly_promoted'::text, 'established'::text, 'mid_table'::text, 'title_contender'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.staff_cards": {
+      "name": "staff_cards",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "content_key": {
+          "name": "content_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "price": {
+          "name": "price",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "effects": {
+          "name": "effects",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
+        "visibility": {
+          "name": "visibility",
+          "type": "card_visibility",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'private'"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "staff_cards_content_key_key": {
+          "name": "staff_cards_content_key_key",
+          "nullsNotDistinct": false,
+          "columns": [
+            "content_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.staff_offers": {
+      "name": "staff_offers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered_card_ids": {
+          "name": "offered_card_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chosen_card_id": {
+          "name": "chosen_card_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "staff_offers_club_season_status_idx": {
+          "name": "staff_offers_club_season_status_idx",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "staff_offers_open_per_club": {
+          "name": "staff_offers_open_per_club",
+          "columns": [
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = 'open'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "staff_offers_chosen_card_id_fkey": {
+          "name": "staff_offers_chosen_card_id_fkey",
+          "tableFrom": "staff_offers",
+          "tableTo": "staff_cards",
+          "columnsFrom": [
+            "chosen_card_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "staff_offers_club_id_fkey": {
+          "name": "staff_offers_club_id_fkey",
+          "tableFrom": "staff_offers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "staff_offers_game_id_fkey": {
+          "name": "staff_offers_game_id_fkey",
+          "tableFrom": "staff_offers",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "staff_offers_status_check": {
+          "name": "staff_offers_status_check",
+          "value": "status = ANY (ARRAY['open'::text, 'resolved'::text, 'declined'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.transactions": {
+      "name": "transactions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "club_id": {
+          "name": "club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "amount": {
+          "name": "amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "metadata": {
+          "name": "metadata",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "transactions_game_club_reason_created_at_idx": {
+          "name": "transactions_game_club_reason_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "reason",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transactions_metadata_gin_idx": {
+          "name": "transactions_metadata_gin_idx",
+          "columns": [
+            {
+              "expression": "metadata",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "jsonb_path_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "transactions_club_id_fkey": {
+          "name": "transactions_club_id_fkey",
+          "tableFrom": "transactions",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transactions_game_id_fkey": {
+          "name": "transactions_game_id_fkey",
+          "tableFrom": "transactions",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.transfer_offers": {
+      "name": "transfer_offers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "game_id": {
+          "name": "game_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "season_number": {
+          "name": "season_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "from_club_id": {
+          "name": "from_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "to_club_id": {
+          "name": "to_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "parent_offer_id": {
+          "name": "parent_offer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by_club_id": {
+          "name": "created_by_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "responder_club_id": {
+          "name": "responder_club_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "target_club_player_id": {
+          "name": "target_club_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_player_id": {
+          "name": "target_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "offered_club_player_id": {
+          "name": "offered_club_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "offered_player_id": {
+          "name": "offered_player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cash_amount": {
+          "name": "cash_amount",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "resolved_at": {
+          "name": "resolved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "transfer_offers_created_by_club_season_idx": {
+          "name": "transfer_offers_created_by_club_season_idx",
+          "columns": [
+            {
+              "expression": "created_by_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_from_club_season_idx": {
+          "name": "transfer_offers_from_club_season_idx",
+          "columns": [
+            {
+              "expression": "from_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_game_season_open_created_at_idx": {
+          "name": "transfer_offers_game_season_open_created_at_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "where": "(status = 'open'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_game_season_status_idx": {
+          "name": "transfer_offers_game_season_status_idx",
+          "columns": [
+            {
+              "expression": "game_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_open_buyer_target_unique": {
+          "name": "transfer_offers_open_buyer_target_unique",
+          "columns": [
+            {
+              "expression": "from_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_club_player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "(status = 'open'::text)",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_open_offered_player_unique": {
+          "name": "transfer_offers_open_offered_player_unique",
+          "columns": [
+            {
+              "expression": "offered_club_player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "((offered_club_player_id IS NOT NULL) AND (status = 'open'::text))",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_parent_offer_id_idx": {
+          "name": "transfer_offers_parent_offer_id_idx",
+          "columns": [
+            {
+              "expression": "parent_offer_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_responder_club_season_idx": {
+          "name": "transfer_offers_responder_club_season_idx",
+          "columns": [
+            {
+              "expression": "responder_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "transfer_offers_to_club_season_idx": {
+          "name": "transfer_offers_to_club_season_idx",
+          "columns": [
+            {
+              "expression": "to_club_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "season_number",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "transfer_offers_created_by_club_id_fkey": {
+          "name": "transfer_offers_created_by_club_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "created_by_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_from_club_id_fkey": {
+          "name": "transfer_offers_from_club_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "from_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_game_id_fkey": {
+          "name": "transfer_offers_game_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "games",
+          "columnsFrom": [
+            "game_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_offered_club_player_id_fkey": {
+          "name": "transfer_offers_offered_club_player_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "club_players",
+          "columnsFrom": [
+            "offered_club_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_offered_player_id_fkey": {
+          "name": "transfer_offers_offered_player_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "players",
+          "columnsFrom": [
+            "offered_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_parent_offer_id_fkey": {
+          "name": "transfer_offers_parent_offer_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "transfer_offers",
+          "columnsFrom": [
+            "parent_offer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_responder_club_id_fkey": {
+          "name": "transfer_offers_responder_club_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "responder_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_target_club_player_id_fkey": {
+          "name": "transfer_offers_target_club_player_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "club_players",
+          "columnsFrom": [
+            "target_club_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_target_player_id_fkey": {
+          "name": "transfer_offers_target_player_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "players",
+          "columnsFrom": [
+            "target_player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "transfer_offers_to_club_id_fkey": {
+          "name": "transfer_offers_to_club_id_fkey",
+          "tableFrom": "transfer_offers",
+          "tableTo": "clubs",
+          "columnsFrom": [
+            "to_club_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "transfer_offers_cash_amount_check": {
+          "name": "transfer_offers_cash_amount_check",
+          "value": "cash_amount >= 0"
+        },
+        "transfer_offers_check": {
+          "name": "transfer_offers_check",
+          "value": "from_club_id <> to_club_id"
+        },
+        "transfer_offers_check1": {
+          "name": "transfer_offers_check1",
+          "value": "((offered_club_player_id IS NULL) AND (offered_player_id IS NULL)) OR ((offered_club_player_id IS NOT NULL) AND (offered_player_id IS NOT NULL))"
+        },
+        "transfer_offers_status_check": {
+          "name": "transfer_offers_status_check",
+          "value": "status = ANY (ARRAY['open'::text, 'accepted'::text, 'declined'::text, 'cancelled'::text, 'countered'::text, 'expired'::text])"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {
+    "public.auction_status": {
+      "name": "auction_status",
+      "schema": "public",
+      "values": [
+        "scheduled",
+        "open",
+        "resolving",
+        "resolved",
+        "passed"
+      ]
+    },
+    "public.card_visibility": {
+      "name": "card_visibility",
+      "schema": "public",
+      "values": [
+        "private",
+        "room",
+        "public"
+      ]
+    },
+    "public.formation": {
+      "name": "formation",
+      "schema": "public",
+      "values": [
+        "3-3-4",
+        "3-4-3",
+        "3-5-2",
+        "4-3-3",
+        "4-4-2",
+        "5-3-2"
+      ]
+    },
+    "public.game_phase": {
+      "name": "game_phase",
+      "schema": "public",
+      "values": [
+        "lobby",
+        "draft",
+        "offseason_finance",
+        "offseason_training",
+        "offseason_scouting",
+        "offseason_investments",
+        "off_season",
+        "deadline_day",
+        "prematch",
+        "match",
+        "season",
+        "season_end",
+        "champions_league",
+        "completed"
+      ]
+    },
+    "public.lineup_zone": {
+      "name": "lineup_zone",
+      "schema": "public",
+      "values": [
+        "bench",
+        "GK",
+        "DEF",
+        "MID",
+        "ATT"
+      ]
+    },
+    "public.match_status": {
+      "name": "match_status",
+      "schema": "public",
+      "values": [
+        "scheduled",
+        "lineup_lock",
+        "resolving",
+        "completed"
+      ]
+    },
+    "public.player_archetype": {
+      "name": "player_archetype",
+      "schema": "public",
+      "values": [
+        "alpha",
+        "beta",
+        "gamma"
+      ]
+    },
+    "public.player_position": {
+      "name": "player_position",
+      "schema": "public",
+      "values": [
+        "GK",
+        "DEF",
+        "MID",
+        "ATT",
+        "UTIL"
+      ]
+    }
+  },
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

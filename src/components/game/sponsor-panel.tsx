@@ -46,7 +46,6 @@ function sponsorStatusTone(status: string): "green" | "amber" | "red" | "neutral
 }
 
 export function SponsorPanel({
-  ownClub,
   overview,
   snapshot,
 }: {

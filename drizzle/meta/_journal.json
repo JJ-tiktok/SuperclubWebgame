@@ -29,6 +29,13 @@
       "when": 1797686288168,
       "tag": "0003_club_skill_max_bonus",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797687106826,
+      "tag": "0004_staff_heals_per_matchday",
+      "breakpoints": true
     }
   ]
 }

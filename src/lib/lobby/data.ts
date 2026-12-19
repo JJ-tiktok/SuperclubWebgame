@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { getContinentalLineupStars, type ContinentalCpuTier } from "@/lib/lobby/continental-cup";
 import { normalizeRoomCode } from "./rules";
 import { DRAFT_PLAYER_COLUMNS } from "./draft";
+import { getStaffHealsPerMatchday, getStaffHealsRemaining, getStaffHealWindow } from "./staff-heals";
 import { collectPendingGameChangerChoices, mergeCarriedSecretWeapons } from "@/lib/lobby/club-game-changers";
 import { buildNextMatchZoneBoostsByClubId } from "@/lib/game/game-changer-effects";
 import { buildLastPlaceBonusSnapshot, isOffseasonCardChoicePayload } from "@/lib/lobby/last-place-bonus";
@@ -53,7 +54,7 @@ import type {
   HallOfFameSnapshot,
   PrestigeSnapshot,
 } from "./types";
-import { calculateManagerScore, calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getPlacementReward, getStadiumIncome, getTrainingCapacity } from "@/lib/game/rules";
+import { calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getPlacementReward, getStadiumIncome, getTrainingCapacity } from "@/lib/game/rules";
 import { getDeadlineAuctionCount } from "@/lib/lobby/deadline";
 import {
   computeOffseasonScoutingBaseCapacity,
@@ -117,7 +118,7 @@ const CLUB_COLUMNS = [
   "stadium_level_cap", "stadium_level_cap_until_season", "scouting_level", "training_level",
   "offseason_scouting_capacity", "offseason_training_capacity", "supercup_cards", "captain_boost_rank", "is_ready",
   "image_url", "created_at", "captain_club_player_id", "medical_center_level", "analytics_hub_level",
-  "youth_academy_level", "construction_yard_built", "medical_heals_used_season", "nlz_archetype_respecs_used_season",
+  "youth_academy_level", "construction_yard_built", "medical_heals_used_season", "staff_heals_window", "staff_heals_used", "nlz_archetype_respecs_used_season",
   "squad_stars", "squad_size", "prestige_points", "continental_wins", "philosophy_id", "philosophy_fulfilled",
   "prestige_state", "attractiveness_stars",
 ] as const;
@@ -1611,6 +1612,18 @@ async function getClubOverviewSnapshot(
       ? loadClubGameChangerSnapshots(db, and(eq(t.clubGameChangers.club_id, clubId), eq(t.clubGameChangers.status, "pending")), 20)
       : [],
   ]);
+  const staffHealsPerMatchday = getStaffHealsPerMatchday(
+    staffRows.flatMap((s) => (s.card?.effects ?? []) as Array<{ type: string; perMatchday?: unknown }>),
+  );
+  const staffHealsRemaining =
+    staffHealsPerMatchday > 0
+      ? getStaffHealsRemaining(
+          staffHealsPerMatchday,
+          club.staff_heals_window,
+          club.staff_heals_used,
+          await getStaffHealWindow(db, game.id, seasonNumber),
+        )
+      : 0;
 
   let gameChangerRowsFinal: ClubGameChangerSnapshot[] = gameChangerRows;
   if (profile.loadGameChangers && seasonNumber > 1 && carriedSecretWeaponRows.length > 0) {
@@ -1727,6 +1740,7 @@ async function getClubOverviewSnapshot(
       club.medical_center_level ?? 0,
       club.medical_heals_used_season ?? 0,
     ),
+    staff_heals_remaining: staffHealsRemaining,
     nlz_archetype_respec_available:
       (club.youth_academy_level ?? 0) >= 2 && (club.nlz_archetype_respecs_used_season ?? 0) < 1,
     last_place_bonus: buildLastPlaceBonusSnapshot(club.prestige_state, seasonNumber, pendingOffseasonCardChoice),

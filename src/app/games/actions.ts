@@ -58,13 +58,6 @@ import {
   type ScoutingResult,
 } from "@/lib/lobby/scouting-server";
 import {
-  buildPendingChoice,
-  effectToPendingScope,
-  type ImmediateContext,
-  type InjuryCandidate,
-  type PendingChoice,
-} from "@/lib/game/game-changer-effects";
-import {
   normalizeTransferCashAmount,
 } from "@/lib/lobby/transfers";
 import { emitGameEvent } from "@/lib/lobby/emit-game-event";

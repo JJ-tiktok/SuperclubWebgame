@@ -48,7 +48,7 @@ describe("injury heal club scope policy", () => {
     const healedClubIds = getFixtureParticipantClubIds({
       home: { club_id: clubA },
       away: { club_id: null },
-    }).filter((clubId) => isInjuryExpiredAfterMatchday(injuredUntil, completedMatchday));
+    }).filter(() => isInjuryExpiredAfterMatchday(injuredUntil, completedMatchday));
 
     assert.ok(healedClubIds.includes(clubA));
     assert.equal(healedClubIds.includes(clubB), false);
@@ -62,7 +62,7 @@ describe("injury heal club scope policy", () => {
     const healedClubIds = getFixtureParticipantClubIds({
       home: { club_id: clubB },
       away: { club_id: "club-cpu-opponent" },
-    }).filter((clubId) => isInjuryExpiredAfterMatchday(injuredUntil, completedMatchday));
+    }).filter(() => isInjuryExpiredAfterMatchday(injuredUntil, completedMatchday));
 
     assert.deepEqual(healedClubIds, [clubB, "club-cpu-opponent"]);
   });

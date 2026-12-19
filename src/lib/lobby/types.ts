@@ -86,6 +86,8 @@ export type LobbyClub = {
   youth_academy_level?: number;
   construction_yard_built?: boolean;
   medical_heals_used_season?: number;
+  staff_heals_window?: string | null;
+  staff_heals_used?: number;
   nlz_archetype_respecs_used_season?: number;
   offseason_scouting_capacity?: number | null;
   offseason_training_capacity?: number | null;
@@ -520,6 +522,8 @@ export type ClubOverviewSnapshot = {
   sponsor_prestige_tier: string;
   sponsor_prestige_label: string;
   medical_heals_remaining?: number;
+  /** Mira heals left until the next matchday is played. */
+  staff_heals_remaining?: number;
   nlz_archetype_respec_available?: boolean;
   last_place_bonus?: LastPlaceBonusSnapshot | null;
 };

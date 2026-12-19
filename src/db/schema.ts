@@ -928,6 +928,8 @@ export const clubs = pgTable("clubs", {
 	youth_academy_level: integer().default(0).notNull(),
 	construction_yard_built: boolean().default(false).notNull(),
 	medical_heals_used_season: integer().default(0).notNull(),
+	staff_heals_window: text(),
+	staff_heals_used: integer().default(0).notNull(),
 	nlz_archetype_respecs_used_season: integer().default(0).notNull(),
 	prestige_points: integer().default(0).notNull(),
 	continental_wins: integer().default(0).notNull(),
@@ -1072,7 +1074,7 @@ export const sponsorDeals = pgTable("sponsor_deals", {
 	reward_type: text().notNull(),
 	reward_config: jsonb().default({}).notNull(),
 	sort_order: integer().default(0).notNull(),
-}, (table) => [
+}, () => [
 	check("sponsor_deals_duration_seasons_check", sql`(duration_seasons >= 1) AND (duration_seasons <= 3)`),
 	check("sponsor_deals_prestige_tier_check", sql`prestige_tier = ANY (ARRAY['newly_promoted'::text, 'established'::text, 'mid_table'::text, 'title_contender'::text])`),
 ]);

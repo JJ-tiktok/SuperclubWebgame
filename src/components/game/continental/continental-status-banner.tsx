@@ -25,7 +25,6 @@ const PRIZE_MILESTONES = [
 export function ContinentalStatusBanner({
   continental,
   isHost,
-  ownClub,
   ownParticipant,
   snapshot,
 }: {

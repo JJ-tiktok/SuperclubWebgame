@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import { resolveGameChangerChoiceAction } from "@/app/games/actions/game-changers";
 import { Button } from "@/components/ui/button";
 import { getCategoryStyle } from "@/lib/game/game-changer-ui";

@@ -2,7 +2,6 @@
 
 import { UserButton } from "@clerk/nextjs";
 import {
-  ArrowDownRight,
   ArrowLeft,
   ArrowLeftRight,
   ArrowUpRight,
@@ -181,7 +180,7 @@ import { getPhaseLabel, isFinalSeason, isInvestmentPhase } from "@/lib/lobby/pha
 import { isQualifiedTransferProfit } from "@/lib/lobby/prestige";
 import { buildSeasonEndSummaryModel } from "@/lib/lobby/season-end-summary";
 import { isClubStatusOverrideActive, resolveEffectiveClubStatus, resolvePoachAttractivenessStars } from "@/lib/lobby/club-status";
-import { getManagerScoreBand, getPlacementReward, getScoutingCapacity, getStadiumIncome, getTrainingCapacity, MAX_SQUAD_SIZE } from "@/lib/game/rules";
+import { getScoutingCapacity, getStadiumIncome, getTrainingCapacity, MAX_SQUAD_SIZE } from "@/lib/game/rules";
 import { CPU_TIER_LABEL } from "@/lib/lobby/cpu-teams";
 import { canStartLobby } from "@/lib/lobby/rules";
 import {
@@ -227,7 +226,7 @@ import type {
   TransferOfferSnapshot,
 } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
-import { getPositionLabel, type PlayerCardData, type PlayerCardPosition } from "@/types/player-card";
+import { getPositionLabel, type PlayerCardPosition } from "@/types/player-card";
 
 type GameDashboardProps = {
   activeView?: string;
@@ -628,7 +627,7 @@ function OffSeasonChecklist({ ownClub, snapshot }: { ownClub: LobbyClub; snapsho
   );
 }
 
-function LastPlaceBonusPanel({ ownClub, snapshot }: { ownClub: LobbyClub; snapshot: LobbySnapshot }) {
+function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: LobbySnapshot }) {
   const searchParams = useSearchParams();
   const comebackError = searchParams.get("comeback_error");
   const bonus = snapshot.club_overview?.last_place_bonus;
@@ -4159,11 +4158,7 @@ function SquadPanel({
   });
   const playerCount = overview.squad.length;
 
-  const miraHealCharges = overview.staff.reduce((sum, s) => {
-    return sum + (s.card.effects as Array<{ type: string; perMatchday?: number }>)
-      .filter((e) => e.type === "injury_heal_manual")
-      .reduce((a, e) => a + (e.perMatchday ?? 0), 0);
-  }, 0);
+  const miraHealCharges = overview.staff_heals_remaining ?? 0;
   const medicalHealsRemaining = overview.medical_heals_remaining ?? 0;
   const hasMedicalHeals =
     Number.isFinite(medicalHealsRemaining) && medicalHealsRemaining > 0;
@@ -4204,7 +4199,7 @@ function SquadPanel({
       ) : null}
       {miraHealCharges > 0 && (
         <div className="rounded-md border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-300">
-          <p className="font-semibold">Mira Cleure aktiv — {miraHealCharges} Heilung(en) verfuegbar</p>
+          <p className="font-semibold">Mira Cleure aktiv — noch {miraHealCharges} Heilung(en) bis zum nächsten Spieltag</p>
           <p className="mt-0.5 text-amber-400">Klicke auf &quot;Heilen&quot; bei einem verletzten Spieler.</p>
         </div>
       )}

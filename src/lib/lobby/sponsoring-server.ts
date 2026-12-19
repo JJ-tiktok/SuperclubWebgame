@@ -192,7 +192,6 @@ export async function onSponsorPlayerSold(db: Queryable, clubId: string, seasonN
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "no_player_sold") return;
-  const progress = { ...snapshot.progress, player_sold: true };
   await resolveContract(db, active, "failed", seasonNumber);
 }
 
@@ -202,7 +201,6 @@ export async function onSponsorStadiumUpgrade(db: Queryable, clubId: string, sea
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "no_stadium_upgrade") return;
-  const progress = { ...snapshot.progress, stadium_upgraded: true };
   await resolveContract(db, active, "failed", seasonNumber);
 }
 
@@ -212,7 +210,6 @@ export async function onSponsorTrainingUsed(db: Queryable, clubId: string, seaso
   if (!active || active.status !== "active") return;
   const snapshot = buildSponsorContractSnapshot(active);
   if (snapshot.deal.objective_type !== "training_facility_locked") return;
-  const progress = { ...snapshot.progress, training_used: true };
   await resolveContract(db, active, "failed", seasonNumber);
 }
 

@@ -10,6 +10,7 @@ import { consumePendingEffects, getActivePendingEffects } from "./pending-effect
 import { isInvestmentPhase } from "./phases";
 import { isOffseasonPhase } from "./scouting";
 import { loadClubStaffEffects } from "./staff-effects";
+import { getStaffHealsPerMatchday, getStaffHealsRemaining, getStaffHealWindow } from "./staff-heals";
 import { isNlzOriginPlayer } from "./youth-generator";
 import type { LobbyPhase } from "./types";
 
@@ -25,6 +26,8 @@ async function requireOwnClub(tx: Queryable, gameId: string, clubId: string, use
       money: clubs.money,
       medical_center_level: clubs.medical_center_level,
       medical_heals_used_season: clubs.medical_heals_used_season,
+      staff_heals_window: clubs.staff_heals_window,
+      staff_heals_used: clubs.staff_heals_used,
       youth_academy_level: clubs.youth_academy_level,
       nlz_archetype_respecs_used_season: clubs.nlz_archetype_respecs_used_season,
     })
@@ -194,21 +197,27 @@ async function healOwnPlayer(tx: Queryable, clubId: string, clubPlayerId: string
   return healed.length > 0;
 }
 
-/** Heal by the staff card "Mira" (effect injury_heal_manual). */
+/** Heal by the staff card "Mira" (effect injury_heal_manual), limited per matchday. */
 export async function healInjuredPlayerByStaff(
   db: Database,
   params: { gameId: string; userId: string; clubId: string; clubPlayerId: string },
 ): Promise<boolean> {
   const { gameId, userId, clubId, clubPlayerId } = params;
   return withGameTx(db, gameId, async (tx) => {
-    await requireOwnClub(tx, gameId, clubId, userId);
-    const hasHealer = (await loadClubStaffEffects(tx, clubId)).some(
-      (effect) => effect.type === "injury_heal_manual" && Number(effect.perMatchday ?? 0) > 0,
-    );
-    if (!hasHealer) {
+    const club = await requireOwnClub(tx, gameId, clubId, userId);
+    const perMatchday = getStaffHealsPerMatchday(await loadClubStaffEffects(tx, clubId));
+    const game = await loadGame(tx, gameId);
+    const seasonNumber = game?.seasonNumber ?? 1;
+    const window = await getStaffHealWindow(tx, gameId, seasonNumber);
+    if (getStaffHealsRemaining(perMatchday, club.staff_heals_window, club.staff_heals_used, window) <= 0) {
       return false;
     }
-    return healOwnPlayer(tx, clubId, clubPlayerId);
+    if (!(await healOwnPlayer(tx, clubId, clubPlayerId))) {
+      return false;
+    }
+    const usedBefore = club.staff_heals_window === window ? (club.staff_heals_used ?? 0) : 0;
+    await tx.update(clubs).set({ staff_heals_window: window, staff_heals_used: usedBefore + 1 }).where(eq(clubs.id, clubId));
+    return true;
   });
 }
 

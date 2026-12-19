@@ -82,6 +82,7 @@ import type {
 import { cn } from "@/lib/utils";
 
 import { getManagerDone } from "@/components/game/dashboard-shared";
+import { TurnAttentionAlert } from "@/components/game/turn-attention-alert";
 import { ClubOverviewView } from "@/components/game/views/club-views";
 import { DeadlineView } from "@/components/game/views/deadline-view";
 import { DraftView } from "@/components/game/views/draft-view";
@@ -162,6 +163,7 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
       }
     >
       <GameRealtimeBridge currentUserId={currentUserId} currentView={view} snapshot={snapshot} />
+      <TurnAttentionAlert currentUserId={currentUserId} snapshot={snapshot} />
       <GameChangerPopup
         clubs={snapshot.clubs}
         gameId={snapshot.game.id}

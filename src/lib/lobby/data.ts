@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { getContinentalLineupStars, type ContinentalCpuTier } from "@/lib/lobby/continental-cup";
 import { normalizeRoomCode } from "./rules";
 import { DRAFT_PLAYER_COLUMNS } from "./draft";
+import { loadChatMessages } from "./chat-server";
 import { getStaffHealsPerMatchday, getStaffHealsRemaining, getStaffHealWindow } from "./staff-heals";
 import { collectPendingGameChangerChoices, mergeCarriedSecretWeapons } from "@/lib/lobby/club-game-changers";
 import { buildNextMatchZoneBoostsByClubId } from "@/lib/game/game-changer-effects";
@@ -206,7 +207,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
   // These snapshot slices are independent of each other, so load the ones the
   // current view needs in parallel instead of sequentially. Most views activate
   // only 1-3 of these, but parallelizing removes serial round-trip latency.
-  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige] =
+  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige, chat] =
     await Promise.all([
       shouldLoadDraftSnapshot(game.phase, activeView) ? perf.time("draft", () => getDraftSnapshot(game, clubsWithStars)) : Promise.resolve(null),
       shouldLoadScoutingSnapshot(game.phase, activeView) ? perf.time("scouting", () => getScoutingSnapshot(game, clubsWithStars)) : Promise.resolve(null),
@@ -229,6 +230,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
       shouldLoadPrestigeSnapshot(activeView, game.settings)
         ? perf.time("prestige", () => getPrestigeSnapshot(game, clubsWithStars, ownClub?.id ?? null))
         : Promise.resolve(null),
+      perf.time("chat", () => loadChatMessages(getDb(), game.id)),
     ]);
 
   const snapshot: LobbySnapshot = {
@@ -244,6 +246,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
     club_overview: clubOverview,
     transfer_market: transferMarket,
     match_news: matchNews,
+    chat,
     hall_of_fame: hallOfFame,
     prestige,
   };

@@ -1,4 +1,4 @@
-import type { GameEventSnapshot, LobbySnapshot } from "@/lib/lobby/types";
+import type { ChatMessageSnapshot, GameEventSnapshot, LobbySnapshot } from "@/lib/lobby/types";
 
 export type GameEventApplyResult = {
   applied: boolean;
@@ -47,6 +47,8 @@ export function applyGameEventToSnapshot(snapshot: LobbySnapshot, event: GameEve
       return applyPhaseChanged(next, event);
     case "SAVE_UPDATED":
       return applySaveUpdated(next, event);
+    case "CHAT_MESSAGE_POSTED":
+      return applyChatMessagePosted(next, event);
     case "CLUB_SELECTED":
       return { applied: true, needsRefetch: true, snapshot: next };
     case "SCOUTING_STATUS_CHANGED":
@@ -713,4 +715,18 @@ function getStringArray(value: unknown): string[] | null {
 function getNestedZonePower(value: unknown, zone: "ATT" | "DEF" | "MID") {
   const record = getRecord(value);
   return record ? getNumber(record[zone]) : null;
+}
+
+export const CHAT_HISTORY_LIMIT = 50;
+
+function applyChatMessagePosted(snapshot: LobbySnapshot, event: GameEventSnapshot): GameEventApplyResult {
+  const message = event.payload.message as ChatMessageSnapshot | undefined;
+  if (!message?.id) {
+    return { applied: true, needsRefetch: false, snapshot };
+  }
+  const chat = snapshot.chat ?? [];
+  if (!chat.some((entry) => entry.id === message.id)) {
+    snapshot.chat = [...chat, message].slice(-CHAT_HISTORY_LIMIT);
+  }
+  return { applied: true, needsRefetch: false, snapshot };
 }

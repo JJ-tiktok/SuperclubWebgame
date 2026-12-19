@@ -295,6 +295,22 @@ export const fixtures = pgTable("fixtures", {
 	check("fixtures_status_check", sql`status = ANY (ARRAY['scheduled'::text, 'completed'::text])`),
 ]);
 
+export const gameChatMessages = pgTable("game_chat_messages", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	game_id: uuid().notNull(),
+	clerk_user_id: text().notNull(),
+	body: text().notNull(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+}, (table) => [
+	index("game_chat_messages_game_created_at_idx").using("btree", table.game_id.asc().nullsLast(), table.created_at.desc().nullsFirst()),
+	foreignKey({
+			columns: [table.game_id],
+			foreignColumns: [games.id],
+			name: "game_chat_messages_game_id_fkey"
+		}).onDelete("cascade"),
+	check("game_chat_messages_body_check", sql`char_length(body) BETWEEN 1 AND 500`),
+]);
+
 export const matchNews = pgTable("match_news", {
 	id: uuid().defaultRandom().primaryKey().notNull(),
 	game_id: uuid().notNull(),

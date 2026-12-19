@@ -36,6 +36,13 @@
       "when": 1797687106826,
       "tag": "0004_staff_heals_per_matchday",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797688103026,
+      "tag": "0005_game_chat",
+      "breakpoints": true
     }
   ]
 }

@@ -404,7 +404,15 @@ export type GameEventType =
   | "TRANSFER_OFFER_CREATED"
   | "TRANSFER_OFFER_RESOLVED"
   | "PHASE_CHANGED"
-  | "SAVE_UPDATED";
+  | "SAVE_UPDATED"
+  | "CHAT_MESSAGE_POSTED";
+
+export type ChatMessageSnapshot = {
+  id: string;
+  clerk_user_id: string;
+  body: string;
+  created_at: string;
+};
 
 export type GameEventSnapshot = {
   actor_clerk_user_id?: string | null;
@@ -760,6 +768,8 @@ export type LobbySnapshot = {
   club_overview: ClubOverviewSnapshot | null;
   transfer_market: TransferMarketSnapshot | null;
   match_news: MatchNewsSnapshot[];
+  /** Latest chat messages, oldest first. */
+  chat?: ChatMessageSnapshot[];
   hall_of_fame: HallOfFameSnapshot | null;
   prestige: PrestigeSnapshot | null;
 };

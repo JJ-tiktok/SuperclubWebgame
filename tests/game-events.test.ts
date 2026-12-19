@@ -6,6 +6,7 @@ import {
   hydrateGameStore,
   resetGameStoreForTests,
 } from "@/components/game/game-store";
+import { applyGameEventToSnapshot } from "@/lib/lobby/game-events";
 import type { GameEventSnapshot, LobbySnapshot } from "@/lib/lobby/types";
 
 function snapshot(): LobbySnapshot {
@@ -587,5 +588,17 @@ describe("game live event store", () => {
 
     assert.equal(applyGameEvent(event("MEMBER_READY_CHANGED", 1, { clerkUserId: "user-a", ready: false })).needsRefetch, false);
     assert.equal(getGameStoreStateForTests().snapshot?.clubs[0].is_ready, true);
+  });
+});
+
+describe("chat events", () => {
+  it("appends a posted message without a refetch and ignores duplicates", () => {
+    const base = { game: { live_seq: 0 }, chat: [] } as unknown as LobbySnapshot;
+    const message = { id: "m1", clerk_user_id: "u1", body: "Hallo", created_at: "2026-01-01T00:00:00.000Z" };
+    const event = { id: "e1", game_id: "g", seq: 1, type: "CHAT_MESSAGE_POSTED", created_at: message.created_at, payload: { message } } satisfies GameEventSnapshot;
+    const once = applyGameEventToSnapshot(base, event);
+    assert.equal(once.needsRefetch, false);
+    assert.equal(once.snapshot.chat?.length, 1);
+    assert.equal(applyGameEventToSnapshot(once.snapshot, { ...event, seq: 2 }).snapshot.chat?.length, 1);
   });
 });

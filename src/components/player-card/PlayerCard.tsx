@@ -67,8 +67,8 @@ function DraftPlayerCard({
       <div className="relative z-10 flex h-full flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-sm font-black leading-tight">{player.name}</p>
-            <p className={cn("mt-1 truncate text-xs font-semibold", theme.muted)}>{player.role ?? getPositionLabel(player.positions)}</p>
+            <p className="line-clamp-2 break-words text-sm font-black leading-tight" title={player.name}>{player.name}</p>
+            <p className={cn("mt-1 truncate text-xs font-semibold", theme.muted)} title={player.role ?? getPositionLabel(player.positions)}>{player.role ?? getPositionLabel(player.positions)}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <CardBadge position={player.position} positions={player.positions} />

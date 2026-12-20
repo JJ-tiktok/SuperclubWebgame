@@ -110,7 +110,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="transfer" />
       {poachError ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
-          Abwerbung nicht moeglich: {getPoachReasonLabel(poachError)}
+          Abwerbung nicht möglich: {getPoachReasonLabel(poachError)}
         </div>
       ) : null}
       {poachSuccess ? (
@@ -129,7 +129,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         <div className="grid gap-3 md:grid-cols-4">
           <Metric detail="aktueller Kontostand" icon={Banknote} label="Budget" value={formatMoney(overview.finance.money)} />
           <Metric detail="Pool-Verkaufslimit" icon={UserMinus} label="Verkäufe" value={`${salesCount}/2`} />
-          <Metric detail="Manager-Transferlimit" icon={ArrowLeftRight} label="Manager-Abgaenge" value={`${managerDeparturesCount}/${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
+          <Metric detail="Manager-Transferlimit" icon={ArrowLeftRight} label="Manager-Abgänge" value={`${managerDeparturesCount}/${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
           <Metric detail={transfersBlocked ? "Game-Changer-Sperre" : isOffseason ? "Transfers aktiv" : "nur Offseason"} icon={CalendarDays} label="Phase" value={snapshot.game.phase} />
         </div>
       </Panel>
@@ -219,9 +219,9 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                         <SmallInfo label="Stärke" value={`${formatStars(currentStars)} / ${formatStars(maxStars)}`} />
                         <SmallInfo label="Zone" value={owned.current_zone} />
                         <SmallInfo label="Kaufpreis" value={purchasePrice != null ? formatMoney(purchasePrice) : "—"} />
-                        <SmallInfo label="Transfer Value" value={formatMoney(getCardTransferMoney(card.market))} />
+                        <SmallInfo label="Transferwert" value={formatMoney(getCardTransferMoney(card.market))} />
                         <SmallInfo
-                          label={squadOverCapacity ? "Entlassung" : "Scouting Value"}
+                          label={squadOverCapacity ? "Entlassung" : "Scoutingwert"}
                           value={squadOverCapacity ? formatMoney(0) : formatMoney(getCardScoutingMoney(card.market))}
                         />
                         <SmallInfo label="Pot. Gewinn" value={poolProfitLabel} valueClassName={poolProfitClassName} />
@@ -305,7 +305,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               <div>
                 <PanelTitle>Abwerbung unzufriedener Spieler</PanelTitle>
                 <PanelDescription>
-                  Nur in der Offseason. Dein Vereinsstatus ({ownPoachAttractiveness} Sterne) erlaubt Abwerbungen von Spielern, die beim Gegner ueber seinem Status liegen. Pro Saison nur ein Angebot pro anderem Verein.
+                  Nur in der Offseason. Dein Vereinsstatus ({ownPoachAttractiveness} Sterne) erlaubt Abwerbungen von Spielern, die beim Gegner über seinem Status liegen. Pro Saison nur ein Angebot pro anderem Verein.
                 </PanelDescription>
               </div>
               <Target size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -441,7 +441,7 @@ export function PoachPlayerOfferCard({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <Badge tone="amber">Unzufrieden</Badge>
         <p className="text-[10px] text-zinc-500">
-          Ueber Status {sellerAttractivenessStars} beim Gegner
+          Über Status {sellerAttractivenessStars} beim Gegner
         </p>
       </div>
       <div className="mt-3">

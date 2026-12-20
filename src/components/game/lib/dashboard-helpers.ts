@@ -103,7 +103,7 @@ export function getTurnFallback(phase: string, isHost: boolean): string {
   if (phase === "lobby") {
     return isHost ? "Host" : "Wartet";
   }
-  return "Noch offen";
+  return "Alle Manager";
 }
 
 export function getTrainingDisabledLabel(

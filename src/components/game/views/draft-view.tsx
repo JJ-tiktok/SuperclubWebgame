@@ -6,6 +6,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { useState } from "react";
 import { makeDraftPickAction } from "@/app/games/actions/draft";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
@@ -41,8 +42,25 @@ export function getDraftPlayerPositionLabel(player: DraftPlayerRow | undefined) 
     : getPositionLabel(mapDbPlayerToPlayerCardData(player).positions);
 }
 
+const POOL_POSITION_FILTERS = [
+  { key: "all", label: "Alle" },
+  { key: "GK", label: "TW" },
+  { key: "DEF", label: "DEF" },
+  { key: "MID", label: "MID" },
+  { key: "ATT", label: "ATT" },
+] as const;
+type PoolPositionFilter = (typeof POOL_POSITION_FILTERS)[number]["key"];
+
+function playsPosition(player: DraftPlayerRow, position: PoolPositionFilter) {
+  if (position === "all") return true;
+  const positions = player.eligible_positions?.length ? player.eligible_positions : [player.position];
+  return positions.includes(position);
+}
+
 export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const draft = snapshot.draft;
+  const [positionFilter, setPositionFilter] = useState<PoolPositionFilter>("all");
+  const [hidePicked, setHidePicked] = useState(false);
 
   if (!draft) {
     return (
@@ -134,8 +152,38 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
             <ClipboardList size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
           {archetypesEnabled ? <ArchetypeMatchupGuide className="mb-4" /> : null}
-          <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
-            {draft.board_players.map((player) => {
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            {POOL_POSITION_FILTERS.map((filter) => (
+              <button
+                aria-pressed={positionFilter === filter.key}
+                className={cn(
+                  "h-8 rounded-md border px-3 text-xs font-semibold transition",
+                  positionFilter === filter.key
+                    ? "border-[var(--club-color)] bg-[var(--club-color)] text-white"
+                    : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
+                )}
+                key={filter.key}
+                onClick={() => setPositionFilter(filter.key)}
+                type="button"
+              >
+                {filter.label}
+              </button>
+            ))}
+            <label className="ml-auto flex items-center gap-2 text-xs text-zinc-400">
+              <input checked={hidePicked} onChange={(event) => setHidePicked(event.target.checked)} type="checkbox" />
+              Vergebene ausblenden
+            </label>
+          </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
+            {[...draft.board_players]
+              .filter((player) => playsPosition(player, positionFilter) && !(hidePicked && pickByPlayerId.has(player.id)))
+              // Free players first, strongest first.
+              .sort(
+                (a, b) =>
+                  Number(pickByPlayerId.has(a.id)) - Number(pickByPlayerId.has(b.id)) ||
+                  Number(b.base_stars) - Number(a.base_stars),
+              )
+              .map((player) => {
               const card = mapDbPlayerToPlayerCardData(player);
               const pick = pickByPlayerId.get(player.id);
               const picked = Boolean(pick);

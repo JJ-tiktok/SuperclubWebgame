@@ -477,7 +477,7 @@ function MarketTab({ demo }: { demo: DemoGame }) {
           <p className="text-sm text-zinc-400">Gewinner</p>
           <p className="mt-1 text-2xl font-semibold text-lime-200">{winner?.name ?? "Kein Zuschlag"}</p>
           <p className="mt-3 text-sm text-zinc-400">
-            Mindestpreis {money(demo.auction.minimumBid)}. Gleich hohe Gebote werden ueber die staerkere Kaderwertung entschieden.
+            Mindestpreis {money(demo.auction.minimumBid)}. Gleich hohe Gebote werden über die stärkere Kaderwertung entschieden.
           </p>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
@@ -696,7 +696,7 @@ function MatchTimeline({ demo, compact = false }: { demo: DemoGame; compact?: bo
                   <span className="font-mono text-lg text-lime-200">{side.total}</span>
                 </div>
                 <p className="mt-2 text-xs text-zinc-500">
-                  {side.zone}: {side.baseStars} + Chemie {side.chemistryBonus} + Boost {side.captainBoost} + Wuerfel {side.dice.join("+")}
+                  {side.zone}: {side.baseStars} + Chemie {side.chemistryBonus} + Boost {side.captainBoost} + Würfel {side.dice.join("+")}
                 </p>
               </div>
             ))}

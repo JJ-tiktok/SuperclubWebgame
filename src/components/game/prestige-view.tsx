@@ -113,7 +113,7 @@ export function PrestigeView({
           <div>
             <PanelTitle>Prestige-Rennen</PanelTitle>
             <PanelDescription>
-              Ziel: {prestige.target} Prestige oder 2. Continental-Cup-Sieg loest die finale Saison aus.
+              Ziel: {prestige.target} Prestige oder 2. Continental-Cup-Sieg löst die finale Saison aus.
               {prestige.is_final_season ? " Aktuell läuft die finale Saison." : ""}
               {" "}
               Klicke auf einen Club, um die vergebenen Punkte zu sehen.

@@ -135,7 +135,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <Metric detail="aktueller Spieltag" icon={CalendarDays} label="Spieltag" value={String(season.current_matchday)} />
-          <Metric detail="Saisonmodus" icon={ListOrdered} label="Format" value={snapshot.game.settings.season_mode === "double_round_robin" ? "Hin/Rueck" : "5 Spiele"} />
+          <Metric detail="Saisonmodus" icon={ListOrdered} label="Format" value={snapshot.game.settings.season_mode === "double_round_robin" ? "Hin/Rück" : "5 Spiele"} />
           <Metric detail="Tabellenpunkte" icon={Trophy} label="Punkte" value={snapshot.game.settings.match_points_mode === "classic_6_2_0" ? "6/2/0" : "3/1/0"} />
         </div>
 
@@ -311,7 +311,7 @@ export function FixtureCard({
   return (
     <div className="space-y-3">
     <Panel className="border-[var(--club-border)] bg-zinc-950/85">
-      <div className="grid gap-4 p-4 lg:grid-cols-[1fr_220px]">
+      <div className="grid gap-4 p-4 xl:grid-cols-[1fr_220px]">
         <div>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -373,7 +373,7 @@ export function FixtureCard({
           {isOwnDraw && isFinite(tippyThreshold) && ownClub ? (
             <div className="rounded-md border border-violet-700 bg-violet-950/30 p-3 text-xs">
               <p className="font-semibold text-violet-300">Tippy aktivieren?</p>
-              <p className="mt-1 text-violet-400">Wuerfel 2W6 — ab {tippyThreshold}+ zaehlt als Sieg.</p>
+              <p className="mt-1 text-violet-400">Würfel 2W6 — ab {tippyThreshold}+ zählt als Sieg.</p>
               <form action={triggerDrawRerollAction} className="mt-2">
                 <input name="game_id" type="hidden" value={snapshot.game.id} />
                 <input name="room_code" type="hidden" value={snapshot.game.room_code} />

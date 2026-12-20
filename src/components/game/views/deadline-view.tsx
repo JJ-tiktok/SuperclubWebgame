@@ -107,7 +107,7 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           <PanelHeader>
             <div>
               <PanelTitle>Markt vorbereiten</PanelTitle>
-              <PanelDescription>Es werden {deadline.auction_count} zufaellige Spieler aus dem Pool gezogen.</PanelDescription>
+              <PanelDescription>Es werden {deadline.auction_count} zufällige Spieler aus dem Pool gezogen.</PanelDescription>
             </div>
             <ShoppingCart size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>

@@ -71,7 +71,7 @@ import { mergePendingGameChangerSnapshot } from "@/components/game/snapshot-fres
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
-import { getPhaseLabel, isFinalSeason } from "@/lib/lobby/phases";
+import { getNextLobbyPhase, getPhaseLabel, isFinalSeason } from "@/lib/lobby/phases";
 import { buildSeasonEndSummaryModel } from "@/lib/lobby/season-end-summary";
 import { isClubStatusOverrideActive } from "@/lib/lobby/club-status";
 import { canStartLobby } from "@/lib/lobby/rules";
@@ -334,7 +334,7 @@ function AppSidebar({
               </div>
               {isHost ? (
                 <p className="mt-3 px-2 text-xs text-zinc-500">
-                  Host-Tools sind oben rechts verfuegbar.
+                  Host-Tools sind oben rechts verfügbar.
                   {isDevEnvironment() ? " Dev-Menü siehe Abschnitt unten." : null}
                 </p>
               ) : null}
@@ -647,6 +647,8 @@ function GameHeader({
 }) {
   const seasonNumber = Number(snapshot.game.settings?.seasonNumber ?? 1);
   const finalSeasonActive = isFinalSeason(snapshot.game.settings) && snapshot.game.phase !== "completed";
+  // While picks are running the draft view drives the game; ready/advance come after the last pick.
+  const draftRunning = snapshot.game.phase === "draft" && Boolean(snapshot.game.current_turn_club_id);
 
   return (
     <header className="overflow-hidden rounded-lg border border-[var(--club-border)] bg-zinc-950/90 shadow-sm shadow-black/30">
@@ -671,16 +673,6 @@ function GameHeader({
             ) : null}
             {snapshot.game.phase === "completed" ? <Badge tone="green">Spiel beendet</Badge> : null}
             <Badge>{phaseDoneCount}/{phaseDoneTotal} fertig</Badge>
-            <Badge className="hidden sm:inline-flex">Save v{snapshot.game.save_version ?? 1}</Badge>
-            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.continental_cup_enabled === false ? "neutral" : "blue"}>
-              Continental Cup {snapshot.game.settings.continental_cup_enabled === false ? "aus" : "an"}
-            </Badge>
-            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.sponsoring_enabled === false ? "neutral" : "blue"}>
-              Sponsoring {snapshot.game.settings.sponsoring_enabled === false ? "aus" : "an"}
-            </Badge>
-            <Badge className="hidden sm:inline-flex" tone={snapshot.game.settings.archetypes_enabled === false ? "neutral" : "blue"}>
-              Archetypes {snapshot.game.settings.archetypes_enabled === false ? "aus" : "an"}
-            </Badge>
             <ActiveEffectsChip
               effects={snapshot.club_overview?.pending_effects ?? []}
               roomCode={snapshot.game.room_code}
@@ -747,7 +739,7 @@ function GameHeader({
               Spielende
             </Link>
           ) : null}
-          {snapshot.game.phase !== "lobby" && snapshot.game.phase !== "completed" && ownMember ? (
+          {snapshot.game.phase !== "lobby" && snapshot.game.phase !== "completed" && ownMember && !draftRunning ? (
             <form action={setPhaseDoneAction}>
               <input name="game_id" type="hidden" value={snapshot.game.id} />
               <input name="room_code" type="hidden" value={snapshot.game.room_code} />
@@ -757,13 +749,17 @@ function GameHeader({
               </Button>
             </form>
           ) : null}
-          {snapshot.game.phase !== "lobby" && snapshot.game.phase !== "completed" && isHost ? (
+          {snapshot.game.phase !== "lobby" && snapshot.game.phase !== "completed" && isHost && !draftRunning ? (
             <form action={advancePhaseAction}>
               <input name="game_id" type="hidden" value={snapshot.game.id} />
               <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-              <Button disabled={!allPhaseDone} title={allPhaseDone ? "Runde fortsetzen" : "Alle Manager müssen fertig sein."} type="submit">
+              <Button
+                disabled={!allPhaseDone}
+                title={allPhaseDone ? `Weiter zu: ${getPhaseLabel(getNextLobbyPhase(snapshot.game.phase, snapshot.game.settings))}` : "Alle Manager müssen fertig sein."}
+                type="submit"
+              >
                 <Play size={16} aria-hidden />
-                Fortsetzen
+                Nächste Phase
               </Button>
             </form>
           ) : null}
@@ -853,7 +849,7 @@ function DashboardView({
             value={`#${ownClub?.season_rank ?? 1}`}
             detail={getEffectiveClubStatusLabel(ownClub, seasonNumber)}
           />
-          <Metric icon={ListOrdered} label="Am Zug" value={currentTurnClub?.club_name ?? getTurnFallback(snapshot.game.phase, isHost)} detail={snapshot.game.phase} />
+          <Metric icon={ListOrdered} label="Am Zug" value={currentTurnClub?.club_name ?? getTurnFallback(snapshot.game.phase, isHost)} detail={getPhaseLabel(snapshot.game.phase)} />
         </div>
       </Panel>
 
@@ -866,16 +862,16 @@ function DashboardView({
           <PanelHeader>
             <div>
               <PanelTitle>Aktueller Spielstand</PanelTitle>
-              <PanelDescription>Room, Phase und nächste Schritte.</PanelDescription>
+              <PanelDescription>Room, Saison und Phase.</PanelDescription>
             </div>
             <CalendarDays size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
           <div className="grid gap-3 sm:grid-cols-2">
             {[
               ["Room", snapshot.game.room_code],
-              ["Phase", snapshot.game.phase],
-              ["Save", `v${snapshot.game.save_version ?? 1}`],
-              ["Status", snapshot.game.save_status ?? "active"],
+              ["Phase", getPhaseLabel(snapshot.game.phase)],
+              ["Saison", String(snapshot.game.settings?.seasonNumber ?? 1)],
+              ["Nächste Phase", getPhaseLabel(getNextLobbyPhase(snapshot.game.phase, snapshot.game.settings))],
             ].map(([label, value]) => (
               <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3" key={label}>
                 <p className="text-xs font-medium uppercase text-zinc-500">{label}</p>

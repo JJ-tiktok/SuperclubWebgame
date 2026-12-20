@@ -330,7 +330,7 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="scouting" />
       {scoutingError ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
-          Kauf nicht moeglich: {getScoutingActionLabel(scoutingError)}
+          Kauf nicht möglich: {getScoutingActionLabel(scoutingError)}
         </div>
       ) : null}
       {scouting.all_finished ? (

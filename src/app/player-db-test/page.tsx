@@ -92,7 +92,7 @@ function PlayerGrid({ players }: { players: DraftPlayerRow[] }) {
           <div>
             <PanelTitle>Chemistry Preview</PanelTitle>
             <PanelDescription>
-              Link + Link ergibt +1. Aktuell waeren in dieser Ansicht {chemistryBonus} Chemistry-Boni moeglich.
+              Link + Link ergibt +1. Aktuell wären in dieser Ansicht {chemistryBonus} Chemistry-Boni möglich.
             </PanelDescription>
           </div>
           <Badge tone="amber">+{chemistryBonus}</Badge>

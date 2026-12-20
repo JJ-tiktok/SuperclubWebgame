@@ -74,7 +74,7 @@ export function FixtureSideCard({
             <ClubBadge clubColor={participant.club_color} clubName={participant.display_name} size="md" />
           ) : null}
           <div className="min-w-0">
-            <p className="truncate font-semibold text-zinc-50" title={participant.display_name}>
+            <p className="break-words font-semibold leading-tight text-zinc-50" title={participant.display_name}>
               {participant.display_name}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
@@ -119,8 +119,8 @@ export function FixtureSideCard({
       ) : null}
       {hideStandingStats ? null : (
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-          <SmallInfo label="Drittelpunkte" value={thirdPoints == null ? "-" : formatStars(thirdPoints)} />
-          <SmallInfo label="Tabellenpunkte" value={score == null ? "-" : String(score)} />
+          <SmallInfo label="Drittel" value={thirdPoints == null ? "-" : formatStars(thirdPoints)} />
+          <SmallInfo label="Punkte" value={score == null ? "-" : String(score)} />
         </div>
       )}
       {participant.kind === "human" && topPlayers?.length ? <TeamTopPlayersList players={topPlayers} /> : null}

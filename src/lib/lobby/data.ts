@@ -1514,7 +1514,7 @@ async function getClubOverviewSnapshot(
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
   const profile = getClubOverviewLoadProfile(game.phase, activeView);
   const [
-    clubPlayers,
+    loadedClubPlayers,
     staffRows,
     gameChangerRows,
     carriedSecretWeaponRows,
@@ -1611,10 +1611,14 @@ async function getClubOverviewSnapshot(
     profile.loadSponsorContracts
       ? db.select().from(t.clubSponsorContracts).where(eq(t.clubSponsorContracts.club_id, clubId)).orderBy(asc(t.clubSponsorContracts.created_at))
       : [],
-    profile.loadGameChangers
-      ? loadClubGameChangerSnapshots(db, and(eq(t.clubGameChangers.club_id, clubId), eq(t.clubGameChangers.status, "pending")), 20)
-      : [],
+    // Open choices block the whole game in a modal, so they load in every view.
+    loadClubGameChangerSnapshots(db, and(eq(t.clubGameChangers.club_id, clubId), eq(t.clubGameChangers.status, "pending")), 20),
   ]);
+  // The choice modal lists the squad (e.g. "dismiss players worth 4 stars").
+  const clubPlayers =
+    loadedClubPlayers.length === 0 && openPendingGameChangerRows.length > 0
+      ? await loadClubPlayerSnapshots(db, eq(t.clubPlayers.club_id, clubId))
+      : loadedClubPlayers;
   const staffHealsPerMatchday = getStaffHealsPerMatchday(
     staffRows.flatMap((s) => (s.card?.effects ?? []) as Array<{ type: string; perMatchday?: unknown }>),
   );

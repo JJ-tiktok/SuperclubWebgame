@@ -11,18 +11,18 @@ export function MarketValues({ compact = false, market }: { compact?: boolean; m
       )}
     >
       <div className={cn("flex items-center gap-2 border-r border-white/15", compact ? "px-2 py-1.5" : "px-3 py-2")}>
-        <Handshake size={compact ? 14 : 16} aria-hidden />
+        {compact ? null : <Handshake size={16} aria-hidden />}
         <span className="min-w-0">
           <span className="block leading-none">{formatMarketValue(market.transferFee, market.currency)}</span>
-          <span className="mt-1 block truncate text-[9px] font-semibold uppercase opacity-65">Transfer Value</span>
+          <span className="mt-1 block truncate text-[9px] font-semibold uppercase opacity-65" title="Transferwert">Transfer</span>
         </span>
       </div>
       <div className={cn("flex items-center justify-end gap-2 text-right", compact ? "px-2 py-1.5" : "px-3 py-2")}>
         <span className="min-w-0">
           <span className="block leading-none">{formatMarketValue(market.scoutingFee, market.currency)}</span>
-          <span className="mt-1 block truncate text-[9px] font-semibold uppercase opacity-65">Scouting Value</span>
+          <span className="mt-1 block truncate text-[9px] font-semibold uppercase opacity-65" title="Scoutingwert">Scouting</span>
         </span>
-        <Binoculars size={compact ? 14 : 16} aria-hidden />
+        {compact ? null : <Binoculars size={16} aria-hidden />}
       </div>
     </div>
   );

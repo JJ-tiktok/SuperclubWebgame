@@ -26,7 +26,7 @@ export function PrestigeSeasonAwardsSummary({
     return (
       <div>
         <p className="text-xs font-medium uppercase text-zinc-500">{title}</p>
-        <p className="mt-2 text-sm text-zinc-500">Keine Prestige-Aenderungen in Saison {seasonNumber}.</p>
+        <p className="mt-2 text-sm text-zinc-500">Keine Prestige-Änderungen in Saison {seasonNumber}.</p>
       </div>
     );
   }

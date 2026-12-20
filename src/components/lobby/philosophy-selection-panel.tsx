@@ -44,7 +44,7 @@ export function PhilosophySelectionPanel({
           </PanelDescription>
         </div>
         <Badge tone={philosophyChosen === clubs.length ? "green" : "neutral"}>
-          {philosophyChosen}/{clubs.length} gewaehlt
+          {philosophyChosen}/{clubs.length} gewählt
         </Badge>
       </PanelHeader>
 
@@ -52,7 +52,7 @@ export function PhilosophySelectionPanel({
         <div className="mb-4 rounded-lg border border-emerald-900/60 bg-emerald-950/30 p-4">
           <p className="text-sm font-medium text-emerald-200">Deine Philosophie: {ownPhilosophy.label}</p>
           <p className="mt-1 text-sm text-zinc-400">{ownPhilosophy.goal}</p>
-          <p className="mt-2 text-xs text-emerald-400">Bonus: +{ownPhilosophy.reward} Prestige bei Erfuellung</p>
+          <p className="mt-2 text-xs text-emerald-400">Bonus: +{ownPhilosophy.reward} Prestige bei Erfüllung</p>
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -91,7 +91,7 @@ export function PhilosophySelectionPanel({
                   <div className="mt-3 space-y-2">
                     <p className="text-xs text-amber-200">
                       <span className="font-medium">{philosophy.label}</span> wirklich wählen? Die Entscheidung ist
-                      endgültig und kann nicht geaendert werden.
+                      endgültig und kann nicht geändert werden.
                     </p>
                     <div className="flex gap-2">
                       <Button className="flex-1" disabled={isPending} onClick={() => choosePhilosophy(philosophy.id)} type="button">

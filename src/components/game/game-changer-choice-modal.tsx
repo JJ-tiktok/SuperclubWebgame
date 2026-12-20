@@ -30,6 +30,8 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
     [choice.choice_payload, payload.type],
   );
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  // Players may look at their squad first; the choice stays open until made.
+  const [minimized, setMinimized] = useState(false);
 
   const sortedSquad = useMemo(
     () =>
@@ -66,11 +68,32 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
     });
   }
 
+  if (minimized) {
+    return (
+      <button
+        className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border-2 px-4 py-2 text-sm font-semibold text-zinc-50 shadow-xl shadow-black/40 ${style.bg} ${style.border}`}
+        onClick={() => setMinimized(false)}
+        type="button"
+      >
+        Entscheidung offen: {payload.type === "pick_offseason_card" ? "Comeback-Bonus" : choice.card.display_name} · Öffnen
+      </button>
+    );
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/70" />
       <div className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}>
-        <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{style.label} · Auswahl noetig</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{style.label} · Auswahl nötig</p>
+          <button
+            className="shrink-0 rounded-md border border-zinc-600 px-2 py-1 text-xs text-zinc-300 transition hover:border-zinc-400 hover:text-zinc-50"
+            onClick={() => setMinimized(true)}
+            type="button"
+          >
+            Später
+          </button>
+        </div>
         <h2 className="mt-1 text-lg font-bold text-zinc-50">
           {payload.type === "pick_offseason_card" ? "Comeback-Bonus: Neue Impulse" : choice.card.display_name}
         </h2>
@@ -141,7 +164,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
             <input type="hidden" name="choice_type" value="pick_release_players" />
 
             <p className="mb-3 text-sm text-zinc-300">
-              Waehle Spieler zum Entlassen. Mindestens{" "}
+              Wähle Spieler zum Entlassen. Mindestens{" "}
               <span className="font-semibold text-zinc-100">{requiredStars} Sterne</span> gesamt.
             </p>
 
@@ -182,7 +205,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
 
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="text-sm text-zinc-400">
-                Ausgewaehlt:{" "}
+                Ausgewählt:{" "}
                 <span className={selectedStars >= requiredStars ? "font-semibold text-emerald-400" : "font-semibold text-zinc-200"}>
                   {selectedStars}
                 </span>{" "}

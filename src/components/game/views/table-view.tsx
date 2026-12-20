@@ -219,7 +219,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
         ) : null}
         {clubsAboveBoard.length > 0 ? (
           <p className="mt-3 text-xs text-zinc-500">
-            Position 100 ueberschritten: {clubsAboveBoard.map((e) => `${e.club_name} (${e.season_score})`).join(", ")}
+            Position 100 überschritten: {clubsAboveBoard.map((e) => `${e.club_name} (${e.season_score})`).join(", ")}
           </p>
         ) : null}
 

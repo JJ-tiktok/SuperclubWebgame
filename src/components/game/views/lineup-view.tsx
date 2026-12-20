@@ -1,20 +1,15 @@
 "use client";
 
-import {
-  ClipboardList,
-  Shield,
-  Users,
-} from "lucide-react";
+import { Shield } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
 import { OpponentIntelPanel } from "@/components/game/opponent-intel-panel";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
-import { Metric } from "@/components/game/shared/metric";
 import { GameLineupBoard } from "@/components/game/game-lineup-board";
 import { CaptainPanel } from "@/components/game/captain-panel";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { getCaptainBoostExtra } from "@/lib/lobby/lineup-power";
-import { hasFitGoalkeeper, shouldUseDefaultGivenKeeper } from "@/lib/lobby/lineup-assignments";
+import { shouldUseDefaultGivenKeeper } from "@/lib/lobby/lineup-assignments";
 import {
   mapOwnedPlayerToLineupCardData,
 } from "@/lib/lobby/player-card-mapper";
@@ -57,7 +52,7 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
   );
   const lineupLocked = lineupSaveBlocked || lineupLockedFromUrl;
   const lineupLockedMessage =
-    "Die Aufstellung ist durch einen Karteneffekt bis zum nächsten Spiel gesperrt und kann nicht geaendert werden.";
+    "Die Aufstellung ist durch einen Karteneffekt bis zum nächsten Spiel gesperrt und kann nicht geändert werden.";
   const useDefaultGivenKeeper = shouldUseDefaultGivenKeeper({
     lineupPlayers: overview.squad,
     squadPlayers: overview.squad,
@@ -65,7 +60,6 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
   const savedLineupValidation = getLineupLockValidation(overview.squad, {
     implicitDefaultGoalkeeper: useDefaultGivenKeeper,
   });
-  const hasGoalkeeper = hasFitGoalkeeper(lineupCards);
   const staffEffects = (overview.staff ?? []).flatMap(
     (s) => s.card.effects as Array<{ type: string; zone?: string; stars?: number }>,
   );
@@ -103,7 +97,7 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
       ) : null}
       {lineupError === "incomplete" ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
-          Die Aufstellung ist unvollstaendig oder die Formation passt nicht. Pruefe alle Slots
+          Die Aufstellung ist unvollständig oder die Formation passt nicht. Prüfe alle Slots
           {useDefaultGivenKeeper ? " (Given zählt als Torwart)" : ""} und speichere erneut.
         </div>
       ) : null}
@@ -157,20 +151,6 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
         />
       ) : null}
 
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Aufstellung</PanelTitle>
-            <PanelDescription>Ziehe Karten in Positionsfelder. Ohne Torwart wird Given als 1-Stern-Default eingesetzt.</PanelDescription>
-          </div>
-          <Shield size={18} className="text-[var(--club-color)]" aria-hidden />
-        </PanelHeader>
-        <div className="grid gap-3 md:grid-cols-3">
-          <Metric detail="aktueller Kader" icon={Users} label="Spieler" value={`${overview.squad.length}`} />
-          <Metric detail={hasGoalkeeper ? "eigener Keeper" : "Default Given aktiv"} icon={Shield} label="Torwart" value={hasGoalkeeper ? "vorhanden" : "Given"} />
-          <Metric detail="lokale Preview" icon={ClipboardList} label="Status" value="Drag & Drop" />
-        </div>
-      </Panel>
     </div>
   );
 }

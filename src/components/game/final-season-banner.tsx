@@ -27,7 +27,7 @@ export function FinalSeasonBanner({ game }: { game: LobbyGame }) {
             <p className="mt-1 max-w-3xl text-sm text-amber-100/80">
               Ein Manager hat das Prestige-Ziel erreicht. Dies ist die letzte Saison des Spiels. Nach Saisonabschluss
               {game.settings.continental_cup_enabled !== false ? " und ggf. Continental Cup" : ""} wird der Sieger nach
-              hoechstem Prestige ermittelt.
+              höchstem Prestige ermittelt.
             </p>
           </div>
         </div>

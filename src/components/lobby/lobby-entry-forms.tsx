@@ -169,7 +169,7 @@ function CpuTeamSelect({ teams }: { teams: CpuTeamCatalogRow[] }) {
   return (
     <fieldset className="space-y-3">
       <legend className="text-sm font-medium text-zinc-300">
-        CPU-Gegner ({selected.size} gewaehlt, min. {minRequired})
+        CPU-Gegner ({selected.size} gewählt, min. {minRequired})
       </legend>
       <p className="text-xs text-zinc-500">
         Wähle die Mannschaften für die Liga. Beim Saisonstart werden so viele Teams eingebunden, wie für die Spieleranzahl nötig sind (Reihenfolge = deine Auswahl).
@@ -202,7 +202,7 @@ function CpuTeamSelect({ teams }: { teams: CpuTeamCatalogRow[] }) {
       </div>
       {!selectionOk ? (
         <p className="text-xs text-amber-300" role="status">
-          Mindestens {minRequired} CPU-Mannschaften auswaehlen (6er-Liga mit einem Manager).
+          Mindestens {minRequired} CPU-Mannschaften auswählen (6er-Liga mit einem Manager).
         </p>
       ) : null}
     </fieldset>

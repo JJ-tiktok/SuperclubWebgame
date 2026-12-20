@@ -19,7 +19,7 @@ export function ArchetypeMatchupGuide({ className }: { className?: string }) {
         </div>
         <p className="text-xs text-zinc-500">Gleiche Symbole neutralisieren sich.</p>
       </div>
-      <div className="grid gap-2 md:grid-cols-3">
+      <div className="grid gap-2 2xl:grid-cols-3">
         {archetypeDuels.map((duel) => {
           const attacker = ARCHETYPE_META[duel.attacker];
           const defender = ARCHETYPE_META[duel.defender];
@@ -30,7 +30,7 @@ export function ArchetypeMatchupGuide({ className }: { className?: string }) {
               key={`${duel.attacker}-${duel.defender}`}
             >
               <ArchetypeName archetype={duel.attacker} label={attacker.attackLabel} tone="attack" />
-              <span className="text-[11px] font-black uppercase text-zinc-500">schlägt</span>
+              <span className="shrink-0 text-[11px] font-black uppercase text-zinc-500">schlägt</span>
               <ArchetypeName archetype={duel.defender} label={defender.defenseLabel} tone="defense" />
             </div>
           );
@@ -65,7 +65,7 @@ function ArchetypeName({
       >
         <ArchetypeGuideIcon archetype={archetype} />
       </span>
-      <span className="min-w-0 truncate text-xs font-semibold text-zinc-200">{label}</span>
+      <span className="min-w-0 text-xs font-semibold leading-tight text-zinc-200">{label}</span>
     </span>
   );
 }

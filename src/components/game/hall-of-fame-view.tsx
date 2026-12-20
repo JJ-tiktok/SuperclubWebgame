@@ -98,7 +98,7 @@ function HallOfFameCategoryCard({
       <PanelHeader>
         <div>
           <PanelTitle className="text-base">{category.label}</PanelTitle>
-          <PanelDescription>Top {category.entries.length || 0} Eintraege</PanelDescription>
+          <PanelDescription>Top {category.entries.length || 0} Einträge</PanelDescription>
         </div>
         <Icon size={16} className="text-[var(--club-color)]" aria-hidden />
       </PanelHeader>

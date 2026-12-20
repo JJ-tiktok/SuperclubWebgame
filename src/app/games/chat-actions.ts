@@ -1,6 +1,6 @@
 "use server";
 
-import { auth } from "@clerk/nextjs/server";
+import { auth } from "@/lib/auth/server";
 import { getDb } from "@/db/client";
 import { postChatMessage, type PostChatResult } from "@/lib/lobby/chat-server";
 

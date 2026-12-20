@@ -1,4 +1,5 @@
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { isDevAuthBypassEnabled, isLocalHost } from "@/lib/auth/dev-users";
 
 const isProtectedRoute = createRouteMatcher([
   "/lobby(.*)",
@@ -11,6 +12,10 @@ const isProtectedRoute = createRouteMatcher([
 ]);
 
 export default clerkMiddleware(async (auth, request) => {
+  // Local test mode: the app picks a test player itself (lib/auth/server.ts).
+  if (isDevAuthBypassEnabled() && isLocalHost(request.headers.get("host"))) {
+    return;
+  }
   if (isProtectedRoute(request)) {
     const signInUrl = new URL("/sign-in", request.url);
     signInUrl.searchParams.set("redirect_url", request.url);

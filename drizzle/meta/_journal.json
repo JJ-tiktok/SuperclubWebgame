@@ -43,6 +43,13 @@
       "when": 1797688103026,
       "tag": "0005_game_chat",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797761710915,
+      "tag": "0006_umlaut_catalog_texts",
+      "breakpoints": true
     }
   ]
 }

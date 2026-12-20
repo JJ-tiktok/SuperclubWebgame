@@ -17,6 +17,14 @@ import { and, eq } from "drizzle-orm";
 import type { Queryable } from "@/db/client";
 import { clubGameChangers, clubPlayers, players } from "@/db/schema";
 
+const PENDING_SCOPE_LABEL: Record<string, string> = {
+  next_match: "im nächsten Spiel",
+  next_transfer: "beim nächsten Transfer",
+  next_offseason: "in der nächsten Offseason",
+  current_offseason: "in dieser Offseason",
+  this_season: "in dieser Saison",
+};
+
 async function loadInjuryCandidates(db: Queryable, clubId: string): Promise<InjuryCandidate[]> {
   const rows = await db
     .select({
@@ -118,7 +126,7 @@ export async function dispatchGameChangerEffects(params: {
         ...ctx,
         sourceClubGameChangerId: clubGameChangerId ?? undefined,
       });
-      details.push(`Pending: ${persistent.scope}`);
+      details.push(`Wirkt: ${PENDING_SCOPE_LABEL[persistent.scope] ?? persistent.scope}`);
       continue;
     }
 

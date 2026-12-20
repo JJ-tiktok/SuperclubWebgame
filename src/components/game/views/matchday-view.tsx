@@ -15,6 +15,7 @@ import {
 } from "@/app/games/actions/match";
 import { resolveDisplayZoneBoosts, type ZoneModifier } from "@/lib/game/game-changer-effects";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
+import { MatchdaySummaryPanel } from "@/components/game/matchday-summary-panel";
 import { OpponentIntelPanel } from "@/components/game/opponent-intel-panel";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { ArchetypeScoutCard, buildArchetypeScoutFromSquad } from "@/components/game/shared/squad-archetype-overview";
@@ -121,6 +122,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
   return (
     <div className="space-y-4">
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="matchday" />
+      <MatchdaySummaryPanel fixtures={season.fixtures} ownClubId={ownClub?.id} />
       <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="overview">
         <PanelHeader>
           <div>

@@ -94,7 +94,7 @@ export function GameChat({ currentUserId, snapshot }: { currentUserId: string; s
     <>
       <button
         aria-label={open ? "Chat schließen" : unread > 0 ? `Chat öffnen, ${unread} neue Nachrichten` : "Chat öffnen"}
-        className="fixed bottom-4 right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-[var(--club-border)] bg-zinc-900 text-zinc-100 shadow-lg shadow-black/40 hover:bg-zinc-800"
+        className="fixed bottom-[calc(var(--dock-h,0px)+0.75rem)] right-4 z-40 grid h-12 w-12 place-items-center rounded-full border border-[var(--club-border)] bg-zinc-900 text-zinc-100 shadow-lg shadow-black/40 hover:bg-zinc-800"
         onClick={() => setOpen((value) => !value)}
         type="button"
       >
@@ -109,7 +109,7 @@ export function GameChat({ currentUserId, snapshot }: { currentUserId: string; s
       {open ? (
         <section
           aria-label="Chat"
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[70dvh] flex-col rounded-t-xl border border-zinc-700 bg-zinc-950/97 shadow-2xl shadow-black backdrop-blur sm:inset-x-auto sm:bottom-20 sm:right-4 sm:h-[32rem] sm:w-96 sm:rounded-xl"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[70dvh] flex-col rounded-t-xl border border-zinc-700 bg-zinc-950/97 shadow-2xl shadow-black backdrop-blur sm:inset-x-auto sm:bottom-[calc(var(--dock-h,0px)+4.5rem)] sm:right-4 sm:h-[32rem] sm:w-96 sm:rounded-xl"
         >
           <header className="flex items-center justify-between border-b border-zinc-800 px-4 py-2.5">
             <h2 className="text-sm font-semibold text-zinc-100">Chat</h2>

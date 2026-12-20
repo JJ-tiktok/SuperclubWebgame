@@ -10,6 +10,7 @@
     "test": "tsx --test tests/**/*.test.ts",
     "typecheck": "tsc --noEmit -p .",
     "test:db": "tsx --test tests/integration/*.int.ts",
+    "sim:balance": "tsx scripts/balance-sim.ts",
     "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
     "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
     "db:seed": "tsx scripts/db/seed.ts",

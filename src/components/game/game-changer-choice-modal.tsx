@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { resolveGameChangerChoiceAction } from "@/app/games/actions/game-changers";
+import { BottomStackItem } from "@/components/game/shared/bottom-stack";
 import { Button } from "@/components/ui/button";
 import { getCategoryStyle } from "@/lib/game/game-changer-ui";
 import { getOffseasonCardCandidates } from "@/lib/game/game-changer-effects";
@@ -70,13 +71,15 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
 
   if (minimized) {
     return (
+      <BottomStackItem>
       <button
-        className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border-2 px-4 py-2 text-sm font-semibold text-zinc-50 shadow-xl shadow-black/40 ${style.bg} ${style.border}`}
+        className={`w-full rounded-full border-2 px-4 py-2 text-sm font-semibold text-zinc-50 shadow-xl shadow-black/40 ${style.bg} ${style.border}`}
         onClick={() => setMinimized(false)}
         type="button"
       >
         Entscheidung offen: {payload.type === "pick_offseason_card" ? "Comeback-Bonus" : choice.card.display_name} · Öffnen
       </button>
+      </BottomStackItem>
     );
   }
 

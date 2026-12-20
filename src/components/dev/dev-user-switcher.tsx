@@ -12,7 +12,7 @@ export function DevUserSwitcher({ current }: { current: string }) {
   const [pending, startTransition] = useTransition();
 
   return (
-    <div className="fixed bottom-20 left-3 z-50 flex items-center gap-1 sm:bottom-4 sm:left-16 rounded-lg border border-amber-600 bg-zinc-950/95 p-1 text-xs shadow-lg shadow-black/40">
+    <div className="fixed bottom-[calc(var(--dock-h,0px)+4.5rem)] left-3 z-50 flex items-center gap-1 sm:bottom-[calc(var(--dock-h,0px)+0.75rem)] sm:left-16 rounded-lg border border-amber-600 bg-zinc-950/95 p-1 text-xs shadow-lg shadow-black/40">
       <span className="px-1.5 font-semibold text-amber-300">Testmodus</span>
       {DEV_USERS.map((user) => (
         <button

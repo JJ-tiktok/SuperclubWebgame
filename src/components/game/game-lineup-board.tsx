@@ -30,6 +30,9 @@ type FormationKey = "3-4-3" | "4-4-2" | "4-3-3" | "3-5-2" | "5-3-2";
 
 type DragState = {
   fromSlotId: string;
+  startClientX: number;
+  startClientY: number;
+  moved: boolean;
   offsetX: number;
   offsetY: number;
   playerId: string;
@@ -132,6 +135,7 @@ export function GameLineupBoard({
     return rebuildLineupAssignments(cardsWithDefaultKeeper, formationLayouts[formation], !hasSavedLineup);
   });
   const [drag, setDrag] = useState<DragState | null>(null);
+  const [selected, setSelected] = useState<{ fromSlotId: string; playerId: string } | null>(null);
 
   useEffect(() => {
     writeStoredFormation(roomCode, selectedFormation);
@@ -178,6 +182,7 @@ export function GameLineupBoard({
 
     setSelectedFormation(nextFormation);
     setAssignments(rebuildLineupAssignments([...assignedCards, ...remainingCards], nextSlots, true));
+    setSelected(null);
     setDrag(null);
   }
 
@@ -186,6 +191,7 @@ export function GameLineupBoard({
       return;
     }
     setAssignments(buildBestAssignments(ensureDefaultKeeper(cards), formationSlots));
+    setSelected(null);
     setDrag(null);
   }
 
@@ -208,6 +214,9 @@ export function GameLineupBoard({
     event.currentTarget.setPointerCapture(event.pointerId);
     setDrag({
       fromSlotId,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      moved: false,
       offsetX: pointerX - slot.x,
       offsetY: pointerY - slot.y,
       playerId,
@@ -235,6 +244,9 @@ export function GameLineupBoard({
     event.currentTarget.setPointerCapture(event.pointerId);
     setDrag({
       fromSlotId: `bench:${playerId}`,
+      startClientX: event.clientX,
+      startClientY: event.clientY,
+      moved: false,
       offsetX: 0,
       offsetY: 0,
       playerId,
@@ -258,6 +270,7 @@ export function GameLineupBoard({
       current
         ? {
             ...current,
+            moved: current.moved || Math.hypot(event.clientX - current.startClientX, event.clientY - current.startClientY) > 6,
         x: clamp(pointerX - current.offsetX, 4, 96),
         y: clamp(pointerY - current.offsetY, 5, 96),
           }
@@ -265,49 +278,99 @@ export function GameLineupBoard({
     );
   }
 
+  /** Moves a player from a slot or the bench into a slot, swapping with whoever stands there. */
+  function movePlayer(fromSlotId: string, playerId: string, targetSlotId: string) {
+    const targetSlot = slotById.get(targetSlotId);
+    const player = cardById.get(playerId);
+    if (!targetSlot || !player || !canPlacePlayer(player)) {
+      return;
+    }
+    setAssignments((current) => {
+      const fromSlot = slotById.get(fromSlotId);
+      const next = { ...current };
+      const displacedPlayerId = next[targetSlot.id];
+      const displacedPlayer = displacedPlayerId ? cardById.get(displacedPlayerId) : undefined;
+
+      if (displacedPlayer?.lockedDefault) {
+        return current;
+      }
+
+      if (fromSlot && displacedPlayer && !canPlacePlayer(displacedPlayer)) {
+        return current;
+      }
+
+      next[targetSlot.id] = playerId;
+      if (targetSlot.id !== fromSlotId) {
+        if (displacedPlayerId) {
+          if (fromSlot) {
+            next[fromSlotId] = displacedPlayerId;
+          }
+        } else {
+          delete next[fromSlotId];
+        }
+      }
+      return next;
+    });
+  }
+
+  function benchPlayerFromSlot(slotId: string) {
+    setAssignments((current) => {
+      const next = { ...current };
+      delete next[slotId];
+      return next;
+    });
+  }
+
+  /** Tap to select, tap a second card or an empty slot to place or swap (works without dragging). */
+  function handleTap(fromSlotId: string, playerId: string) {
+    if (!selected) {
+      setSelected({ fromSlotId, playerId });
+      return;
+    }
+    if (selected.playerId === playerId) {
+      setSelected(null);
+      return;
+    }
+    const tappedSlot = slotById.has(fromSlotId);
+    const selectedSlot = slotById.has(selected.fromSlotId);
+    if (tappedSlot) {
+      movePlayer(selected.fromSlotId, selected.playerId, fromSlotId);
+    } else if (selectedSlot) {
+      movePlayer(fromSlotId, playerId, selected.fromSlotId);
+    } else {
+      setSelected({ fromSlotId, playerId });
+      return;
+    }
+    setSelected(null);
+  }
+
+  function tapEmptySlot(slotId: string) {
+    if (!selected || saveBlocked) {
+      return;
+    }
+    movePlayer(selected.fromSlotId, selected.playerId, slotId);
+    setSelected(null);
+  }
+
   function finishDrag(event: PointerEvent<HTMLDivElement>) {
     if (!drag || drag.pointerId !== event.pointerId) {
       return;
     }
 
-    const targetSlot = getNearestSlot(drag.x, drag.y, formationSlots);
-    const player = cardById.get(drag.playerId);
-
-    if (targetSlot && player && canPlacePlayer(player)) {
-      setAssignments((current) => {
-        const fromSlot = slotById.get(drag.fromSlotId);
-        const next = { ...current };
-        const displacedPlayerId = next[targetSlot.id];
-        const displacedPlayer = displacedPlayerId ? cardById.get(displacedPlayerId) : undefined;
-
-        if (displacedPlayer?.lockedDefault) {
-          return current;
-        }
-
-        if (fromSlot && displacedPlayer && !canPlacePlayer(displacedPlayer)) {
-          return current;
-        }
-
-        next[targetSlot.id] = drag.playerId;
-        if (targetSlot.id !== drag.fromSlotId) {
-          if (displacedPlayerId) {
-            if (fromSlot) {
-              next[drag.fromSlotId] = displacedPlayerId;
-            }
-          } else {
-            delete next[drag.fromSlotId];
-          }
-        }
-        return next;
-      });
-    } else if (slotById.has(drag.fromSlotId)) {
-      setAssignments((current) => {
-        const next = { ...current };
-        delete next[drag.fromSlotId];
-        return next;
-      });
+    if (!drag.moved) {
+      handleTap(drag.fromSlotId, drag.playerId);
+      setDrag(null);
+      return;
     }
 
+    const targetSlot = getNearestSlot(drag.x, drag.y, formationSlots);
+    if (targetSlot) {
+      movePlayer(drag.fromSlotId, drag.playerId, targetSlot.id);
+    } else if (slotById.has(drag.fromSlotId)) {
+      benchPlayerFromSlot(drag.fromSlotId);
+    }
+
+    setSelected(null);
     setDrag(null);
   }
 
@@ -406,7 +469,8 @@ export function GameLineupBoard({
           {formationSlots.map((slot) => {
             const playerId = assignments[slot.id];
             const player = playerId ? cardById.get(playerId) : undefined;
-            const isDragged = drag?.fromSlotId === slot.id;
+            const isDragged = drag?.fromSlotId === slot.id && drag.moved;
+            const isSelected = Boolean(player && selected?.playerId === player.id);
             const offPosPenalty = player && !isLineupPlayerBlocked(player)
               ? getPositionPenalty(player.positions.length ? player.positions : ["MID"], slot.zone)
               : 0;
@@ -418,8 +482,11 @@ export function GameLineupBoard({
                   "absolute h-[112px] w-[92px] rounded-md border border-dashed bg-black/20 p-1",
                   player && isOffPosition ? "border-rose-500/80" : slot.required ? "border-emerald-400/75" : "border-zinc-600/70",
                   !player ? "flex items-center justify-center text-[10px] font-black text-zinc-500" : "",
+                  !player && selected ? "cursor-pointer border-lime-300 text-lime-200" : "",
+                  isSelected ? "ring-2 ring-lime-300" : "",
                 )}
                 key={slot.id}
+                onClick={player ? undefined : () => tapEmptySlot(slot.id)}
                 style={{ left: `${slot.x}%`, top: `${slot.y}%`, transform: "translate(-50%, -50%)" }}
               >
                 {player && !isDragged ? (
@@ -450,7 +517,7 @@ export function GameLineupBoard({
             );
           })}
 
-          {drag ? <DraggedCard drag={drag} player={cardById.get(drag.playerId)} showArchetypes={archetypesEnabled} /> : null}
+          {drag?.moved ? <DraggedCard drag={drag} player={cardById.get(drag.playerId)} showArchetypes={archetypesEnabled} /> : null}
         </div>
 
         <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
@@ -465,7 +532,9 @@ export function GameLineupBoard({
       <section className={cn("rounded-lg border border-[var(--club-border)] bg-zinc-950/85 p-4", saveBlocked ? "opacity-70" : "")}>
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-zinc-50">Bank</h2>
-          <p className="mt-1 text-sm text-zinc-400">Nicht aufgestellte Spieler bleiben hier für spätere Wechsel.</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            Nicht aufgestellte Spieler bleiben hier. Zum Wechseln ziehen oder antippen: erst einen Spieler, dann seinen Platz.
+          </p>
         </div>
         {benchCards.length === 0 ? (
           <div className="rounded-md border border-dashed border-zinc-700 bg-zinc-900/70 p-4 text-sm text-zinc-400">
@@ -476,8 +545,9 @@ export function GameLineupBoard({
             {benchCards.map((player) => (
               <div
                 className={cn(
-                  "touch-none",
+                  "touch-none rounded-lg",
                   saveBlocked || isLineupPlayerBlocked(player) ? "cursor-not-allowed" : "cursor-grab active:cursor-grabbing",
+                  selected?.playerId === player.id ? "ring-2 ring-lime-300" : "",
                 )}
                 key={player.id}
                 onPointerDown={(event) => startBenchDrag(event, player.id)}

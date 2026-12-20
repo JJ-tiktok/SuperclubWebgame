@@ -85,6 +85,20 @@ export function GameChangerPopup({
     });
   }, [gameId]);
 
+  // Marks every queued event as read at once; they stay in the events dock.
+  const dismissAll = useCallback(() => {
+    setQueue((prev) => {
+      if (prev.length === 0) return prev;
+      markNewsIdsShown(gameId, prev.map((item) => item.id));
+      const newest = prev.reduce((latest, item) => (item.created_at > latest ? item.created_at : latest), prev[0].created_at);
+      const seen = getLastSeenAt(gameId);
+      if (!seen || newest > seen) {
+        setLastSeenAt(gameId, newest);
+      }
+      return [];
+    });
+  }, [gameId]);
+
   useEffect(() => {
     if (!current) return;
 
@@ -112,7 +126,7 @@ export function GameChangerPopup({
   const linkedEffect = findPendingEffectForNews(current, pendingEffects);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/60" onClick={dismiss} aria-hidden />
       <div
         className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}
@@ -167,9 +181,14 @@ export function GameChangerPopup({
         </div>
 
         {queueTotal > 1 ? (
-          <p className="mt-2 text-center text-xs text-zinc-500">
-            Noch {queueTotal - 1} weitere Ereignis{queueTotal - 1 === 1 ? "" : "se"}
-          </p>
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-zinc-500">
+            <span>
+              Noch {queueTotal - 1} weitere{queueTotal - 1 === 1 ? "s" : ""} Ereignis{queueTotal - 1 === 1 ? "" : "se"}
+            </span>
+            <button className="rounded px-2 py-1 font-medium text-zinc-300 underline-offset-2 hover:text-zinc-50 hover:underline" onClick={dismissAll} type="button">
+              Alle gelesen
+            </button>
+          </div>
         ) : null}
       </div>
     </div>

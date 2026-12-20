@@ -1,5 +1,6 @@
 "use client";
 
+import { BottomStackItem } from "@/components/game/shared/bottom-stack";
 import { Bell, BellOff, X } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getTurnAttention } from "@/lib/lobby/turn-attention";
@@ -121,8 +122,9 @@ export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId:
   }
 
   return (
+    <BottomStackItem>
     <div
-      className="fixed inset-x-3 top-14 z-40 mx-auto flex max-w-md items-center gap-3 rounded-lg border border-lime-300/60 bg-zinc-950/95 px-4 py-3 text-sm text-zinc-100 shadow-xl shadow-black/40 backdrop-blur sm:bottom-6 sm:top-auto"
+      className="flex items-center gap-3 rounded-lg border border-lime-300/60 bg-zinc-950/95 px-4 py-3 text-sm text-zinc-100 shadow-xl shadow-black/40 backdrop-blur"
       role="status"
     >
       <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-lime-300" aria-hidden />
@@ -145,5 +147,6 @@ export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId:
         <X className="h-4 w-4" />
       </button>
     </div>
+    </BottomStackItem>
   );
 }

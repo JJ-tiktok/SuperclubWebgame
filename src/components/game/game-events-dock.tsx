@@ -12,6 +12,7 @@ import {
   parseGameChangerHeadline,
   resolveClubName,
 } from "@/lib/game/game-changer-ui";
+import { useDockHeightVariable } from "@/components/game/shared/bottom-stack";
 import { cn } from "@/lib/utils";
 
 type FilterTab = "all" | "own";
@@ -35,6 +36,8 @@ export function GameEventsDock({
     () => false,
   );
   const chipRef = useRef<HTMLDivElement>(null);
+  const [dockElement, setDockElement] = useState<HTMLDivElement | null>(null);
+  useDockHeightVariable(news.length > 0 ? dockElement : null);
 
   const unreadCount = hydrated ? countUnreadOwnNews(news, ownClubId, gameId) : 0;
 
@@ -58,7 +61,7 @@ export function GameEventsDock({
   if (news.length === 0) return null;
 
   return (
-    <div className="sticky bottom-0 z-30 w-full border-t border-zinc-800 bg-zinc-950/95 backdrop-blur">
+    <div className="sticky bottom-0 z-30 w-full border-t border-zinc-800 bg-zinc-950/95 backdrop-blur" ref={setDockElement}>
       {expanded ? (
         <div className="max-h-[40vh] overflow-y-auto border-b border-zinc-800">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2">

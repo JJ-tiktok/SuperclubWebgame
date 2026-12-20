@@ -11,22 +11,22 @@ const MAX_LENGTH = 500;
 
 const seenListeners = new Set<() => void>();
 
-function seenKey(gameId: string) {
-  return `superclub:chat-seen:${gameId}`;
+function seenKey(scope: string) {
+  return `superclub:chat-seen:${scope}`;
 }
 
-function readSeen(gameId: string) {
+function readSeen(scope: string) {
   try {
-    return window.localStorage.getItem(seenKey(gameId)) ?? "";
+    return window.localStorage.getItem(seenKey(scope)) ?? "";
   } catch {
     return "";
   }
 }
 
-function writeSeen(gameId: string, iso: string) {
+function writeSeen(scope: string, iso: string) {
   try {
-    if ((window.localStorage.getItem(seenKey(gameId)) ?? "") >= iso) return;
-    window.localStorage.setItem(seenKey(gameId), iso);
+    if ((window.localStorage.getItem(seenKey(scope)) ?? "") >= iso) return;
+    window.localStorage.setItem(seenKey(scope), iso);
   } catch {
     return;
   }
@@ -49,13 +49,15 @@ function formatTime(iso: string) {
 
 export function GameChat({ currentUserId, snapshot }: { currentUserId: string; snapshot: LobbySnapshot }) {
   const gameId = snapshot.game.id;
+  // Per game and player, so two players sharing a browser keep their own unread count.
+  const seenScope = `${gameId}:${currentUserId}`;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<ChatMessageSnapshot[]>([]);
   const [pending, startTransition] = useTransition();
   const listRef = useRef<HTMLDivElement>(null);
-  const lastSeen = useSyncExternalStore(subscribeSeen, () => readSeen(gameId), () => "");
+  const lastSeen = useSyncExternalStore(subscribeSeen, () => readSeen(seenScope), () => "");
 
   // Messages from the live snapshot plus own messages the poll has not delivered yet.
   const fromSnapshot = snapshot.chat ?? [];
@@ -69,9 +71,9 @@ export function GameChat({ currentUserId, snapshot }: { currentUserId: string; s
 
   useEffect(() => {
     if (!open) return;
-    if (latestAt) writeSeen(gameId, latestAt);
+    if (latestAt) writeSeen(seenScope, latestAt);
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight });
-  }, [open, latestAt, gameId]);
+  }, [open, latestAt, seenScope]);
 
   function send(body: string) {
     const text = body.trim();

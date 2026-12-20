@@ -58,7 +58,7 @@ export function parseClubSelectionFromFormData(formData: FormData) {
 
     const color = normalizeClubColor(String(formData.get("custom_club_color") || ""));
     if (!color) {
-      return { ok: false, error: "Bitte waehle eine gueltige Clubfarbe im Format #RRGGBB." } as const;
+      return { ok: false, error: "Bitte wähle eine gültige Clubfarbe im Format #RRGGBB." } as const;
     }
 
     return { ok: true, selection: { kind: "custom", club_name: nameResult.value, club_color: color } } as const;
@@ -66,7 +66,7 @@ export function parseClubSelectionFromFormData(formData: FormData) {
 
   const template = getClubTemplate(rawTemplateId);
   if (!template) {
-    return { ok: false, error: "Bitte waehle einen verfuegbaren Verein aus." } as const;
+    return { ok: false, error: "Bitte wähle einen verfügbaren Verein aus." } as const;
   }
 
   return { ok: true, selection: { kind: "template", template } } as const;

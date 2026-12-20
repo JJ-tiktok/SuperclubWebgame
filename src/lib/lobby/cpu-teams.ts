@@ -125,7 +125,7 @@ export function pickCpuTeamsForSeason(
   if (ordered.length < requiredCpu) {
     return {
       ok: false,
-      error: `Zu wenige CPU-Teams in der Auswahl. Benoetigt: ${requiredCpu}, verfuegbar: ${ordered.length}.`,
+      error: `Zu wenige CPU-Teams in der Auswahl. Benötigt: ${requiredCpu}, verfügbar: ${ordered.length}.`,
     };
   }
 
@@ -142,22 +142,22 @@ export async function validateCpuTeamSelection(
   const minRequired = getMinCpuTeamsForLobby(settings);
 
   if (ids.length === 0) {
-    return { ok: false, error: `Bitte waehle mindestens ${minRequired} CPU-Mannschaften.` };
+    return { ok: false, error: `Bitte wähle mindestens ${minRequired} CPU-Mannschaften.` };
   }
 
   if (ids.length > catalog.length) {
-    return { ok: false, error: "Zu viele CPU-Mannschaften ausgewaehlt." };
+    return { ok: false, error: "Zu viele CPU-Mannschaften ausgewählt." };
   }
 
   const invalid = ids.filter((id) => !catalogIds.has(id));
   if (invalid.length > 0) {
-    return { ok: false, error: "Ungueltige CPU-Mannschaft in der Auswahl." };
+    return { ok: false, error: "Ungültige CPU-Mannschaft in der Auswahl." };
   }
 
   if (ids.length < minRequired) {
     return {
       ok: false,
-      error: `Fuer eine ${getTargetLeagueSize(settings)}er-Liga brauchst du mindestens ${minRequired} CPU-Mannschaften (bei einem menschlichen Manager).`,
+      error: `Für eine ${getTargetLeagueSize(settings)}er-Liga brauchst du mindestens ${minRequired} CPU-Mannschaften (bei einem menschlichen Manager).`,
     };
   }
 

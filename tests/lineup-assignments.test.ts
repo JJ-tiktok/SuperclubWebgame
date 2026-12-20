@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   DEFAULT_GIVEN_KEEPER_ID,
   applyDefaultGivenKeeperToLineupPowerPlayers,
+  buildBestAssignments,
   buildInitialAssignments,
   ensureDefaultKeeper,
   ensureGoalkeeperAssigned,
@@ -169,5 +170,46 @@ describe("lineup-assignments", () => {
     );
 
     assert.equal(powers.DEF.base, 13);
+  });
+});
+
+describe("buildBestAssignments", () => {
+  it("fills every slot with the strongest fit players and benches the rest", () => {
+    const strong = (id: string, zone: "ATT" | "DEF" | "MID", stars: number) => ({
+      ...fieldPlayer(id, zone),
+      skill: { current: stars, max: 5, potential: 5 },
+      sourceZone: "bench",
+    });
+    const cards = [
+      ...["d1", "d2", "d3", "d4", "d5"].map((id, i) => strong(id, "DEF", i + 1)),
+      ...["m1", "m2", "m3", "m4"].map((id) => strong(id, "MID", 2)),
+      strong("a1", "ATT", 1),
+      strong("a2", "ATT", 4),
+      { ...strong("a3", "ATT", 5), injured: true },
+      { ...strong("x1", "MID", 3), positions: ["MID", "ATT"] as Array<"MID" | "ATT"> },
+      keeper(),
+    ];
+    const assignments = buildBestAssignments(cards, formation442);
+    const placed = new Set(Object.values(assignments));
+
+    assert.equal(Object.keys(assignments).length, 11);
+    assert.equal(assignments.gk, "keeper-1");
+    assert.equal(placed.has("d1"), false, "weakest defender sits");
+    assert.equal(placed.has("a3"), false, "injured player sits");
+    assert.ok(placed.has("a2") && placed.has("x1"), "strong main-position players play");
+  });
+});
+
+describe("buildBestAssignments with a thin position", () => {
+  it("fills missing defenders out of position so the lineup is complete", () => {
+    const cards = [
+      fieldPlayer("d1", "DEF"),
+      ...["m1", "m2", "m3", "m4", "m5", "m6"].map((id) => fieldPlayer(id, "MID")),
+      ...["a1", "a2", "a3"].map((id) => fieldPlayer(id, "ATT")),
+      keeper(),
+    ];
+    const assignments = buildBestAssignments(cards, formation442);
+    assert.equal(Object.keys(assignments).length, 11);
+    assert.equal(assignments.gk, "keeper-1");
   });
 });

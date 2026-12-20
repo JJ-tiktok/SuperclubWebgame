@@ -263,7 +263,7 @@ function OverviewTab({ demo, selectedClub }: { demo: DemoGame; selectedClub: Clu
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-4">
         <Metric icon={Banknote} label="Aktuelles Budget" value={money(selectedClub.money)} detail={`Offseason netto ${money(finance.net)}`} />
-        <Metric icon={Sparkles} label="Staerkelevel" value={`${squadStars} Sterne`} detail="gesamter Kader" />
+        <Metric icon={Sparkles} label="Stärkelevel" value={`${squadStars} Sterne`} detail="gesamter Kader" />
         <Metric icon={Crown} label="Positionierung" value={`#${selectedClub.seasonRank}`} detail={clubStatusLabels[selectedClub.status]} />
         <Metric icon={Shuffle} label="Am Zug" value={turnClub?.name ?? "-"} detail={currentPick ? `Draft Pick ${currentPick}` : "wartet"} />
       </div>
@@ -283,7 +283,7 @@ function OverviewTab({ demo, selectedClub }: { demo: DemoGame; selectedClub: Clu
         <Panel>
           <PanelHeader>
             <div>
-              <PanelTitle>Naechste Aktionen</PanelTitle>
+              <PanelTitle>Nächste Aktionen</PanelTitle>
               <PanelDescription>Host-Steuerung</PanelDescription>
             </div>
             <ClipboardList size={18} className="text-zinc-500" aria-hidden />
@@ -291,7 +291,7 @@ function OverviewTab({ demo, selectedClub }: { demo: DemoGame; selectedClub: Clu
           <div className="grid gap-2 sm:grid-cols-2">
             {[
               ["Draft Board", "16 offene Karten"],
-              ["Finanzen", "Praemie + Stadion - Gehaelter"],
+              ["Finanzen", "Prämie + Stadion - Gehälter"],
               ["Scouting", "Levelbasierte Ziehungen"],
               ["Lineup Lock", "verdeckte Aufstellungen"],
             ].map(([title, value]) => (
@@ -344,7 +344,7 @@ function DraftTab({ demo }: { demo: DemoGame }) {
         <Panel>
           <PanelHeader>
             <div>
-              <PanelTitle>Naechste Runde</PanelTitle>
+              <PanelTitle>Nächste Runde</PanelTitle>
               <PanelDescription>Manager 2 startet</PanelDescription>
             </div>
             <ChevronsRight size={18} className="text-zinc-500" aria-hidden />
@@ -469,7 +469,7 @@ function MarketTab({ demo }: { demo: DemoGame }) {
         <PanelHeader>
           <div>
             <PanelTitle>Auktionsauflösung</PanelTitle>
-            <PanelDescription>Gleichstand nach Kaderstaerke</PanelDescription>
+            <PanelDescription>Gleichstand nach Kaderstärke</PanelDescription>
           </div>
           <Crown size={18} className="text-zinc-500" aria-hidden />
         </PanelHeader>

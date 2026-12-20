@@ -42,7 +42,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
       <Panel className="border-[var(--club-border)] bg-zinc-950/85">
         <PanelHeader>
           <div>
-            <PanelTitle>Spieltagsuebersicht</PanelTitle>
+            <PanelTitle>Spieltagsübersicht</PanelTitle>
             <PanelDescription>Die Saison wird beim Wechsel in die Prematch-Phase erzeugt.</PanelDescription>
           </div>
           <CalendarDays size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -65,7 +65,13 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
     );
   }
 
-  const matchdayFixtures = season.fixtures.filter((fixture) => fixture.matchday === season.current_matchday);
+  const isOwnFixture = (fixture: SeasonFixtureSnapshot) =>
+    Boolean(ownClub) &&
+    (fixture.home_participant.club_id === ownClub?.id || fixture.away_participant.club_id === ownClub?.id);
+  // The player's own match comes first; the CPU matches are only for reference.
+  const matchdayFixtures = season.fixtures
+    .filter((fixture) => fixture.matchday === season.current_matchday)
+    .sort((a, b) => Number(isOwnFixture(b)) - Number(isOwnFixture(a)));
   const completedCount = matchdayFixtures.filter((fixture) => fixture.status === "completed").length;
   const ownStanding = ownClub ? season.standings.find((s) => s.participant.club_id === ownClub.id) ?? null : null;
 
@@ -90,7 +96,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           <div>
             <PanelTitle>Keine Spieltage gefunden</PanelTitle>
             <PanelDescription>
-              Fuer diesen Spielstand wurden noch keine Fixtures erzeugt. Der Host kann den Saisonplan jetzt initialisieren.
+              Für diesen Spielstand wurden noch keine Fixtures erzeugt. Der Host kann den Saisonplan jetzt initialisieren.
             </PanelDescription>
           </div>
           <CalendarDays size={18} className="text-amber-200" aria-hidden />
@@ -118,7 +124,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
       <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="overview">
         <PanelHeader>
           <div>
-            <PanelTitle>Spieltagsuebersicht</PanelTitle>
+            <PanelTitle>Spieltagsübersicht</PanelTitle>
             <PanelDescription>
               Spieltag {season.current_matchday} von {Math.max(...season.fixtures.map((fixture) => fixture.matchday), 1)}
             </PanelDescription>
@@ -360,7 +366,7 @@ export function FixtureCard({
         <div className="flex flex-col justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/70 p-3">
           <div className="space-y-2 text-sm text-zinc-400">
             <p>
-              {ownSide ? (ownLocked ? "Deine Aufstellung ist gelockt." : "Locke deine Aufstellung fuer dieses Match.") : "Du bist in diesem Fixture Zuschauer."}
+              {ownSide ? (ownLocked ? "Deine Aufstellung ist gelockt." : "Locke deine Aufstellung für dieses Match.") : "Du bist in diesem Fixture Zuschauer."}
             </p>
             <p>CPU-Aufstellungen werden stabil am Fixture gespeichert.</p>
           </div>
@@ -374,7 +380,7 @@ export function FixtureCard({
                 <input name="club_id" type="hidden" value={ownClub.id} />
                 <input name="fixture_id" type="hidden" value={fixture.id} />
                 <Button className="w-full" type="submit" variant="secondary">
-                  Neu wuerfeln (Tippy)
+                  Neu würfeln (Tippy)
                 </Button>
               </form>
             </div>
@@ -399,13 +405,13 @@ export function FixtureCard({
                   </Button>
                 ) : (
                   <div className="rounded-md border border-amber-700 bg-amber-950/30 p-3">
-                    <p className="text-sm font-semibold text-amber-200">Aufstellung pruefen</p>
+                    <p className="text-sm font-semibold text-amber-200">Aufstellung prüfen</p>
                     <div className="mt-2 space-y-1 text-sm text-amber-200/80">
                       {hasInjuredInLineup ? (
                         <p>Ein oder mehrere Spieler in deiner Aufstellung sind verletzt und werden nicht eingesetzt.</p>
                       ) : null}
                       {hasIncompleteLineup ? (
-                        <p>Deine Aufstellung braucht 11 gesunde Spieler in einer gueltigen Formation.</p>
+                        <p>Deine Aufstellung braucht 11 gesunde Spieler in einer gültigen Formation.</p>
                       ) : null}
                     </div>
                     <p className="mt-2 text-sm text-amber-200/60">Du kannst die Aufstellung jetzt noch anpassen.</p>
@@ -420,7 +426,7 @@ export function FixtureCard({
                       </Button>
                       <a href={`/games/${snapshot.game.room_code}?view=lineup`}>
                         <Button type="button" variant="secondary">
-                          Aufstellung oeffnen
+                          Aufstellung öffnen
                         </Button>
                       </a>
                     </div>
@@ -433,7 +439,7 @@ export function FixtureCard({
             {isPvP && bothHumanLineupsLocked && matchState !== "completed" && ownSide ? (
               <div className="space-y-2">
                 <p className="text-xs text-zinc-400">
-                  Beide Aufstellungen sind gelockt. Setze optional Geheimwaffen ein und bestaetige dann das Match.
+                  Beide Aufstellungen sind gelockt. Setze optional Geheimwaffen ein und bestätige dann das Match.
                 </p>
                 <MatchCardsPanel
                   gameId={snapshot.game.id}
@@ -464,7 +470,7 @@ export function FixtureCard({
                   </form>
                 ) : (
                   <div className="rounded-md border border-zinc-700 bg-zinc-800/50 p-2 text-center text-xs text-zinc-400">
-                    {opponentReady ? "Beide bereit – Match laeuft..." : "Warte auf Gegner..."}
+                    {opponentReady ? "Beide bereit – Match läuft..." : "Warte auf Gegner..."}
                   </div>
                 )}
               </div>
@@ -553,7 +559,7 @@ export function ArchetypeScoutPanel({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Archetype-Scout</p>
-          <p className="text-sm font-semibold text-zinc-100">Moegliche Profile aus dem Kader</p>
+          <p className="text-sm font-semibold text-zinc-100">Mögliche Profile aus dem Kader</p>
         </div>
         <p className="text-xs text-zinc-500">Keine Starter-Vorschau</p>
       </div>

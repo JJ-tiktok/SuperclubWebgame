@@ -137,7 +137,7 @@ export function getAuctionStatusLabel(status: string): string {
     open: "aktiv",
     passed: "nicht verkauft",
     resolved: "verkauft",
-    resolving: "wird aufgeloest",
+    resolving: "wird aufgelöst",
     scheduled: "wartet",
   };
   return labels[status] ?? status;
@@ -166,7 +166,7 @@ export function getInvestmentLabel(action: string): string {
 
 export function getThirdLabel(label: "away_attack" | "home_attack" | "midfield"): string {
   const labels = {
-    away_attack: "Auswaerts greift an",
+    away_attack: "Auswärts greift an",
     home_attack: "Heim greift an",
     midfield: "Mittelfeld",
   } as const;

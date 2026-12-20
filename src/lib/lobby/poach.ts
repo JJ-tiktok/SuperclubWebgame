@@ -173,7 +173,7 @@ export function getPoachReasonLabel(reason: string) {
     below_market_value: "Gebot unter Marktwert",
     empty_offer: "Gebot leer",
     insufficient_money: "Zu wenig Geld",
-    invalid_target: "Ungueltiges Ziel",
+    invalid_target: "Ungültiges Ziel",
     not_offseason: "Nur Offseason",
     not_open: "Anfrage nicht offen",
     not_poachable: "Spieler nicht abwerbbar",
@@ -183,7 +183,7 @@ export function getPoachReasonLabel(reason: string) {
     transfers_blocked: "Transfers gesperrt",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }
 
 export function filterPoachablePlayersForBuyer(params: {

@@ -100,7 +100,7 @@ export function PrestigeView({
               </PanelTitle>
               <PanelDescription>
                 {prestige.winner_club_name
-                  ? `${prestige.winner_club_name} gewinnt mit dem hoechsten Prestige.`
+                  ? `${prestige.winner_club_name} gewinnt mit dem höchsten Prestige.`
                   : "Das Spiel ist abgeschlossen."}
               </PanelDescription>
             </div>
@@ -114,7 +114,7 @@ export function PrestigeView({
             <PanelTitle>Prestige-Rennen</PanelTitle>
             <PanelDescription>
               Ziel: {prestige.target} Prestige oder 2. Continental-Cup-Sieg loest die finale Saison aus.
-              {prestige.is_final_season ? " Aktuell laeuft die finale Saison." : ""}
+              {prestige.is_final_season ? " Aktuell läuft die finale Saison." : ""}
               {" "}
               Klicke auf einen Club, um die vergebenen Punkte zu sehen.
             </PanelDescription>
@@ -140,7 +140,7 @@ export function PrestigeView({
                     <span className="text-sm font-semibold text-zinc-500">#{index + 1}</span>
                     <p className="font-medium text-zinc-100">{club.club_name}</p>
                     {isOwn ? <Badge tone="blue">du</Badge> : null}
-                    {club.philosophy_fulfilled ? <Badge tone="green">Philosophie erfuellt</Badge> : null}
+                    {club.philosophy_fulfilled ? <Badge tone="green">Philosophie erfüllt</Badge> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={club.prestige_points < 0 ? "red" : "amber"}>{club.prestige_points} Prestige</Badge>
@@ -214,8 +214,8 @@ export function PrestigeView({
           ) : (
             <p className="text-sm text-zinc-500">
               {snapshot.game.phase === "lobby"
-                ? "Waehle deine Philosophie in der Lobby-Ansicht, bevor der Draft startet."
-                : "Keine Philosophie gewaehlt."}
+                ? "Wähle deine Philosophie in der Lobby-Ansicht, bevor der Draft startet."
+                : "Keine Philosophie gewählt."}
             </p>
           )}
         </Panel>
@@ -250,7 +250,7 @@ export function PrestigeView({
 
       {snapshot.game.phase === "completed" ? null : (
         <p className="text-xs text-zinc-600">
-          Final-Saison {prestige.final_season_number ? `#${prestige.final_season_number}` : "noch nicht ausgeloest"}.
+          Final-Saison {prestige.final_season_number ? `#${prestige.final_season_number}` : "noch nicht ausgelöst"}.
         </p>
       )}
     </div>

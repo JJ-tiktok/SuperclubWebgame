@@ -42,7 +42,7 @@ export function PendingEffectsList({
       </h4>
       {seasonEffects.length === 0 ? (
         <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3 text-xs text-zinc-500">
-          Keine offenen Effekte in dieser Saison. Ziehe Good- oder Bad-News-Karten ueber Doppel-Wuerfel im Match.
+          Keine offenen Effekte in dieser Saison. Ziehe Good- oder Bad-News-Karten über Doppel-Würfel im Match.
         </div>
       ) : (
         <ul className="space-y-2">

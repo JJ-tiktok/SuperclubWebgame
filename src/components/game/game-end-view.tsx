@@ -83,11 +83,11 @@ export function GameEndView({
             ) : null}
             {isOwnWinner ? (
               <p className="mt-4 max-w-xl text-sm text-emerald-200">
-                Glückwunsch — du hast das Prestige-Rennen gewonnen und diesen Spielstand fuer dich entschieden.
+                Glückwunsch — du hast das Prestige-Rennen gewonnen und diesen Spielstand für dich entschieden.
               </p>
             ) : (
               <p className="mt-4 max-w-xl text-sm text-zinc-400">
-                Die finale Saison ist abgeschlossen. Der Manager mit dem hoechsten Prestige gewinnt — bei Gleichstand
+                Die finale Saison ist abgeschlossen. Der Manager mit dem höchsten Prestige gewinnt — bei Gleichstand
                 entscheiden Continental-Cup-Siege, Tabellenplatz und Vereinsname.
               </p>
             )}
@@ -159,14 +159,14 @@ export function GameEndView({
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-zinc-800 px-4 text-sm font-medium text-zinc-100 transition hover:bg-zinc-700"
           href={`/games/${snapshot.game.room_code}?view=prestige`}
         >
-          Prestige-Uebersicht
+          Prestige-Übersicht
         </Link>
         <Link
           className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-zinc-700 bg-transparent px-4 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800"
           href="/lobby"
         >
           <ArrowLeft size={16} aria-hidden />
-          Zurueck zu den Savegames
+          Zurück zu den Savegames
         </Link>
       </div>
     </div>

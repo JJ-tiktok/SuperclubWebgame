@@ -20,9 +20,9 @@ export type PlayerHighlightEntry = {
 
 const HIGHLIGHT_LABELS: Record<PlayerHighlightCategory, string> = {
   top_rated: "Bestbewertet",
-  highest_potential: "Hoechstes Potenzial",
-  highest_growth_potential: "Hoechstes Steigerungspotenzial",
-  longest_tenure: "Laengste Vereinszugehoerigkeit",
+  highest_potential: "Höchstes Potenzial",
+  highest_growth_potential: "Höchstes Steigerungspotenzial",
+  longest_tenure: "Längste Vereinszugehörigkeit",
 };
 
 /** Trainings-Deckel auf der Karte: skill_max aus dem Katalog (leere Sterne bis max). */

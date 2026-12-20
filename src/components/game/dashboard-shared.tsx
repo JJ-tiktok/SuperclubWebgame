@@ -127,20 +127,20 @@ export function describeStaffEffects(effects: unknown[]): string {
       const fmt = (v: unknown) => formatMoney(Number(v));
       switch (eff.type) {
         case "zone_bonus": return `+${eff.stars} ${String(eff.zone)}`;
-        case "dice_zone_bonus": return `+${eff.stars} Wuerfelbonus (je Drittel)`;
+        case "dice_zone_bonus": return `+${eff.stars} Würfelbonus (je Drittel)`;
         case "captain_boost_extra": return `+${eff.stars} Captain-Boost`;
-        case "wage_multiplier": return `Gehaelter ×${eff.factor}`;
+        case "wage_multiplier": return `Gehälter ×${eff.factor}`;
         case "auction_discount": return `${fmt(eff.amount)} Rabatt (Deadline Day)`;
         case "scouting_extra_cards": return `+${eff.cards} Scouting-Karte(n)`;
         case "season_income_bonus": return `+${fmt(eff.amount)} pro Saison`;
         case "investment_action_bonus": return `+${eff.extra} Investment-Aktion`;
-        case "attractiveness_bonus": return `+${eff.stars} Attraktivitaet`;
-        case "status_tier_up": return `+${eff.tiers} Statusstufe (Stadion & Attraktivitaet)`;
+        case "attractiveness_bonus": return `+${eff.stars} Attraktivität`;
+        case "status_tier_up": return `+${eff.tiers} Statusstufe (Stadion & Attraktivität)`;
         case "chemistry_multiplier": return `Chemie-Bonus ×${eff.factor}`;
         case "training_player_bonus": return `+${eff.players} Trainingsplatz`;
-        case "new_signing_star_bonus": return `+${eff.stars} Stern auf neue Zugaenge`;
+        case "new_signing_star_bonus": return `+${eff.stars} Stern auf neue Zugänge`;
         case "injury_heal_manual": return `${eff.perMatchday} Heilung/Spieltag`;
-        case "draw_reroll": return `Unentschieden: neu wuerfeln (${eff.threshold}+ = Sieg)`;
+        case "draw_reroll": return `Unentschieden: neu würfeln (${eff.threshold}+ = Sieg)`;
         default: return String(eff.type).replaceAll("_", " ");
       }
     })

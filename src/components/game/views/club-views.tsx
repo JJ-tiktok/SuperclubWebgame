@@ -114,7 +114,7 @@ export function ClubOverviewView({
       <Panel className="border-[var(--club-border)] bg-zinc-950/85">
         <PanelHeader>
           <div>
-            <PanelTitle>{focus === "squad" ? "Kaderuebersicht" : "Vereinsgelaende"}</PanelTitle>
+            <PanelTitle>{focus === "squad" ? "Kaderübersicht" : "Vereinsgelände"}</PanelTitle>
             <PanelDescription>Clubdaten werden geladen.</PanelDescription>
           </div>
           <Building2 size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -143,7 +143,7 @@ export function ClubOverviewView({
             <PanelHeader>
               <div>
                 <PanelTitle>Sponsoring</PanelTitle>
-                <PanelDescription>Sponsoring ist in den Lobby-Einstellungen fuer diesen Spielstand ausgeschaltet.</PanelDescription>
+                <PanelDescription>Sponsoring ist in den Lobby-Einstellungen für diesen Spielstand ausgeschaltet.</PanelDescription>
               </div>
               <Banknote size={18} className="text-zinc-500" aria-hidden />
             </PanelHeader>
@@ -201,7 +201,7 @@ export function ClubFinancePanel({
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Metric detail="aktueller Kontostand" icon={Banknote} label="Geld" value={formatMoney(finance.money)} />
-        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne · 1M pro Stern`} icon={Users} label="Gehaelter" value={formatMoney(wages)} />
+        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne · 1M pro Stern`} icon={Users} label="Gehälter" value={formatMoney(wages)} />
       </div>
 
       <div className="rounded-md border border-zinc-800 bg-zinc-900/70 overflow-hidden">
@@ -221,7 +221,7 @@ export function ClubFinancePanel({
           </div>
           <div className="flex items-center justify-between px-4 py-2.5">
             <div>
-              <p className="text-sm text-zinc-200">Platzierungspraemie</p>
+              <p className="text-sm text-zinc-200">Platzierungsprämie</p>
               <p className="text-xs text-zinc-500">{rankLabel}</p>
             </div>
             <p className="text-sm font-semibold text-emerald-300">+{formatMoney(placementReward)}</p>
@@ -238,7 +238,7 @@ export function ClubFinancePanel({
         <div className="divide-y divide-zinc-800/60">
           <div className="flex items-center justify-between px-4 py-2.5">
             <div>
-              <p className="text-sm text-zinc-200">Gehaelter</p>
+              <p className="text-sm text-zinc-200">Gehälter</p>
               <p className="text-xs text-zinc-500">{formatStars(finance.squad_stars)} Sterne × 1M</p>
             </div>
             <p className="text-sm font-semibold text-rose-300">−{formatMoney(wages)}</p>
@@ -418,7 +418,7 @@ export function FacilityUpgradePanel({
     <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="facilities">
       <PanelHeader>
         <div>
-          <PanelTitle>Vereinsgelaende</PanelTitle>
+          <PanelTitle>Vereinsgelände</PanelTitle>
           <PanelDescription>
             {overview.investments.length}/{actionLimit} Investment-Aktionen in Saison {overview.season_number} verwendet.
             {ownClub.construction_yard_built ? " · Bauhof: +2 Slots" : ""}
@@ -461,7 +461,7 @@ export function FacilityUpgradePanel({
               {facility.renderEffects(facility.level)}
 
               <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                <span>Naechstes Upgrade</span>
+                <span>Nächstes Upgrade</span>
                 <span className="font-semibold text-zinc-300">{facility.level >= 4 ? "Max erreicht" : formatMoney(cost)}</span>
               </div>
               <form action={upgradeInvestmentAction} className="mt-2">
@@ -547,7 +547,7 @@ export function FacilityUpgradePanel({
                 )}
               </div>
               <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                <span>{facility.action === "construction_yard" && level >= 1 ? "Status" : "Naechstes Upgrade"}</span>
+                <span>{facility.action === "construction_yard" && level >= 1 ? "Status" : "Nächstes Upgrade"}</span>
                 <span className="font-semibold text-zinc-300">
                   {level >= maxLevel ? "Max erreicht" : formatMoney(cost)}
                 </span>
@@ -623,8 +623,8 @@ export function FacilityUpgradePanel({
               </div>
               <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs">
                 <p className="font-semibold text-zinc-400">Wie es funktioniert</p>
-                <p className="mt-1 text-zinc-300">2 zufaellige Mitarbeiterkarten werden gezogen. Einen kannst du rekrutieren oder beide ablehnen.</p>
-                <p className="mt-1.5 text-zinc-500">Max. 3 Mitarbeiter. Entlassen jederzeit moeglich.</p>
+                <p className="mt-1 text-zinc-300">2 zufällige Mitarbeiterkarten werden gezogen. Einen kannst du rekrutieren oder beide ablehnen.</p>
+                <p className="mt-1.5 text-zinc-500">Max. 3 Mitarbeiter. Entlassen jederzeit möglich.</p>
                 {hasFreeStaffOffer ? (
                   <p className="mt-2 text-amber-200">
                     Manager of the Year: Zuerst Mitarbeiter ziehen, solange noch Investment-Aktionen frei sind – danach geht der Gratis-Zug nicht mehr.
@@ -645,7 +645,7 @@ export function FacilityUpgradePanel({
                       : staffCheckOk
                         ? hasFreeStaffOffer
                           ? "Gratis Staff-Draw (Game Changer)"
-                          : "Mitarbeitermarkt oeffnen"
+                          : "Mitarbeitermarkt öffnen"
                         : getStaffRecruitReasonLabel(staffBlockReason ?? "investment_action_limit")
                   }
                   type="submit"
@@ -713,7 +713,7 @@ export function SquadHubPanel({
       <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="hub">
         <PanelHeader>
           <div>
-            <PanelTitle>Kaderuebersicht</PanelTitle>
+            <PanelTitle>Kaderübersicht</PanelTitle>
             <PanelDescription>Eigene und fremde Manager-Kader im direkten Vergleich.</PanelDescription>
           </div>
           <Users size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -788,8 +788,8 @@ export function OtherClubSquadPanel({
     : transfersBlocked
       ? "Manager-Transfers sind durch einen Game-Changer gesperrt."
       : isOffseason
-        ? "Manager-Angebote sind in dieser Phase moeglich."
-        : "Angebote sind erst in der Offseason moeglich.";
+        ? "Manager-Angebote sind in dieser Phase möglich."
+        : "Angebote sind erst in der Offseason möglich.";
 
   return (
     <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="roster">
@@ -801,7 +801,7 @@ export function OtherClubSquadPanel({
         <Eye size={18} className="text-[var(--club-color)]" aria-hidden />
       </PanelHeader>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Metric detail={`max. ${MAX_SQUAD_SIZE} Spieler`} icon={Users} label="Kadergroesse" value={`${selectedSquad.player_count} / ${MAX_SQUAD_SIZE}`} />
+        <Metric detail={`max. ${MAX_SQUAD_SIZE} Spieler`} icon={Users} label="Kadergröße" value={`${selectedSquad.player_count} / ${MAX_SQUAD_SIZE}`} />
         <Metric detail={`${selectedSquad.injured_count} verletzt`} icon={Sparkles} label="Kadersterne gesamt" value={formatStars(selectedSquad.squad_stars)} />
         <Metric detail="Durchschnitt pro Spieler" icon={Sparkles} label="Sterne/Spieler" value={selectedSquad.player_count > 0 ? formatStars(selectedSquad.squad_stars / selectedSquad.player_count) : "-"} />
       </div>
@@ -833,7 +833,7 @@ export function OtherClubSquadPanel({
                 <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-zinc-400">
                   <SmallInfo label="Status" value={owned.injured ? "Verletzt" : owned.current_zone === "bench" ? "Nicht aufgestellt" : "Aufgestellt"} />
                   <SmallInfo label="Zone" value={owned.current_zone} />
-                  <SmallInfo label="Staerke" value={formatStars(Number(owned.current_stars))} />
+                  <SmallInfo label="Stärke" value={formatStars(Number(owned.current_stars))} />
                   <SmallInfo label="Marktwert" value={formatMoney(getCardTransferMoney(card.market))} />
                 </div>
                 <Button
@@ -892,7 +892,7 @@ export function TransferOfferModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-lg font-bold text-zinc-50">Angebot machen</p>
-            <p className="mt-1 text-sm text-zinc-400">Waehle Geld und optional einen eigenen Spieler fuer den Tausch.</p>
+            <p className="mt-1 text-sm text-zinc-400">Wähle Geld und optional einen eigenen Spieler für den Tausch.</p>
           </div>
           <Button className="h-8 px-2" onClick={onClose} type="button" variant="outline">
             <X size={15} aria-hidden />
@@ -927,7 +927,7 @@ export function TransferOfferModal({
               </>
             ) : (
               <div className="flex min-h-[220px] items-center justify-center rounded-md border border-dashed border-zinc-700 bg-zinc-950/60 px-4 text-center text-xs text-zinc-500">
-                Optional unten einen eigenen Spieler auswaehlen
+                Optional unten einen eigenen Spieler auswählen
               </div>
             )}
           </div>
@@ -1199,7 +1199,7 @@ export function RenameClubPlayerModal({
               placeholder={player.player.display_name}
             />
           </label>
-          <p className="text-xs text-zinc-500">Leer speichern setzt den Namen auf den Originalnamen zurueck.</p>
+          <p className="text-xs text-zinc-500">Leer speichern setzt den Namen auf den Originalnamen zurück.</p>
           <div className="flex flex-wrap justify-end gap-2">
             <Button onClick={onClose} type="button" variant="outline">
               Abbrechen
@@ -1217,7 +1217,7 @@ export function RenameClubPlayerModal({
             <input name="return_view" type="hidden" value={returnView} />
             <input name="custom_name" type="hidden" value="" />
             <Button type="submit" variant="secondary">
-              Zuruecksetzen
+              Zurücksetzen
             </Button>
           </form>
         ) : null}
@@ -1330,7 +1330,7 @@ export function StaffMarketView({
       <PanelHeader>
         <div>
           <PanelTitle>Mitarbeitermarkt</PanelTitle>
-          <PanelDescription>Waehle einen Mitarbeiter zur Rekrutierung oder lehne beide ab.</PanelDescription>
+          <PanelDescription>Wähle einen Mitarbeiter zur Rekrutierung oder lehne beide ab.</PanelDescription>
         </div>
         <UserCheck size={18} className="text-[var(--club-color)]" aria-hidden />
       </PanelHeader>

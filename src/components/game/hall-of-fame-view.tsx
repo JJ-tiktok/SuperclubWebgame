@@ -33,7 +33,7 @@ export function HallOfFameView({
           <div>
             <PanelTitle>Hall of Fame</PanelTitle>
             <PanelDescription>
-              Vereinslegenden, Trainingshelden und die groessten Entwicklungen — inklusive eigener Spielernamen.
+              Vereinslegenden, Trainingshelden und die größten Entwicklungen — inklusive eigener Spielernamen.
             </PanelDescription>
           </div>
           <Award size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -45,7 +45,7 @@ export function HallOfFameView({
         </div>
 
         <p className="mt-3 text-xs text-zinc-500">
-          Trainingshelden zaehlen nur Sterne aus echtem Training — nicht Game-Changer oder Sponsoring.
+          Trainingshelden zählen nur Sterne aus echtem Training — nicht Game-Changer oder Sponsoring.
         </p>
       </Panel>
 
@@ -63,7 +63,7 @@ export function HallOfFameView({
 
       <p className="text-center text-xs text-zinc-600">
         <Link className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline" href={`/games/${roomCode}?view=dashboard`}>
-          Zurueck zum Dashboard
+          Zurück zum Dashboard
         </Link>
       </p>
     </div>
@@ -104,7 +104,7 @@ function HallOfFameCategoryCard({
       </PanelHeader>
 
       {category.entries.length === 0 ? (
-        <p className="text-sm text-zinc-500">Noch keine Eintraege in dieser Kategorie.</p>
+        <p className="text-sm text-zinc-500">Noch keine Einträge in dieser Kategorie.</p>
       ) : (
         <ol className="space-y-2">
           {category.entries.map((entry) => (

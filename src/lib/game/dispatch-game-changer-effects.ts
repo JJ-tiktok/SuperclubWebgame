@@ -54,7 +54,7 @@ async function applyTargetedInjury(
     clubPlayerId: target.id,
     untilMatchday: until,
   });
-  const durationLabel = effect.duration === "season" ? "Rest der Saison" : "naechstes Spiel";
+  const durationLabel = effect.duration === "season" ? "Rest der Saison" : "nächstes Spiel";
   return { applied: true, detail: `${target.display_name} verletzt (${durationLabel})`, clubPlayerId: target.id };
 }
 

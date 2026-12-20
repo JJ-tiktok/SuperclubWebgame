@@ -26,7 +26,7 @@ export default async function LobbyPage() {
   if (savedGamesResult.status === "fulfilled") {
     savedGames = savedGamesResult.value;
   } else {
-    savedGamesIssue = getErrorMessage(savedGamesResult.reason, "Spielstaende konnten nicht geladen werden.");
+    savedGamesIssue = getErrorMessage(savedGamesResult.reason, "Spielstände konnten nicht geladen werden.");
   }
 
   if (cpuTeamsResult.status === "fulfilled") {

@@ -8,7 +8,7 @@ export const SCOUTING_PILES = [
   { key: "africa", label: "Afrika" },
   { key: "asia", label: "Asien" },
   { key: "north_america", label: "Nordamerika" },
-  { key: "south_america", label: "Suedamerika" },
+  { key: "south_america", label: "Südamerika" },
   { key: "oceania", label: "Ozeanien" },
 ] as const;
 
@@ -233,5 +233,5 @@ export function getScoutingActionLabel(reason: string) {
     transfers_blocked: "Transfers gesperrt",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }

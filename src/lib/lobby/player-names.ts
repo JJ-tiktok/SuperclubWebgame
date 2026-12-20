@@ -44,5 +44,5 @@ export function getClubPlayerCustomNameReasonLabel(reason: CustomNameValidationR
     too_long: `Der Name darf maximal ${CLUB_PLAYER_CUSTOM_NAME_MAX_LENGTH} Zeichen lang sein.`,
   } satisfies Record<string, string>;
 
-  return labels[reason] ?? "Name nicht gueltig.";
+  return labels[reason] ?? "Name nicht gültig.";
 }

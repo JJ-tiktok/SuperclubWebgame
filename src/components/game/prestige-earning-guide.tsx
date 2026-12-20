@@ -13,7 +13,7 @@ export function PrestigeEarningGuide({ compact = false }: { compact?: boolean })
           <PanelTitle>So sammelst du Prestige</PanelTitle>
           <PanelDescription>
             {compact
-              ? "Kurzuebersicht der Prestige-Quellen im Spiel."
+              ? "Kurzübersicht der Prestige-Quellen im Spiel."
               : "Alle Wege zu Prestigepunkten — Saisonboni, Continental Cup, Sponsoring, Infrastruktur und Philosophien."}
           </PanelDescription>
         </div>

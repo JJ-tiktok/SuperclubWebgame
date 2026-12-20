@@ -40,7 +40,7 @@ export function PhilosophySelectionPanel({
         <div>
           <PanelTitle>Vereinsphilosophie</PanelTitle>
           <PanelDescription>
-            Waehle dein einmaliges Langzeitziel vor dem Draft. Alle Manager sehen die Strategien der anderen.
+            Wähle dein einmaliges Langzeitziel vor dem Draft. Alle Manager sehen die Strategien der anderen.
           </PanelDescription>
         </div>
         <Badge tone={philosophyChosen === clubs.length ? "green" : "neutral"}>
@@ -85,17 +85,17 @@ export function PhilosophySelectionPanel({
                     type="button"
                     variant="secondary"
                   >
-                    Waehlen
+                    Wählen
                   </Button>
                 ) : (
                   <div className="mt-3 space-y-2">
                     <p className="text-xs text-amber-200">
-                      <span className="font-medium">{philosophy.label}</span> wirklich waehlen? Die Entscheidung ist
-                      endgueltig und kann nicht geaendert werden.
+                      <span className="font-medium">{philosophy.label}</span> wirklich wählen? Die Entscheidung ist
+                      endgültig und kann nicht geaendert werden.
                     </p>
                     <div className="flex gap-2">
                       <Button className="flex-1" disabled={isPending} onClick={() => choosePhilosophy(philosophy.id)} type="button">
-                        Bestaetigen
+                        Bestätigen
                       </Button>
                       <Button
                         className="flex-1"

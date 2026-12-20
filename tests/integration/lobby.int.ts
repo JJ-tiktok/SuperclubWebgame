@@ -94,7 +94,7 @@ describe("lobby", () => {
     ]);
     const failures = [first, second].filter((r) => r instanceof Error);
     assert.equal(failures.length, 1);
-    assert.match((failures[0] as Error).message, /bereits gewaehlt/);
+    assert.match((failures[0] as Error).message, /bereits gewählt/);
   });
 
   it("startet das Spiel bei Doppelklick genau einmal mit einer Draft-Runde", async () => {

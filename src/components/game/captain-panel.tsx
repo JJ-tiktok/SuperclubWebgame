@@ -39,10 +39,10 @@ export function CaptainPanel({
           <PanelDescription>
             {hasBoost
               ? staffBoost > 0 && placementBoost > 0
-                ? `Dein Captain erhaelt +${boost} Sterne in seiner Zone (+${placementBoost} Platzierung, +${staffBoost} Mitarbeiter).`
+                ? `Dein Captain erhält +${boost} Sterne in seiner Zone (+${placementBoost} Platzierung, +${staffBoost} Mitarbeiter).`
                 : staffBoost > 0
-                  ? `Dein Captain erhaelt +${boost} Sterne in seiner Zone (Mitarbeiter-Bonus).`
-                  : `Dein Captain erhaelt +${boost} Sterne in seiner Zone (Saison-Bonus aus Platzierung).`
+                  ? `Dein Captain erhält +${boost} Sterne in seiner Zone (Mitarbeiter-Bonus).`
+                  : `Dein Captain erhält +${boost} Sterne in seiner Zone (Saison-Bonus aus Platzierung).`
               : "Noch kein Captain-Boost. Der Bonus wird nach Saisonende anhand der Platzierung vergeben."}
           </PanelDescription>
         </div>

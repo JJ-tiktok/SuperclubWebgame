@@ -128,7 +128,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-4">
           <Metric detail="aktueller Kontostand" icon={Banknote} label="Budget" value={formatMoney(overview.finance.money)} />
-          <Metric detail="Pool-Verkaufslimit" icon={UserMinus} label="Verkaeufe" value={`${salesCount}/2`} />
+          <Metric detail="Pool-Verkaufslimit" icon={UserMinus} label="Verkäufe" value={`${salesCount}/2`} />
           <Metric detail="Manager-Transferlimit" icon={ArrowLeftRight} label="Manager-Abgaenge" value={`${managerDeparturesCount}/${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
           <Metric detail={transfersBlocked ? "Game-Changer-Sperre" : isOffseason ? "Transfers aktiv" : "nur Offseason"} icon={CalendarDays} label="Phase" value={snapshot.game.phase} />
         </div>
@@ -152,7 +152,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             <PanelTitle>Eigener Kader</PanelTitle>
             <PanelDescription>
               {squadOverCapacity
-                ? `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${squadSize - MAX_SQUAD_SIZE} Entlassung(en) noetig`
+                ? `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${squadSize - MAX_SQUAD_SIZE} Entlassung(en) nötig`
                 : `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${MAX_SQUAD_SIZE - squadSize} Plätze frei`}
             </PanelDescription>
           </div>
@@ -160,7 +160,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </PanelHeader>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Badge tone={isReleaseMode ? "amber" : saleCheck.ok ? "green" : "red"}>
-            {isReleaseMode ? "Entlassungen noetig" : saleCheck.ok ? "Verkauf moeglich" : getScoutingCheckLabel(saleCheck)}
+            {isReleaseMode ? "Entlassungen nötig" : saleCheck.ok ? "Verkauf möglich" : getScoutingCheckLabel(saleCheck)}
           </Badge>
           <Badge tone={squadOverCapacity ? "red" : squadSize >= MAX_SQUAD_SIZE ? "amber" : "neutral"}>
             {squadSize} / {MAX_SQUAD_SIZE} Spieler
@@ -216,7 +216,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                         </Badge>
                       </div>
                       <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-zinc-400 sm:grid-cols-3">
-                        <SmallInfo label="Staerke" value={`${formatStars(currentStars)} / ${formatStars(maxStars)}`} />
+                        <SmallInfo label="Stärke" value={`${formatStars(currentStars)} / ${formatStars(maxStars)}`} />
                         <SmallInfo label="Zone" value={owned.current_zone} />
                         <SmallInfo label="Kaufpreis" value={purchasePrice != null ? formatMoney(purchasePrice) : "—"} />
                         <SmallInfo label="Transfer Value" value={formatMoney(getCardTransferMoney(card.market))} />
@@ -270,7 +270,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           <PanelHeader>
             <div>
               <PanelTitle>Ausgehende Anfragen</PanelTitle>
-              <PanelDescription>Offene Angebote, die du zurueckziehen kannst.</PanelDescription>
+              <PanelDescription>Offene Angebote, die du zurückziehen kannst.</PanelDescription>
             </div>
             <ShoppingCart size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
@@ -312,7 +312,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             </PanelHeader>
             {!poachingEnabled ? (
               <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-                Abwerbungen sind aktuell nicht moeglich.
+                Abwerbungen sind aktuell nicht möglich.
               </div>
             ) : !transferMarket || transferMarket.poachable_clubs.length === 0 ? (
               <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -363,7 +363,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               <PanelHeader>
                 <div>
                   <PanelTitle>Eingehende Abwerbungen</PanelTitle>
-                  <PanelDescription>Ablehnung sperrt den Spieler fuer die kommende Saison auf der Bank.</PanelDescription>
+                  <PanelDescription>Ablehnung sperrt den Spieler für die kommende Saison auf der Bank.</PanelDescription>
                 </div>
                 <Gavel size={18} className="text-[var(--club-color)]" aria-hidden />
               </PanelHeader>
@@ -389,7 +389,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               <PanelHeader>
                 <div>
                   <PanelTitle>Ausgehende Abwerbungen</PanelTitle>
-                  <PanelDescription>Offene Anfragen an schwaecher eingestufte Vereine. Pro Saison nur ein Zielspieler pro Gegner-Verein.</PanelDescription>
+                  <PanelDescription>Offene Anfragen an schwächer eingestufte Vereine. Pro Saison nur ein Zielspieler pro Gegner-Verein.</PanelDescription>
                 </div>
                 <Target size={18} className="text-[var(--club-color)]" aria-hidden />
               </PanelHeader>
@@ -559,7 +559,7 @@ export function PoachRequestCard({
           <input name="room_code" type="hidden" value={snapshot.game.room_code} />
           <input name="request_id" type="hidden" value={request.id} />
           <Button size="sm" type="submit" variant="outline">
-            Zurueckziehen
+            Zurückziehen
           </Button>
         </form>
       )}
@@ -638,7 +638,7 @@ export function TransferOfferCard({
       ) : (
         <div className="mt-3 grid gap-2 text-xs text-zinc-400 sm:grid-cols-2">
           <SmallInfo label="Angefragt" value={targetName} />
-          <SmallInfo label="Position / Staerke" value={formatTransferPlayerMeta(targetPlayer)} />
+          <SmallInfo label="Position / Stärke" value={formatTransferPlayerMeta(targetPlayer)} />
           <SmallInfo label="Geld" value={formatMoney(offer.cash_amount)} />
           <SmallInfo label="Von" value={offer.from_club.club_name} />
         </div>
@@ -678,7 +678,7 @@ export function TransferOfferCard({
             <input name="offer_id" type="hidden" value={offer.id} />
             <Button size="sm" type="submit" variant="outline">
               <X size={14} aria-hidden />
-              Zurueckziehen
+              Zurückziehen
             </Button>
           </form>
         )}
@@ -740,7 +740,7 @@ export function CounterTransferOfferModal({
           <div>
             <p className="text-lg font-bold text-zinc-50">Gegenangebot senden</p>
             <p className="mt-1 text-sm text-zinc-400">
-              Der angefragte Spieler bleibt fix. Du veraenderst nur Geldbetrag und optionalen Tauschspieler.
+              Der angefragte Spieler bleibt fix. Du veränderst nur Geldbetrag und optionalen Tauschspieler.
             </p>
           </div>
           <Button className="h-8 px-2" onClick={onClose} type="button" variant="outline">
@@ -778,7 +778,7 @@ export function CounterTransferOfferModal({
               </>
             ) : (
               <div className="flex min-h-[220px] items-center justify-center rounded-md border border-dashed border-zinc-700 bg-zinc-950/60 px-4 text-center text-xs text-zinc-500">
-                Optional unten einen Spieler des Bieters auswaehlen
+                Optional unten einen Spieler des Bieters auswählen
               </div>
             )}
           </div>

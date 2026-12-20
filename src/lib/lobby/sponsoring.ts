@@ -216,7 +216,7 @@ export function describeSponsorProgress(contract: SponsorContractSnapshot): stri
     case "min_thirds_won":
       return `${p.thirds_won ?? 0}/${Number(cfg.min ?? 6)} Drittel gewonnen`;
     case "max_new_signings":
-      return `${p.new_signings ?? 0}/${Number(cfg.max ?? 1)} Zugaenge max.`;
+      return `${p.new_signings ?? 0}/${Number(cfg.max ?? 1)} Zugänge max.`;
     case "min_budget_after_offseason":
       return p.offseason_budget_ok
         ? "Budget-Ziel erreicht"
@@ -418,7 +418,7 @@ export function describeSponsorReward(deal: SponsorDealDefinition): string {
     case "extra_training_unit":
       return `+${Number(cfg.count ?? 1)} Trainingseinheit(en)`;
     case "status_boost":
-      return `Status +${Number(cfg.delta ?? 1)} fuer ${Number(cfg.seasons ?? 1)} Saison(en)`;
+      return `Status +${Number(cfg.delta ?? 1)} für ${Number(cfg.seasons ?? 1)} Saison(en)`;
     case "stadium_rebuild":
       return `Stadion Level ${Number(cfg.stadium_level ?? 2)} + Status-Bonus`;
     case "extra_scouting_draws":
@@ -426,7 +426,7 @@ export function describeSponsorReward(deal: SponsorDealDefinition): string {
     case "free_staff":
       return "Gratis Mitarbeiter";
     case "defense_bonus":
-      return `Abwehr +${Number(cfg.delta ?? 1)} fuer ${Number(cfg.seasons ?? 1)} Saison(en)`;
+      return `Abwehr +${Number(cfg.delta ?? 1)} für ${Number(cfg.seasons ?? 1)} Saison(en)`;
     case "stadium_income_multiplier":
       return `Stadioneinnahmen x${Number(cfg.factor ?? 2)}`;
     case "player_potential_boost":

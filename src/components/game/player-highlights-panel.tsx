@@ -31,7 +31,7 @@ export function PlayerHighlightsPanel({
       <PanelHeader>
         <div>
           <PanelTitle>Kader-Highlights</PanelTitle>
-          <PanelDescription>Deine praeegenden Spieler — inklusive eigener Namen.</PanelDescription>
+          <PanelDescription>Deine prägenden Spieler — inklusive eigener Namen.</PanelDescription>
         </div>
         <Users size={18} className="text-[var(--club-color)]" aria-hidden />
       </PanelHeader>

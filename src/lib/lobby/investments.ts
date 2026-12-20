@@ -39,7 +39,7 @@ export function getStaffRecruitReasonLabel(reason: string) {
     staff_limit: "Max. 3 Mitarbeiter",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }
 
 export function getStaffRecruitBlockReason(input: StaffRecruitCheckInput & { hasFreeStaffOffer?: boolean }) {
@@ -66,7 +66,7 @@ export function getStaffRecruitHint(input: {
     return "Game Changer aktiv: Mitarbeiter-Zug jetzt nutzen – kostet keine Aktion, braucht aber noch freie Investment-Slots.";
   }
   if (input.hasFreeStaffSigning && slotsLeft > 0) {
-    return "Gratis-Verpflichtung bereit, sobald du ein Staff-Angebot oeffnest.";
+    return "Gratis-Verpflichtung bereit, sobald du ein Staff-Angebot öffnest.";
   }
   return null;
 }
@@ -123,7 +123,7 @@ export function getUpgradeReasonLabel(reason: string) {
     same_department_twice: "Bereits investiert",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }
 
 function clampLevel(level: number) {

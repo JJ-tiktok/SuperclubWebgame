@@ -108,7 +108,7 @@ async function joinGame(formData: FormData) {
   const clubSelectionResult = parseClubSelectionFromFormData(formData);
 
   if (!validateRoomCode(roomCode)) {
-    throw new Error("Bitte gib einen gueltigen Room-Code ein.");
+    throw new Error("Bitte gib einen gültigen Room-Code ein.");
   }
 
   if (!clubSelectionResult.ok) {
@@ -159,7 +159,7 @@ export async function selectPhilosophyAction(gameId: string, philosophyId: strin
     const { userId } = await requireLobbyUser();
 
     if (!isValidPhilosophyId(philosophyId)) {
-      return { ok: false, error: "Ungueltige Vereinsphilosophie." };
+      return { ok: false, error: "Ungültige Vereinsphilosophie." };
     }
 
     const result = await chooseLobbyPhilosophy(getDb(), gameId, userId, philosophyId);

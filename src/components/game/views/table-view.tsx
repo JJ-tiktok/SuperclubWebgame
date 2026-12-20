@@ -94,7 +94,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
       legendDot: "bg-sky-500",
     },
     {
-      label: "Titelanwaerter",
+      label: "Titelanwärter",
       min: 80,
       max: BOARD_MAX,
       emptyBorder: "border-emerald-950",
@@ -265,7 +265,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
               <div>
                 <PanelTitle>Managerwertung</PanelTitle>
                 <PanelDescription>
-                  Rangliste nach Siegpunkten (nur Manager-Spiele). Status und Attraktivitaet aus Kadersterne + Siegpunkte.
+                  Rangliste nach Siegpunkten (nur Manager-Spiele). Status und Attraktivität aus Kadersterne + Siegpunkte.
                 </PanelDescription>
               </div>
               <Crown size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -280,7 +280,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                     <th className="py-2 pr-3">Siegpunkte</th>
                     <th className="py-2 pr-3">Stufen-Score</th>
                     <th className="py-2 pr-3">Status</th>
-                    <th className="py-2 pr-3">Attraktivitaet</th>
+                    <th className="py-2 pr-3">Attraktivität</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-900">

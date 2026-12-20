@@ -50,13 +50,13 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
             <BooleanSettingToggle
               defaultEnabled={defaultSettings.continental_cup_enabled ?? true}
               description="Nach geraden Saisons ab Saison 2 ein K.o.-Turnier."
-              disabledDescription="Aus: nach Saisonende direkt in die naechste Off-Season."
+              disabledDescription="Aus: nach Saisonende direkt in die nächste Off-Season."
               label="Continental Cup"
               name="continental_cup_enabled"
             />
             <BooleanSettingToggle
               defaultEnabled={defaultSettings.sponsoring_enabled ?? true}
-              description="Sponsorenvertraege, Ziele und Sponsoren-Effekte aktivieren."
+              description="Sponsorenverträge, Ziele und Sponsoren-Effekte aktivieren."
               disabledDescription="Aus: Sponsoring wird im Spiel ausgeblendet und ignoriert."
               label="Sponsoring"
               name="sponsoring_enabled"
@@ -102,7 +102,7 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
           <ClubSelection name="club_template_id" />
           <ActionError state={joinState} />
           <Button type="submit" className="w-full" variant="secondary" disabled={joinPending}>
-            {joinPending ? "Beitritt laeuft..." : "Beitreten"}
+            {joinPending ? "Beitritt läuft..." : "Beitreten"}
           </Button>
         </form>
       </Panel>
@@ -172,7 +172,7 @@ function CpuTeamSelect({ teams }: { teams: CpuTeamCatalogRow[] }) {
         CPU-Gegner ({selected.size} gewaehlt, min. {minRequired})
       </legend>
       <p className="text-xs text-zinc-500">
-        Waehle die Mannschaften fuer die Liga. Beim Saisonstart werden so viele Teams eingebunden, wie fuer die Spieleranzahl noetig sind (Reihenfolge = deine Auswahl).
+        Wähle die Mannschaften für die Liga. Beim Saisonstart werden so viele Teams eingebunden, wie für die Spieleranzahl nötig sind (Reihenfolge = deine Auswahl).
       </p>
       <input name="cpu_team_ids" type="hidden" value={JSON.stringify(selectedIds)} />
       <div className="grid gap-2 sm:grid-cols-2">
@@ -289,11 +289,11 @@ function ClubSelection({ name }: { name: string }) {
               <div className="mt-2 grid grid-cols-[44px_1fr] gap-2">
                 <label
                   className="relative h-11 cursor-pointer overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 focus-within:border-lime-300"
-                  title="Farbe waehlen"
+                  title="Farbe wählen"
                 >
                   <span className="absolute inset-1 rounded" style={{ backgroundColor: customClubColor }} />
                   <input
-                    aria-label="Clubfarbe per Farbauswahl waehlen"
+                    aria-label="Clubfarbe per Farbauswahl wählen"
                     className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                     onChange={(event) => setCustomClubColor(event.target.value.toUpperCase())}
                     type="color"
@@ -311,7 +311,7 @@ function ClubSelection({ name }: { name: string }) {
               </div>
             </div>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2" aria-label="Clubfarbe waehlen">
+          <div className="mt-3 flex flex-wrap gap-2" aria-label="Clubfarbe wählen">
             {CUSTOM_CLUB_COLOR_SWATCHES.map((color) => (
               <button
                 aria-label={`Clubfarbe ${color}`}

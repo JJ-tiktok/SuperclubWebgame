@@ -671,6 +671,6 @@ export async function selectPhilosophyForClub(db: Queryable, gameId: string, clu
     .returning({ id: clubs.id });
 
   if (updated.length === 0) {
-    throw new Error("Philosophie wurde bereits gewaehlt.");
+    throw new Error("Philosophie wurde bereits gewählt.");
   }
 }

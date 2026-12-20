@@ -218,11 +218,11 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "reroll_third":
       return effect.zone ? `Neuauswurf in Zone ${effect.zone}` : "Neuauswurf beliebige Zone";
     case "swap_dice_with_opponent":
-      return `Wuerfeltausch mit Gegner in Zone ${effect.zone}`;
+      return `Würfeltausch mit Gegner in Zone ${effect.zone}`;
     case "heal_random_injury":
-      return "Zufaelliger Spieler wird geheilt";
+      return "Zufälliger Spieler wird geheilt";
     case "injure_random_opponent":
-      return "Zufaelliger Gegner-Spieler verletzt sich";
+      return "Zufälliger Gegner-Spieler verletzt sich";
     case "steal_money":
       return `${Math.round(effect.amount / 1_000_000)}M vom Gegner gestohlen`;
     case "extra_training_attempt":
@@ -232,11 +232,11 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "free_facility_upgrade":
       return `${FACILITY_LABEL[effect.facility]} +${effect.levels} Level (kostenlos)`;
     case "player_potential_bonus":
-      return `+${effect.stars} Talentstern fuer einen Spieler`;
+      return `+${effect.stars} Talentstern für einen Spieler`;
     case "free_scouting_draw":
       return `Kostenloser Spieler-Draw (x${effect.count})`;
     case "free_scouting_buy_next":
-      return "Naechster Spieler-Kauf kostenlos";
+      return "Nächster Spieler-Kauf kostenlos";
     case "free_staff_offer":
       return "Gratis Staff-Draw (vor letzter Investment-Aktion nutzen)";
     case "free_staff_signing":
@@ -250,22 +250,22 @@ export function describeEffect(effect: GameChangerEffect): string {
       return `${effect.delta >= 0 ? "+" : ""}${effect.delta} Statuslevel`;
     case "next_transfer_price_delta":
       return effect.amount >= 0
-        ? `Naechster Transfer +${Math.round(effect.amount / 1_000_000)}M`
-        : `Naechster Transfer ${Math.round(effect.amount / 1_000_000)}M`;
+        ? `Nächster Transfer +${Math.round(effect.amount / 1_000_000)}M`
+        : `Nächster Transfer ${Math.round(effect.amount / 1_000_000)}M`;
     case "next_match_zone_delta":
-      return `${effect.delta >= 0 ? "+" : ""}${effect.delta} in Zone ${effect.zone ?? "(Auswahl)"} im naechsten Spiel`;
+      return `${effect.delta >= 0 ? "+" : ""}${effect.delta} in Zone ${effect.zone ?? "(Auswahl)"} im nächsten Spiel`;
     case "next_match_draw_dice_bonus":
-      return `+${effect.bonus} Wuerfelbonus bei Unentschieden`;
+      return `+${effect.bonus} Würfelbonus bei Unentschieden`;
     case "next_match_lineup_locked":
-      return "Aufstellung im naechsten Spiel gesperrt";
+      return "Aufstellung im nächsten Spiel gesperrt";
     case "next_match_staff_disabled":
-      return "Staff-Boni im naechsten Spiel deaktiviert";
+      return "Staff-Boni im nächsten Spiel deaktiviert";
     case "stadium_income_cap":
       return `Stadion-Einkommen diese Saison max. Level ${effect.level}`;
     case "targeted_injury":
       return effect.duration === "season"
         ? `Spieler verletzt (Rest der Saison)`
-        : `Spieler verletzt (naechstes Spiel)`;
+        : `Spieler verletzt (nächstes Spiel)`;
     case "last_trained_star_loss":
       return `Zuletzt trainierter Spieler -${effect.stars} Stern`;
     case "force_release_stars":
@@ -281,24 +281,24 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "captain_reassign":
       return "Captain neu zuweisen (Boost auf anderen Spieler)";
     case "lineup_reopen":
-      return "Aufstellung erneut oeffnen und neu locken";
+      return "Aufstellung erneut öffnen und neu locken";
     case "injure_opponent":
       return effect.duration === "season"
         ? "Gegner-Spieler verletzen (Rest der Saison)"
-        : "Gegner-Spieler verletzen (naechstes Spiel)";
+        : "Gegner-Spieler verletzen (nächstes Spiel)";
     case "derby_day":
       return "Derby Day: alle Zusatzeffekte fallen weg";
     case "var_reroll":
-      return "VAR: letztes Drittel neu wuerfeln";
+      return "VAR: letztes Drittel neu würfeln";
     case "heal_injury_choice":
       return "Verletzten Spieler heilen";
     case "retroactive_win_attempt":
-      return `${effect.attempts}x W${effect.faces}: bei ${effect.success} nachtraeglicher Sieg`;
+      return `${effect.attempts}x W${effect.faces}: bei ${effect.success} nachträglicher Sieg`;
   }
 }
 
 function labelScope(scope: "current_offseason" | "next_offseason"): string {
-  return scope === "current_offseason" ? "diese Offseason" : "naechste Offseason";
+  return scope === "current_offseason" ? "diese Offseason" : "nächste Offseason";
 }
 
 export function describeGameChangerEffects(effects: GameChangerEffect[]): string {
@@ -365,7 +365,7 @@ export async function applyImmediateEffect(
 
     case "player_potential_bonus": {
       const clubPlayerId = (ctx.resolvedPayload?.club_player_id as string | undefined) ?? "";
-      if (!clubPlayerId) return { applied: false, detail: "Kein Spieler gewaehlt" };
+      if (!clubPlayerId) return { applied: false, detail: "Kein Spieler gewählt" };
       const [cp] = await db
         .select({ custom_name: clubPlayers.custom_name, display_name: players.display_name })
         .from(clubPlayers)
@@ -424,12 +424,12 @@ export async function applyImmediateEffect(
         .innerJoin(players, eq(players.id, clubPlayers.player_id))
         .where(and(eq(clubPlayers.club_id, clubId), inArray(clubPlayers.id, selectedIds)));
       if (rows.length !== selectedIds.length) {
-        return { applied: false, detail: "Ungueltige Spielerauswahl" };
+        return { applied: false, detail: "Ungültige Spielerauswahl" };
       }
 
       const removedStars = sumReleasePlayerStars(rows);
       if (removedStars < target) {
-        return { applied: false, detail: `Mindestens ${target} Sterne muessen entlassen werden` };
+        return { applied: false, detail: `Mindestens ${target} Sterne müssen entlassen werden` };
       }
 
       const names = rows.map((row) => getClubPlayerDisplayNameFromRow({ custom_name: row.custom_name, player: { display_name: row.display_name } }));

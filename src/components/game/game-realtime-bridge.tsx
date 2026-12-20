@@ -29,6 +29,7 @@ export function GameRealtimeBridge({
     let recoveryInFlight = false;
     let pollInFlight = false;
     let recoveryTimer: ReturnType<typeof setTimeout> | null = null;
+    let pendingRecoveryReason: string | null = null;
     const roomCode = snapshot.game.room_code;
     const snapshotPollMs = getSnapshotPollMs(snapshot.game.phase);
     let lastLiveActivityAt = Date.now();
@@ -61,8 +62,10 @@ export function GameRealtimeBridge({
         clearTimeout(recoveryTimer);
       }
 
+      pendingRecoveryReason = reason;
       recoveryTimer = setTimeout(() => {
         recoveryTimer = null;
+        pendingRecoveryReason = null;
         if (recoveryInFlight) {
           return;
         }
@@ -126,6 +129,12 @@ export function GameRealtimeBridge({
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (recoveryTimer) {
         clearTimeout(recoveryTimer);
+      }
+      // A phase change re-runs this effect right after the event asked for a
+      // full snapshot. Do not drop that refetch, or the page keeps showing the
+      // old phase's ready flags until the next safety poll.
+      if (pendingRecoveryReason) {
+        void refetchGameSnapshot({ reason: pendingRecoveryReason, roomCode, view: currentView }).catch(() => undefined);
       }
     };
   }, [currentUserId, currentView, snapshot.game.phase, snapshot.game.room_code]);

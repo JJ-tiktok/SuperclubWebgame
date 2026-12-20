@@ -103,10 +103,10 @@ type GameDashboardProps = {
 
 const mainMenu: Array<{ id: GameView; label: string; icon: typeof Home }> = [
   { id: "dashboard", label: "Dashboard", icon: Home },
-  { id: "squad", label: "Kaderuebersicht", icon: Users },
-  { id: "grounds", label: "Vereinsgelaende", icon: Building2 },
+  { id: "squad", label: "Kaderübersicht", icon: Users },
+  { id: "grounds", label: "Vereinsgelände", icon: Building2 },
   { id: "lineup", label: "Aufstellung", icon: Shield },
-  { id: "matchday", label: "Spieltagsuebersicht", icon: CalendarDays },
+  { id: "matchday", label: "Spieltagsübersicht", icon: CalendarDays },
   { id: "transfer", label: "Transfermarkt", icon: ShoppingCart },
   { id: "table", label: "Tabelle", icon: Trophy },
   { id: "prestige", label: "Prestige", icon: Medal },
@@ -267,10 +267,10 @@ function AppSidebar({
             </div>
           ) : null}
           <Button
-            aria-label={collapsed ? "Menue ausklappen" : "Menue einklappen"}
+            aria-label={collapsed ? "Menü ausklappen" : "Menü einklappen"}
             onClick={onToggle}
             size="icon"
-            title={collapsed ? "Menue ausklappen" : "Menue einklappen"}
+            title={collapsed ? "Menü ausklappen" : "Menü einklappen"}
             type="button"
             variant="ghost"
           >
@@ -335,7 +335,7 @@ function AppSidebar({
               {isHost ? (
                 <p className="mt-3 px-2 text-xs text-zinc-500">
                   Host-Tools sind oben rechts verfuegbar.
-                  {isDevEnvironment() ? " Dev-Menue siehe Abschnitt unten." : null}
+                  {isDevEnvironment() ? " Dev-Menü siehe Abschnitt unten." : null}
                 </p>
               ) : null}
             </>
@@ -451,7 +451,7 @@ function OffSeasonChecklist({ ownClub, snapshot }: { ownClub: LobbyClub; snapsho
       href: `/games/${snapshot.game.room_code}?view=training`,
       help: trainingStatus
         ? `${trainingStatus.attempts_used}/${trainingStatus.capacity_players} Versuche genutzt`
-        : "Trainingsstatus nicht verfuegbar",
+        : "Trainingsstatus nicht verfügbar",
     },
     {
       id: "scouting",
@@ -460,7 +460,7 @@ function OffSeasonChecklist({ ownClub, snapshot }: { ownClub: LobbyClub; snapsho
       href: `/games/${snapshot.game.room_code}?view=scouting`,
       help: scoutingCapacity > 0
         ? `${ownDraws.length}/${scoutingCapacity} Karten gezogen${hasUnresolvedDraw ? " (offene Auswahl)" : ""}`
-        : "Kein Scouting verfuegbar",
+        : "Kein Scouting verfügbar",
     },
     {
       id: "investment",
@@ -491,7 +491,7 @@ function OffSeasonChecklist({ ownClub, snapshot }: { ownClub: LobbyClub; snapsho
             href: `/games/${snapshot.game.room_code}?view=dashboard#comeback-bonus`,
             help: lastPlaceBonus.pending_game_changer_choice
               ? "Game-Changer-Auswahl offen"
-              : "Bonus unten waehlen",
+              : "Bonus unten wählen",
           },
         ]
       : []),
@@ -501,7 +501,7 @@ function OffSeasonChecklist({ ownClub, snapshot }: { ownClub: LobbyClub; snapsho
     <Panel className="border-[var(--club-border)] bg-zinc-950/85">
       <div className="p-4">
         <p className="text-xs font-medium uppercase text-zinc-500">Off-Season Checkliste</p>
-        <p className="mt-1 text-sm text-zinc-400">Bearbeite die drei Bereiche in beliebiger Reihenfolge. Wenn du fertig bist, druecke unten im Header auf &quot;Fertig&quot;.</p>
+        <p className="mt-1 text-sm text-zinc-400">Bearbeite die drei Bereiche in beliebiger Reihenfolge. Wenn du fertig bist, drücke unten im Header auf &quot;Fertig&quot;.</p>
         <div className="mt-3 grid gap-2 md:grid-cols-3">
           {items.map((item) => (
             <Link
@@ -561,7 +561,7 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
         <div>
           <PanelTitle>Comeback-Bonus</PanelTitle>
           <PanelDescription>
-            Du warst Letzter in der Managerwertung. Waehle einen einmaligen Off-Season-Bonus.
+            Du warst Letzter in der Managerwertung. Wähle einen einmaligen Off-Season-Bonus.
           </PanelDescription>
         </div>
       </PanelHeader>
@@ -570,7 +570,7 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
       ) : null}
       {bonus.pending_game_changer_choice ? (
         <p className="px-4 pb-4 text-sm text-zinc-300">
-          Deine Game-Changer-Auswahl ist offen — waehle eine Karte im Dialog.
+          Deine Game-Changer-Auswahl ist offen — wähle eine Karte im Dialog.
         </p>
       ) : (
         <div className="grid gap-3 px-4 pb-4 md:grid-cols-3">
@@ -598,7 +598,7 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
             <input type="hidden" name="bonus_type" value="game_changer" />
             <Button className="h-auto w-full flex-col items-start gap-1 py-3" type="submit" variant="secondary">
               <span className="font-semibold">Neue Impulse</span>
-              <span className="text-xs font-normal text-zinc-400">2 Karten ziehen, 1 waehlen (Good News & Geheimwaffen)</span>
+              <span className="text-xs font-normal text-zinc-400">2 Karten ziehen, 1 wählen (Good News & Geheimwaffen)</span>
             </Button>
           </form>
         </div>
@@ -610,15 +610,15 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
 function getComebackBonusErrorMessage(code: string | null): string | null {
   switch (code) {
     case "no_cards":
-      return "Keine passenden Game-Changer-Karten in der Datenbank gefunden (Good News / Geheimwaffen). Bitte pruefen, ob die Karten-Seeds geladen sind.";
+      return "Keine passenden Game-Changer-Karten in der Datenbank gefunden (Good News / Geheimwaffen). Bitte prüfen, ob die Karten-Seeds geladen sind.";
     case "choice_open":
       return "Deine Kartenauswahl ist bereits offen — nutze den Dialog oben auf der Seite.";
     case "not_eligible":
-      return "Comeback-Bonus ist in dieser Saison nicht (mehr) verfuegbar.";
+      return "Comeback-Bonus ist in dieser Saison nicht (mehr) verfügbar.";
     case "wrong_phase":
-      return "Comeback-Bonus kann nur in der Off-Season eingeloest werden.";
+      return "Comeback-Bonus kann nur in der Off-Season eingelöst werden.";
     case "invalid_type":
-      return "Ungueltige Bonus-Auswahl.";
+      return "Ungültige Bonus-Auswahl.";
     default:
       return null;
   }
@@ -665,7 +665,7 @@ function GameHeader({
               </Badge>
             ) : null}
             {snapshot.game.settings.final_season_number && !finalSeasonActive && snapshot.game.phase !== "completed" ? (
-              <Badge tone="neutral" title="Finale Saison wurde ausgeloest">
+              <Badge tone="neutral" title="Finale Saison wurde ausgelöst">
                 Finale ab S{snapshot.game.settings.final_season_number}
               </Badge>
             ) : null}
@@ -761,7 +761,7 @@ function GameHeader({
             <form action={advancePhaseAction}>
               <input name="game_id" type="hidden" value={snapshot.game.id} />
               <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-              <Button disabled={!allPhaseDone} title={allPhaseDone ? "Runde fortsetzen" : "Alle Manager muessen fertig sein."} type="submit">
+              <Button disabled={!allPhaseDone} title={allPhaseDone ? "Runde fortsetzen" : "Alle Manager müssen fertig sein."} type="submit">
                 <Play size={16} aria-hidden />
                 Fortsetzen
               </Button>
@@ -815,7 +815,7 @@ function DashboardView({
               <PanelTitle>Prestige-Fortschritt</PanelTitle>
               <PanelDescription>
                 Ziel: {snapshot.prestige.target} Prestige
-                {snapshot.prestige.is_final_season ? " — finale Saison laeuft" : ""}
+                {snapshot.prestige.is_final_season ? " — finale Saison läuft" : ""}
               </PanelDescription>
             </div>
             <Medal size={18} className="text-[var(--club-color)]" aria-hidden />
@@ -846,7 +846,7 @@ function DashboardView({
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <Metric icon={Users} label="Manager" value={String(snapshot.clubs.length)} detail={`${readyCount}/${snapshot.clubs.length} bereit`} />
           <Metric icon={Banknote} label="Budget" value={formatMoney(ownClub?.money ?? 0)} detail="aktueller Verein" />
-          <Metric icon={Sparkles} label="Staerkelevel" value={`${formatStars(ownClub?.squad_stars ?? 0)} Sterne`} detail="gesamter Kader" />
+          <Metric icon={Sparkles} label="Stärkelevel" value={`${formatStars(ownClub?.squad_stars ?? 0)} Sterne`} detail="gesamter Kader" />
           <Metric
             icon={Target}
             label="Positionierung"
@@ -866,7 +866,7 @@ function DashboardView({
           <PanelHeader>
             <div>
               <PanelTitle>Aktueller Spielstand</PanelTitle>
-              <PanelDescription>Room, Phase und naechste Schritte.</PanelDescription>
+              <PanelDescription>Room, Phase und nächste Schritte.</PanelDescription>
             </div>
             <CalendarDays size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
@@ -910,17 +910,17 @@ function SeasonEndSummary({
     settings: snapshot.game.settings,
   });
   const nextStepTitle = summary.goesToContinentalCup
-    ? "Naechster Schritt: Continental Cup"
+    ? "Nächster Schritt: Continental Cup"
     : summary.continentalCupSkipped
-      ? "Naechster Schritt: Off-Season (Cup entfaellt)"
-      : "Naechster Schritt: Neue Off-Season";
+      ? "Nächster Schritt: Off-Season (Cup entfällt)"
+      : "Nächster Schritt: Neue Off-Season";
   const nextStepText = summary.goesToContinentalCup
     ? summary.ownClubQualified
-      ? "Du bist fuer den Continental Cup qualifiziert. Nach der Bestaetigung wechselt der Host ins Turnier."
-      : "Kein qualifizierter Club von dir — der Continental Cup laeuft mit den anderen Teilnehmern und CPU-Teams."
+      ? "Du bist für den Continental Cup qualifiziert. Nach der Bestätigung wechselt der Host ins Turnier."
+      : "Kein qualifizierter Club von dir — der Continental Cup läuft mit den anderen Teilnehmern und CPU-Teams."
     : summary.continentalCupSkipped
-      ? "In dieser geraden Saison hat kein Club mindestens Mittleren Tabellenplatz erreicht. Der Cup wird uebersprungen."
-      : `Nach der Bestaetigung startet Saison ${seasonNumber + 1} mit der Finanzphase der neuen Off-Season.`;
+      ? "In dieser geraden Saison hat kein Club mindestens Mittleren Tabellenplatz erreicht. Der Cup wird übersprungen."
+      : `Nach der Bestätigung startet Saison ${seasonNumber + 1} mit der Finanzphase der neuen Off-Season.`;
 
   if (!summary.hasSeasonData) {
     return (
@@ -933,7 +933,7 @@ function SeasonEndSummary({
           <Trophy size={18} className="text-amber-300" aria-hidden />
         </PanelHeader>
         <p className="text-sm text-amber-100/85">
-          {summary.setupError ?? "Sobald die Saisonwertung verfuegbar ist, erscheinen hier Platzierungen, Ereignisse und der naechste Schritt."}
+          {summary.setupError ?? "Sobald die Saisonwertung verfügbar ist, erscheinen hier Platzierungen, Ereignisse und der nächste Schritt."}
         </p>
       </Panel>
     );
@@ -949,7 +949,7 @@ function SeasonEndSummary({
               {summary.goesToContinentalCup
                 ? "Continental Cup folgt"
                 : summary.continentalCupSkipped
-                  ? "Cup entfaellt"
+                  ? "Cup entfällt"
                   : "Off-Season folgt"}
             </Badge>
           </div>
@@ -1028,14 +1028,14 @@ function SeasonEndSummary({
                 <SmallInfo label="Platz" value={`#${summary.ownStanding.rank}`} />
                 <SmallInfo label="Score" value={String(summary.ownStanding.season_score)} />
                 <SmallInfo label="Status" value={getClubStatusLabel(summary.ownStanding.status)} />
-                <SmallInfo label="Attraktivitaet" value={`${summary.ownStanding.attractiveness_stars} Sterne`} />
+                <SmallInfo label="Attraktivität" value={`${summary.ownStanding.attractiveness_stars} Sterne`} />
                 <SmallInfo label="Kadersterne" value={String(summary.ownStanding.squad_stars)} />
                 <SmallInfo label="Saisonpunkte" value={String(summary.ownStanding.season_match_points)} />
               </div>
               <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/60 p-3">
                 <p className="text-xs font-medium uppercase text-zinc-500">Finance-Ausblick</p>
                 <p className="mt-1 text-lg font-semibold text-zinc-50">{formatMoney(summary.finance?.projected_net ?? 0)}</p>
-                <p className="mt-1 text-xs text-zinc-500">Stadion + Praemie minus Gehaelter, gebucht beim Start der Finance-Phase.</p>
+                <p className="mt-1 text-xs text-zinc-500">Stadion + Prämie minus Gehälter, gebucht beim Start der Finance-Phase.</p>
               </div>
               {snapshot.prestige?.enabled ? (
                 <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/60 p-3">
@@ -1047,7 +1047,7 @@ function SeasonEndSummary({
               ) : null}
             </>
           ) : (
-            <p className="mt-3 text-sm text-zinc-400">Dein Verein ist in der Managerwertung noch nicht verfuegbar.</p>
+            <p className="mt-3 text-sm text-zinc-400">Dein Verein ist in der Managerwertung noch nicht verfügbar.</p>
           )}
         </div>
       </div>
@@ -1069,12 +1069,12 @@ function SeasonEndSummary({
               ))}
             </div>
           ) : (
-            <p className="mt-3 text-sm text-zinc-400">Keine Ereignisse fuer diese Saison geloggt.</p>
+            <p className="mt-3 text-sm text-zinc-400">Keine Ereignisse für diese Saison geloggt.</p>
           )}
         </div>
 
         <div className="rounded-md border border-[var(--club-border)] bg-[var(--club-soft)] p-4">
-          <p className="text-xs font-medium uppercase text-zinc-500">Naechster Schritt</p>
+          <p className="text-xs font-medium uppercase text-zinc-500">Nächster Schritt</p>
           <p className="mt-1 text-lg font-semibold text-zinc-50">{nextStepTitle}</p>
           <p className="mt-2 text-sm text-zinc-400">{nextStepText}</p>
           <div className="mt-4 rounded-md border border-zinc-800 bg-zinc-950/55 p-3 text-sm text-zinc-300">

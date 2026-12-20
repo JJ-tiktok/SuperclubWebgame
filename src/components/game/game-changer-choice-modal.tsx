@@ -76,7 +76,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
         </h2>
         <p className="mt-2 text-sm text-zinc-300">
           {payload.type === "pick_offseason_card"
-            ? "Waehle eine von zwei Game-Changer-Karten (positive Ereignisse & Geheimwaffen)."
+            ? "Wähle eine von zwei Game-Changer-Karten (positive Ereignisse & Geheimwaffen)."
             : choice.card.description}
         </p>
 
@@ -116,7 +116,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
             <input type="hidden" name="club_game_changer_id" value={choice.id} />
             <input type="hidden" name="choice_type" value="pick_player" />
             {sortedSquad.length === 0 ? (
-              <p className="text-sm text-zinc-400">Kein Spieler verfuegbar.</p>
+              <p className="text-sm text-zinc-400">Kein Spieler verfügbar.</p>
             ) : null}
             {sortedSquad.map((cp) => (
               <button
@@ -147,7 +147,7 @@ export function GameChangerChoiceModal({ gameId, roomCode, choice, squad }: Prop
 
             <div className="max-h-72 space-y-2 overflow-y-auto">
               {sortedSquad.length === 0 ? (
-                <p className="text-sm text-zinc-400">Kein Spieler verfuegbar.</p>
+                <p className="text-sm text-zinc-400">Kein Spieler verfügbar.</p>
               ) : (
                 sortedSquad.map((cp) => {
                   const checked = selectedIds.has(cp.id);

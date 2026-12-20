@@ -118,14 +118,14 @@ export function TrainingView({
           <Dumbbell size={18} className="text-[var(--club-color)]" aria-hidden />
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Metric detail="Vereinsgelaende" icon={Building2} label="Training Level" value={`${status.training_level}/4`} />
-          <Metric detail="Spieler pro Trainingsphase" icon={Users} label="Kapazitaet" value={`${status.attempts_used}/${status.capacity_players}`} />
+          <Metric detail="Vereinsgelände" icon={Building2} label="Training Level" value={`${status.training_level}/4`} />
+          <Metric detail="Spieler pro Trainingsphase" icon={Users} label="Kapazität" value={`${status.attempts_used}/${status.capacity_players}`} />
           <Metric detail="Cap pro Spieler in dieser Phase" icon={Sparkles} label="Max Steigerung" value={`+${status.max_gain_per_player}`} />
           <Metric
             detail={status.training_level >= 4 ? "Level-4-Regel" : "ab Level 4"}
             icon={Crown}
             label="Garantierter Stern"
-            value={status.guaranteed_bonus_available ? "verfuegbar" : status.guaranteed_bonus_used ? "genutzt" : "nein"}
+            value={status.guaranteed_bonus_available ? "verfügbar" : status.guaranteed_bonus_used ? "genutzt" : "nein"}
           />
         </div>
         <div className="mt-4 flex flex-col gap-3 rounded-md border border-zinc-800 bg-zinc-900/70 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -156,7 +156,7 @@ export function TrainingView({
           <PanelHeader>
             <div>
               <PanelTitle>Kadertraining</PanelTitle>
-              <PanelDescription>Trainiere jeden Spieler hoechstens einmal in dieser Trainingsphase.</PanelDescription>
+              <PanelDescription>Trainiere jeden Spieler höchstens einmal in dieser Trainingsphase.</PanelDescription>
             </div>
             <Sparkles size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
@@ -220,7 +220,7 @@ export function TrainingView({
                       <input name="room_code" type="hidden" value={snapshot.game.room_code} />
                       <input name="club_player_id" type="hidden" value={owned.id} />
                       <input name="allow_test_mode" type="hidden" value={testMode ? "true" : "false"} />
-                      <Button className="w-full" disabled={!canTrain} title={canTrain ? "1W6 Training ausloesen" : getTrainingDisabledLabel(trainingEnabled, check)} type="submit" variant={canTrain ? "primary" : "outline"}>
+                      <Button className="w-full" disabled={!canTrain} title={canTrain ? "1W6 Training auslösen" : getTrainingDisabledLabel(trainingEnabled, check)} type="submit" variant={canTrain ? "primary" : "outline"}>
                         {canTrain ? "Trainieren" : getTrainingDisabledLabel(trainingEnabled, check)}
                       </Button>
                     </form>
@@ -235,7 +235,7 @@ export function TrainingView({
           <PanelHeader>
             <div>
               <PanelTitle>Trainingslog</PanelTitle>
-              <PanelDescription>Neueste Wuerfelproben in dieser Phase.</PanelDescription>
+              <PanelDescription>Neueste Würfelproben in dieser Phase.</PanelDescription>
             </div>
             <ListOrdered size={18} className="text-[var(--club-color)]" aria-hidden />
           </PanelHeader>
@@ -269,7 +269,7 @@ export function TrainingView({
             )}
           </div>
           <div className="mt-4 rounded-md border border-zinc-800 bg-zinc-900/70 p-3">
-            <p className="text-xs font-medium uppercase text-zinc-500">Wuerfelverteilung</p>
+            <p className="text-xs font-medium uppercase text-zinc-500">Würfelverteilung</p>
             <div className="mt-3 grid grid-cols-6 gap-2">
               {diceCounts.map((item) => (
                 <div className="rounded-md border border-zinc-800 bg-zinc-950/70 p-2 text-center" key={item.roll}>
@@ -279,7 +279,7 @@ export function TrainingView({
               ))}
             </div>
             <p className="mt-3 text-xs leading-relaxed text-zinc-500">
-              Jeder Wurf hat 16,7 Prozent. Fortschritt entsteht nur, wenn der Wurf ueber dem aktuellen Sternwert liegt; der neue Wert ist der Wurf, begrenzt durch max. Steigerung (+Trainingslevel) und Skill-Maximum. Ab Trainingslevel 4 rettet ein Bonus den ersten Fehlwurf (+1 Stern). NLZ-Talente mit Akademie Level 3+ erhalten bei einem Fehlwurf ebenfalls +1 Stern.
+              Jeder Wurf hat 16,7 Prozent. Fortschritt entsteht nur, wenn der Wurf über dem aktuellen Sternwert liegt; der neue Wert ist der Wurf, begrenzt durch max. Steigerung (+Trainingslevel) und Skill-Maximum. Ab Trainingslevel 4 rettet ein Bonus den ersten Fehlwurf (+1 Stern). NLZ-Talente mit Akademie Level 3+ erhalten bei einem Fehlwurf ebenfalls +1 Stern.
             </p>
           </div>
         </Panel>
@@ -364,10 +364,10 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           <Metric detail="Clubs abgeschlossen" icon={ListOrdered} label="Fortschritt" value={`${finishedCount}/${totalCount}`} />
-          <Metric detail="Vereinsgelaende" icon={Eye} label="Scouting Level" value={`${ownClub.scouting_level ?? 1}/4`} />
+          <Metric detail="Vereinsgelände" icon={Eye} label="Scouting Level" value={`${ownClub.scouting_level ?? 1}/4`} />
           <Metric detail="eigene Ziehungen" icon={ClipboardList} label="Gezogen" value={`${ownStatus.draw_count}/${ownStatus.capacity}`} />
           <Metric detail="offene Entscheidungen" icon={ShoppingCart} label="Auslage" value={`${ownOpenDraws.length}`} />
-          <Metric detail="im Transfermarkt" icon={UserMinus} label="Verkaeufe" value={`${ownStatus.sales_count}/2`} />
+          <Metric detail="im Transfermarkt" icon={UserMinus} label="Verkäufe" value={`${ownStatus.sales_count}/2`} />
         </div>
       </Panel>
 
@@ -377,7 +377,7 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
             <div>
               <PanelTitle>The World of Scouting</PanelTitle>
               <PanelDescription>
-                {ownFinished ? "Du hast alle Karten gezogen und entschieden." : allOwnCardsDrawn ? "Entscheide ueber deine Auslage." : "Waehle einen Stapel fuer die naechste Karte."}
+                {ownFinished ? "Du hast alle Karten gezogen und entschieden." : allOwnCardsDrawn ? "Entscheide über deine Auslage." : "Wähle einen Stapel für die nächste Karte."}
               </PanelDescription>
             </div>
             <Badge tone={ownFinished ? "blue" : canDraw ? "green" : "neutral"}>{ownStatus.draw_count}/{ownStatus.capacity}</Badge>
@@ -434,7 +434,7 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                   <div className="flex items-center justify-between gap-3">
                     <p className={cn("text-sm font-semibold", isOwn ? "text-[var(--club-color)]" : "text-zinc-100")}>{club.club_name}</p>
                     <Badge tone={status?.finished ? "blue" : "neutral"}>
-                      {status?.finished ? "fertig" : "laeuft"}
+                      {status?.finished ? "fertig" : "läuft"}
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-zinc-500">
@@ -521,7 +521,7 @@ export function ScoutingDrawsPanel({
                 </PanelDescription>
               </div>
               <Badge tone={clubStatus?.finished ? "blue" : "neutral"}>
-                {clubStatus?.finished ? "fertig" : "laeuft"}
+                {clubStatus?.finished ? "fertig" : "läuft"}
               </Badge>
             </PanelHeader>
 

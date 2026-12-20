@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, CircleHelp } from "lucide-react";
-import { useId, useState, useSyncExternalStore } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import type { GameView } from "@/components/game/lib/dashboard-helpers";
 import { filterVisibleSections, getViewGuide } from "@/components/game/lib/view-guides";
 import { ViewSectionNav } from "@/components/game/shared/view-section-nav";
@@ -12,35 +12,58 @@ function subscribeNothing() {
   return () => {};
 }
 
-function readStoredCollapsed(storageKey: string) {
+// Whether a guide had been seen before this page load. Cached so marking it as
+// seen does not collapse the guide while the player is reading it.
+const seenBeforeLoad = new Map<string, boolean>();
+
+function readStoredCollapsed(storageKey: string, seenKey: string) {
   try {
-    return window.localStorage.getItem(storageKey) === "1";
+    const stored = window.localStorage.getItem(storageKey);
+    if (stored === "1" || stored === "0") {
+      return stored === "1";
+    }
+    if (!seenBeforeLoad.has(seenKey)) {
+      seenBeforeLoad.set(seenKey, window.localStorage.getItem(seenKey) === "1");
+    }
+    // Shown open the first time, then collapsed until the player opens it again.
+    return seenBeforeLoad.get(seenKey) ?? false;
   } catch {
     return false;
   }
 }
 
-function getCollapsedStorageKey(roomCode: string, view: GameView) {
-  return `view-guide-collapsed:${roomCode}:${view}`;
+function getCollapsedStorageKey(view: GameView) {
+  return `view-guide-collapsed:${view}`;
+}
+
+function getSeenStorageKey(view: GameView) {
+  return `view-guide-seen:${view}`;
 }
 
 export function ViewGuidePanel({
   hiddenSectionIds,
-  roomCode,
   view,
 }: {
   hiddenSectionIds?: string[];
-  roomCode: string;
+  roomCode?: string;
   view: GameView;
 }) {
   const guide = getViewGuide(view);
   const contentId = useId();
-  const storageKey = getCollapsedStorageKey(roomCode, view);
+  const storageKey = getCollapsedStorageKey(view);
+  const seenKey = getSeenStorageKey(view);
   // The stored value is read on the client only; the server always renders it expanded.
   const hydrated = useSyncExternalStore(subscribeNothing, () => true, () => false);
-  const stored = useSyncExternalStore(subscribeNothing, () => readStoredCollapsed(storageKey), () => false);
+  const stored = useSyncExternalStore(subscribeNothing, () => readStoredCollapsed(storageKey, seenKey), () => false);
   const [override, setOverride] = useState<{ key: string; collapsed: boolean } | null>(null);
   const collapsed = override?.key === storageKey ? override.collapsed : stored;
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(seenKey, "1");
+    } catch {
+      // ignore storage errors
+    }
+  }, [seenKey]);
   const sections = filterVisibleSections(guide.sections, hiddenSectionIds);
 
   function toggleCollapsed() {

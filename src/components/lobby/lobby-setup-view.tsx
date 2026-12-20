@@ -28,8 +28,8 @@ export function LobbySetupView({
           <div>
             <PanelTitle>Lobby — Vorbereitung</PanelTitle>
             <PanelDescription>
-              Waehle deine Vereinsphilosophie, markiere dich als fertig. Der Host startet den Draft, sobald alle
-              Manager bereit sind und eine Philosophie gewaehlt haben.
+              Wähle deine Vereinsphilosophie, markiere dich als fertig. Der Host startet den Draft, sobald alle
+              Manager bereit sind und eine Philosophie gewählt haben.
             </PanelDescription>
           </div>
           <Users size={18} className="text-[var(--club-color)]" aria-hidden />

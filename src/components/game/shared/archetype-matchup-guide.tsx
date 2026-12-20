@@ -30,14 +30,14 @@ export function ArchetypeMatchupGuide({ className }: { className?: string }) {
               key={`${duel.attacker}-${duel.defender}`}
             >
               <ArchetypeName archetype={duel.attacker} label={attacker.attackLabel} tone="attack" />
-              <span className="text-[11px] font-black uppercase text-zinc-500">schlaegt</span>
+              <span className="text-[11px] font-black uppercase text-zinc-500">schlägt</span>
               <ArchetypeName archetype={duel.defender} label={defender.defenseLabel} tone="defense" />
             </div>
           );
         })}
       </div>
       <p className="mt-2 text-[11px] text-zinc-500">
-        Im Angriffsdrittel zaehlen nur Spieler mit Archetype: bester gegen bester, schwaechster gegen schwaechster.
+        Im Angriffsdrittel zählen nur Spieler mit Archetype: bester gegen bester, schwächster gegen schwächster.
         Spieler ohne Archetype werden ignoriert.
       </p>
     </div>

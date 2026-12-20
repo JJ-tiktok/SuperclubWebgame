@@ -98,7 +98,7 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           <Metric detail="Saisonmarkt" icon={ClipboardList} label="Auktionen" value={`${deadline.completed_count}/${deadline.auction_count}`} />
           <Metric detail={isMyTurn ? "Du bist dran" : "aktueller Manager"} icon={ListOrdered} label="Am Zug" value={currentClub?.club_name ?? "Kein Turn"} />
           <Metric detail={`seit ${softTimerStarted}`} icon={CalendarDays} label="Soft Timer" value={`${DEADLINE_TURN_SECONDS}s`} />
-          <Metric detail="Gebotsschritt" icon={Banknote} label="Naechstes Gebot" value={activeAuction ? formatMoney(nextBid) : "-"} />
+          <Metric detail="Gebotsschritt" icon={Banknote} label="Nächstes Gebot" value={activeAuction ? formatMoney(nextBid) : "-"} />
         </div>
       </Panel>
 
@@ -136,7 +136,7 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                 <PanelTitle>Aktive Auktion #{activeAuction.auction_index + 1}</PanelTitle>
                 <PanelDescription>
                   Mindestpreis {formatMoney(displayMinimumBid)}
-                  {highestBidClub ? ` - Hoechstgebot ${formatMoney(activeAuction.current_amount)} von ${highestBidClub.club_name}` : ""}
+                  {highestBidClub ? ` - Höchstgebot ${formatMoney(activeAuction.current_amount)} von ${highestBidClub.club_name}` : ""}
                 </PanelDescription>
               </div>
               <Badge tone="green">aktiv</Badge>
@@ -184,7 +184,7 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                   </div>
                 ) : (
                   <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3 text-sm text-zinc-400">
-                    Wartet auf {currentClub?.club_name ?? "den naechsten Manager"}.
+                    Wartet auf {currentClub?.club_name ?? "den nächsten Manager"}.
                   </div>
                 )}
                 {isHost && activeAuction.status === "resolving" ? (

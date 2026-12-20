@@ -65,7 +65,7 @@ export default async function PlayerDbTestPage() {
               <div>
                 <PanelTitle>Keine Spieler gefunden</PanelTitle>
                 <PanelDescription>
-                  Es wurden keine sichtbaren Spieler gefunden. Fuer den Draft-Test brauchen Spieler `visibility = public` oder `room`.
+                  Es wurden keine sichtbaren Spieler gefunden. Für den Draft-Test brauchen Spieler `visibility = public` oder `room`.
                 </PanelDescription>
               </div>
               <Database size={18} className="text-amber-300" aria-hidden />

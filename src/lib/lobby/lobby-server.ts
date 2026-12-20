@@ -230,7 +230,7 @@ export async function chooseLobbyPhilosophy(db: Database, gameId: string, userId
     const game = await loadLobbyGame(tx, gameId);
 
     if (game.phase !== "lobby") {
-      return { ok: false, error: "Philosophie kann nur in der Lobby gewaehlt werden." };
+      return { ok: false, error: "Philosophie kann nur in der Lobby gewählt werden." };
     }
 
     const [club] = await tx

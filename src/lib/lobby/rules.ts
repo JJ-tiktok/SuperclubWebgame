@@ -71,11 +71,11 @@ export function canStartLobby(game: Pick<LobbyGame, "phase" | "host_clerk_user_i
   }
 
   if (clubs.some((club) => !club.is_ready)) {
-    return { ok: false, error: "Alle Clubs muessen bereit sein." } as const;
+    return { ok: false, error: "Alle Clubs müssen bereit sein." } as const;
   }
 
   if (clubs.some((club) => !club.philosophy_id)) {
-    return { ok: false, error: "Alle Manager muessen eine Vereinsphilosophie waehlen." } as const;
+    return { ok: false, error: "Alle Manager müssen eine Vereinsphilosophie wählen." } as const;
   }
 
   return { ok: true } as const;

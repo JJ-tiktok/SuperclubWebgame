@@ -39,7 +39,7 @@ export function SettingsView({
         <PanelHeader>
           <div>
             <PanelTitle>Settings</PanelTitle>
-            <PanelDescription>Allgemeine Einstellungen fuer diesen Spielstand.</PanelDescription>
+            <PanelDescription>Allgemeine Einstellungen für diesen Spielstand.</PanelDescription>
           </div>
           <Settings size={18} className="text-[var(--club-color)]" aria-hidden />
         </PanelHeader>
@@ -63,7 +63,7 @@ export function SettingsView({
         <PanelHeader>
           <div>
             <PanelTitle>Spielregeln</PanelTitle>
-            <PanelDescription>Diese Optionen gelten direkt fuer den laufenden Spielstand.</PanelDescription>
+            <PanelDescription>Diese Optionen gelten direkt für den laufenden Spielstand.</PanelDescription>
           </div>
           <Settings size={18} className="text-[var(--club-color)]" aria-hidden />
         </PanelHeader>
@@ -85,7 +85,7 @@ export function SettingsView({
             disabled={!isHost}
             label="Sponsoring"
             name="sponsoring_enabled"
-            text="Sponsorenvertraege, Sponsoren-Ziele und Sponsoren-Effekte."
+            text="Sponsorenverträge, Sponsoren-Ziele und Sponsoren-Effekte."
           />
           <FeatureToggle
             defaultChecked={archetypesEnabled}
@@ -108,25 +108,25 @@ export function SettingsView({
         <Panel className="border-rose-950 bg-rose-950/30">
           <PanelHeader>
             <div>
-              <PanelTitle>Spielstand loeschen</PanelTitle>
-              <PanelDescription>Entfernt diese Lobby und alle zugehoerigen Daten dauerhaft.</PanelDescription>
+              <PanelTitle>Spielstand löschen</PanelTitle>
+              <PanelDescription>Entfernt diese Lobby und alle zugehörigen Daten dauerhaft.</PanelDescription>
             </div>
             <Trash2 size={18} className="text-rose-300" aria-hidden />
           </PanelHeader>
           {!confirmDelete ? (
             <Button className="border-rose-900 text-rose-100 hover:bg-rose-950" onClick={() => setConfirmDelete(true)} type="button" variant="outline">
               <Trash2 size={16} aria-hidden />
-              Loeschen vorbereiten
+              Löschen vorbereiten
             </Button>
           ) : (
             <div className="rounded-md border border-rose-800 bg-rose-950/70 p-4">
-              <p className="text-sm font-medium text-rose-100">Diesen Spielstand wirklich loeschen?</p>
-              <p className="mt-1 text-sm text-rose-200/75">Diese Aktion kann nicht rueckgaengig gemacht werden.</p>
+              <p className="text-sm font-medium text-rose-100">Diesen Spielstand wirklich löschen?</p>
+              <p className="mt-1 text-sm text-rose-200/75">Diese Aktion kann nicht rückgängig gemacht werden.</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <form action={deleteGameAction}>
                   <input name="game_id" type="hidden" value={snapshot.game.id} />
                   <Button className="bg-rose-600 text-white hover:bg-rose-500" type="submit">
-                    Endgueltig loeschen
+                    Endgültig löschen
                   </Button>
                 </form>
                 <Button onClick={() => setConfirmDelete(false)} type="button" variant="secondary">

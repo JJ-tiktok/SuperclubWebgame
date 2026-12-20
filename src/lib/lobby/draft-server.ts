@@ -62,7 +62,7 @@ export async function createDraftRound(params: { db: Queryable; game: LobbyGame;
   const boardPlayers = shuffleDraftPlayers(candidates).slice(0, 16);
 
   if (boardPlayers.length < 16) {
-    throw new Error(`Nicht genug Draft-Spieler gefunden. Benoetigt werden 16 Spieler mit maximal ${maxDraftStars} Sternen.`);
+    throw new Error(`Nicht genug Draft-Spieler gefunden. Benötigt werden 16 Spieler mit maximal ${maxDraftStars} Sternen.`);
   }
 
   const pickOrderClubIds = getDraftPickOrder(clubIds, roundIndex, 16);
@@ -142,7 +142,7 @@ export async function makeDraftPick(
 
     const ownClub = clubs.find((club) => club.clerk_user_id === userId);
     if (!ownClub || ownClub.id !== clubId) {
-      throw new Error("Du kannst nur fuer deinen eigenen Club draften.");
+      throw new Error("Du kannst nur für deinen eigenen Club draften.");
     }
 
     const [draftRound] = await tx
@@ -164,7 +164,7 @@ export async function makeDraftPick(
     }
 
     if (!draftRound.board_player_ids.includes(playerId) || picks.some((entry) => entry.playerId === playerId)) {
-      throw new Error("Dieser Spieler ist nicht mehr verfuegbar.");
+      throw new Error("Dieser Spieler ist nicht mehr verfügbar.");
     }
 
     const clubIds = clubs.map((club) => club.id);
@@ -174,11 +174,11 @@ export async function makeDraftPick(
     ]);
 
     if (!player) {
-      throw new Error("Dieser Spieler ist nicht mehr verfuegbar.");
+      throw new Error("Dieser Spieler ist nicht mehr verfügbar.");
     }
 
     if (Number(player.base_stars) > Number(game.settings?.max_draft_stars ?? 5)) {
-      throw new Error("Dieser Spieler ueberschreitet das Sternlimit fuer diesen Draft.");
+      throw new Error("Dieser Spieler überschreitet das Sternlimit für diesen Draft.");
     }
 
     if ((squadCounts.get(ownClub.id) ?? 0) >= DRAFT_SQUAD_SIZE) {

@@ -16,7 +16,7 @@ export const HALL_OF_FAME_TOP_N = 5;
 const CATEGORY_LABELS: Record<HallOfFameCategoryId, string> = {
   tenure: "Vereinslegenden",
   training: "Trainingshelden",
-  development: "Groesste Entwicklung",
+  development: "Größte Entwicklung",
   skill_max: "Vollendete Karriere",
 };
 

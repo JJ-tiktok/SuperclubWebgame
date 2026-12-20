@@ -57,10 +57,10 @@ export const GAME_CHANGER_CATEGORY_STYLES: Record<NewsCategory, CategoryStyle> =
 };
 
 export const PENDING_SCOPE_LABELS: Record<ClubPendingEffectSnapshot["scope"], string> = {
-  next_match: "Naechstes Spiel",
-  next_transfer: "Naechster Transfer",
+  next_match: "Nächstes Spiel",
+  next_transfer: "Nächster Transfer",
   current_offseason: "Diese Offseason",
-  next_offseason: "Naechste Offseason",
+  next_offseason: "Nächste Offseason",
   this_season: "Diese Saison",
 };
 
@@ -166,7 +166,7 @@ export function describePendingEffect(effect: ClubPendingEffectSnapshot): string
     case "next_match_staff_disabled":
       return "Staff-Boni deaktiviert";
     case "next_match_draw_dice_bonus":
-      return `+${Number(p.bonus ?? 0)} Wuerfel bei Unentschieden`;
+      return `+${Number(p.bonus ?? 0)} Würfel bei Unentschieden`;
     case "next_match_lineup_locked":
       return "Aufstellung gesperrt";
     case "training_capacity_delta": {
@@ -177,16 +177,16 @@ export function describePendingEffect(effect: ClubPendingEffectSnapshot): string
     case "free_scouting_draw":
       return `${Number(p.count ?? 0)} gratis Scout-Draw(s)`;
     case "free_scouting_buy_next":
-      return "Naechster Spielerkauf gratis";
+      return "Nächster Spielerkauf gratis";
     case "free_staff_offer":
       return "Gratis Staff-Draw – vor den letzten Investment-Aktionen nutzen";
     case "free_staff_signing":
-      return "Gratis Staff-Verpflichtung beim naechsten Angebot";
+      return "Gratis Staff-Verpflichtung beim nächsten Angebot";
     case "next_transfer_price_delta": {
       const amount = Number(p.amount ?? 0);
       return amount >= 0
-        ? `Naechster Transfer +${Math.round(amount / 1_000_000)} Mio`
-        : `Naechster Transfer ${Math.round(amount / 1_000_000)} Mio`;
+        ? `Nächster Transfer +${Math.round(amount / 1_000_000)} Mio`
+        : `Nächster Transfer ${Math.round(amount / 1_000_000)} Mio`;
     }
     case "offseason_lock":
       return `Gesperrt: ${(p.blocks as string[] | undefined)?.join(", ") ?? ""}`;

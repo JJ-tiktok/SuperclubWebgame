@@ -212,7 +212,7 @@ export async function drawScoutingPlayer(
 
     const selectedPlayer = await pickAvailableScoutingPlayer({ db: tx, gameId, draws, random: params.random });
     if (!selectedPlayer) {
-      throw new Error("Kein verfuegbarer Spieler fuer Scouting gefunden.");
+      throw new Error("Kein verfügbarer Spieler für Scouting gefunden.");
     }
 
     const [insertedDraw] = await tx

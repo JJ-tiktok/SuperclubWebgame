@@ -102,7 +102,7 @@ export function canAcceptTransferOffer(params: {
 
 export function getManagerTransferReasonLabel(reason: string) {
   const labels: Record<string, string> = {
-    buyer_departure_limit: "Kaeufer-Limit erreicht",
+    buyer_departure_limit: "Käufer-Limit erreicht",
     empty_offer: "Angebot leer",
     insufficient_money: "Zu wenig Geld",
     not_offseason: "Nur Offseason",
@@ -112,5 +112,5 @@ export function getManagerTransferReasonLabel(reason: string) {
     transfers_blocked: "Transfers gesperrt",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }

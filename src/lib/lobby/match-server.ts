@@ -205,7 +205,7 @@ async function buildFixtureSide(
   if (participant.kind === "cpu") {
     const [lineup] = await db.select().from(cpuLineups).where(eq(cpuLineups.id, cpuLineupId ?? ""));
     if (!lineup) {
-      throw new Error(`CPU-Aufstellung fuer ${participant.display_name} fehlt.`);
+      throw new Error(`CPU-Aufstellung für ${participant.display_name} fehlt.`);
     }
     return {
       canReceiveEvents: false,
@@ -1418,7 +1418,7 @@ export async function playMatchCard(
             await rebuildSeasonStandings(tx, gameId, fixture.season_number);
           }
           await markUsed();
-          await news(`VAR: Drittel ${replay.index} wurde neu gewuerfelt`);
+          await news(`VAR: Drittel ${replay.index} wurde neu gewürfelt`);
           break;
         }
 

@@ -8,6 +8,7 @@ import type { LobbySnapshot } from "./types";
 export type TurnAttention = { key: string; message: string };
 
 const PHASE_TASK: Partial<Record<LobbySnapshot["game"]["phase"], string>> = {
+  draft: "Draft beendet: Melde dich als fertig.",
   offseason_finance: "Die Finanzen der Offseason warten auf dich.",
   offseason_training: "Training: Du bist dran.",
   offseason_scouting: "Scouting: Du bist dran.",
@@ -30,10 +31,19 @@ export function getTurnAttention(snapshot: LobbySnapshot, currentUserId: string)
   const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
   const base = `${game.phase}:${seasonNumber}`;
 
-  if (game.phase === "draft") {
+  if (game.phase === "draft" && game.current_turn_club_id) {
     return game.current_turn_club_id === ownClub.id
       ? { key: `${base}:draft:${snapshot.clubs.reduce((n, c) => n + (c.squad_size ?? 0), 0)}`, message: "Draft: Du bist am Zug." }
       : null;
+  }
+
+  // Auctions run in turns even after a manager marked the phase as done.
+  const auction = game.phase === "deadline_day" ? snapshot.deadline?.active_auction : null;
+  if (auction?.current_bid_club_id === ownClub.id) {
+    return {
+      key: `${base}:auction:${auction.id}:${auction.bids.length}:${auction.passed_club_ids.length}`,
+      message: `Auktion: Du bist am Zug (${auction.player.display_name}).`,
+    };
   }
 
   const pendingChoice = snapshot.club_overview?.pending_game_changer_choices?.[0];

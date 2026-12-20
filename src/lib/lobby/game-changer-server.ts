@@ -231,7 +231,7 @@ export async function resolveGameChangerChoice(
       resolvedPayload = { type: "pick_zone", zone };
       const concreteEffect: GameChangerEffect = { ...effect, zone: zone as "ATT" | "MID" | "DEF" };
       await enqueuePendingEffect(tx, ownClub.id, concreteEffect, { seasonNumber, sourceClubGameChangerId: cgc.id });
-      detail = `Zone ${zone} im naechsten Spiel ${effect.delta >= 0 ? "+" : ""}${effect.delta}`;
+      detail = `Zone ${zone} im nächsten Spiel ${effect.delta >= 0 ? "+" : ""}${effect.delta}`;
     }
 
     await tx
@@ -243,7 +243,7 @@ export async function resolveGameChangerChoice(
         game_id: gameId,
         club_id: ownClub.id,
         category: cgc.card_category as GameChangerCategory,
-        headline: `Game Changer aufgeloest: ${cgc.card_display_name}`,
+        headline: `Game Changer aufgelöst: ${cgc.card_display_name}`,
         detail,
       });
     }

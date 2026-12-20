@@ -67,7 +67,7 @@ describe("game-changer-ui", () => {
       source_club_game_changer_id: "gc-1",
       created_at: "",
     };
-    assert.equal(describePendingEffect(effect), "Naechster Transfer -10 Mio");
+    assert.equal(describePendingEffect(effect), "Nächster Transfer -10 Mio");
   });
 
   it("links news to pending effect via club_game_changer_id", () => {

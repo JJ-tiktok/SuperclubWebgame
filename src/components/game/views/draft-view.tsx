@@ -126,9 +126,9 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
         <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="pool">
           <PanelHeader>
             <div>
-              <PanelTitle>Verfuegbare Spieler</PanelTitle>
+              <PanelTitle>Verfügbare Spieler</PanelTitle>
               <PanelDescription>
-                {isMyTurn ? "Waehle eine Karte fuer deinen Kader." : `Wartet auf ${currentTurnClub?.club_name ?? "den naechsten Pick"}.`}
+                {isMyTurn ? "Wähle eine Karte für deinen Kader." : `Wartet auf ${currentTurnClub?.club_name ?? "den nächsten Pick"}.`}
               </PanelDescription>
             </div>
             <ClipboardList size={18} className="text-[var(--club-color)]" aria-hidden />

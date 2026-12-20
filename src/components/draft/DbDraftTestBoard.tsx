@@ -129,7 +129,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
               <div>
                 <PanelTitle>Zu wenige Spieler</PanelTitle>
                 <PanelDescription>
-                  Fuer ein echtes 16er Board brauchst du mindestens 16 sichtbare Spieler mit `visibility = public` oder `room`.
+                  Für ein echtes 16er Board brauchst du mindestens 16 sichtbare Spieler mit `visibility = public` oder `room`.
                 </PanelDescription>
               </div>
               <AlertTriangle size={18} className="text-amber-300" aria-hidden />

@@ -10,7 +10,7 @@ export type MatchWindow = "before_match" | "during_match" | "after_match";
 
 const WINDOW_LABEL: Record<MatchWindow, string> = {
   before_match: "Vor dem Anpfiff",
-  during_match: "Waehrend des Spiels",
+  during_match: "Während des Spiels",
   after_match: "Nach dem Spiel",
 };
 

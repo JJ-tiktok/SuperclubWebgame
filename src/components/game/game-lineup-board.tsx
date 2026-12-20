@@ -15,6 +15,7 @@ import {
   isLineupPlayerActive,
   isLineupPlayerAssignable,
   isLineupPlayerBlocked,
+  buildBestAssignments,
   rebuildLineupAssignments,
   stripUnavailableAssignments,
   type FormationSlot,
@@ -180,6 +181,14 @@ export function GameLineupBoard({
     setDrag(null);
   }
 
+  function fillBestEleven() {
+    if (saveBlocked) {
+      return;
+    }
+    setAssignments(buildBestAssignments(ensureDefaultKeeper(cards), formationSlots));
+    setDrag(null);
+  }
+
   function startDrag(event: PointerEvent<HTMLDivElement>, fromSlotId: string, playerId: string) {
     if (saveBlocked) {
       return;
@@ -327,12 +336,15 @@ export function GameLineupBoard({
             <h2 className="text-lg font-semibold text-zinc-50">Aufstellung</h2>
             <p className="mt-1 text-sm text-zinc-400">
               {saveBlocked
-                ? "Bearbeitung gesperrt – Karteneffekt blockiert Aenderungen bis zum naechsten Spiel."
-                : "Waehle eine Formation und besetze maximal elf Slots."}
+                ? "Bearbeitung gesperrt – Karteneffekt blockiert Änderungen bis zum nächsten Spiel."
+                : "Wähle eine Formation und besetze maximal elf Slots."}
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <Badge tone={validBase ? "green" : "amber"}>{validBase ? "spielbereit" : "unvollstaendig"}</Badge>
+            <Button disabled={saveBlocked} onClick={fillBestEleven} size="sm" title="Setzt die stärksten fitten Spieler in die Formation" type="button" variant="secondary">
+              Beste Elf
+            </Button>
+            <Badge tone={validBase ? "green" : "amber"}>{validBase ? "spielbereit" : "unvollständig"}</Badge>
             <form action={saveLineupAction}>
               <input name="game_id" type="hidden" value={gameId} />
               <input name="room_code" type="hidden" value={roomCode} />
@@ -453,7 +465,7 @@ export function GameLineupBoard({
       <section className={cn("rounded-lg border border-[var(--club-border)] bg-zinc-950/85 p-4", saveBlocked ? "opacity-70" : "")}>
         <div className="mb-4">
           <h2 className="text-lg font-semibold text-zinc-50">Bank</h2>
-          <p className="mt-1 text-sm text-zinc-400">Nicht aufgestellte Spieler bleiben hier fuer spaetere Wechsel.</p>
+          <p className="mt-1 text-sm text-zinc-400">Nicht aufgestellte Spieler bleiben hier für spätere Wechsel.</p>
         </div>
         {benchCards.length === 0 ? (
           <div className="rounded-md border border-dashed border-zinc-700 bg-zinc-900/70 p-4 text-sm text-zinc-400">

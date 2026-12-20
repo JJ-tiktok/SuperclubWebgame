@@ -244,7 +244,7 @@ export async function initializeDeadlineDay(
     const picked = await pickDeadlinePlayers(tx, { count: auctionCount, gameId, seasonNumber, random });
     const firstClubId = getFirstDeadlineBidClubId(gameClubs);
     if (picked.length < auctionCount || !firstClubId) {
-      throw new Error("Nicht genug verfuegbare Spieler fuer den Deadline Day gefunden.");
+      throw new Error("Nicht genug verfügbare Spieler für den Deadline Day gefunden.");
     }
 
     const now = new Date().toISOString();

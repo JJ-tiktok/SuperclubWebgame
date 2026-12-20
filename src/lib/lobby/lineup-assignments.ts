@@ -53,7 +53,7 @@ export function createDefaultGivenKeeperCard(): LineupAssignmentCard {
     name: "Given",
     position: "GK",
     positions: ["GK"],
-    role: "Default Torhueter",
+    role: "Default Torhüter",
     skill: { current: 1, max: 1, potential: 1 },
     sourceZone: "GK",
   };
@@ -290,4 +290,45 @@ export function getFormationCounts(
     },
     { ATT: 0, DEF: 0, GK: 0, MID: 0 } satisfies Record<PlayerCardPosition, number>,
   );
+}
+
+/**
+ * Fills the formation with the strongest fit players: first everyone on their
+ * main position, then players who can also play there, then anyone left.
+ */
+export function buildBestAssignments(cards: LineupAssignmentCard[], formationSlots: FormationSlot[]) {
+  const pool = ensureDefaultKeeper(cards);
+  const assignments: Record<string, string> = {};
+  const used = new Set<string>();
+  const slotIdsByZone = getSlotIdsByZone(formationSlots);
+  const strongestFirst = pool
+    .filter((card) => isLineupPlayerAssignable(card))
+    .sort((a, b) => Number(b.skill?.current ?? 0) - Number(a.skill?.current ?? 0));
+
+  for (const card of strongestFirst) {
+    const primaryZone = card.positions[0];
+    if (primaryZone) {
+      assignCard(card, primaryZone, assignments, used, slotIdsByZone);
+    }
+  }
+  for (const card of strongestFirst) {
+    for (const zone of card.positions.slice(1)) {
+      if (used.has(card.id)) {
+        break;
+      }
+      assignCard(card, zone, assignments, used, slotIdsByZone);
+    }
+  }
+
+  // Still open field slots: strongest remaining players out of position (the
+  // match applies the usual position penalty), so the lineup is always playable.
+  for (const zone of ["DEF", "MID", "ATT"] as const) {
+    for (const card of strongestFirst) {
+      if (!used.has(card.id) && !card.lockedDefault && !card.positions.includes("GK")) {
+        assignCard(card, zone, assignments, used, slotIdsByZone, { ignorePositionCheck: true });
+      }
+    }
+  }
+
+  return ensureGoalkeeperAssigned(assignments, pool, formationSlots);
 }

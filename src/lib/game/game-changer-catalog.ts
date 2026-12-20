@@ -47,8 +47,8 @@ export type EffectDryRunRow = {
 
 function choiceHintForEffect(effect: GameChangerEffect): string | null {
   const pendingChoice = buildPendingChoice(effect);
-  if (pendingChoice?.type === "pick_player") return "Spieler aus Kader waehlen";
-  if (pendingChoice?.type === "pick_zone") return "Zone ATT/MID/DEF waehlen";
+  if (pendingChoice?.type === "pick_player") return "Spieler aus Kader wählen";
+  if (pendingChoice?.type === "pick_zone") return "Zone ATT/MID/DEF wählen";
   if (pendingChoice?.type === "pick_release_players") {
     return `Spieler im Wert von ${pendingChoice.stars} Sternen entlassen`;
   }
@@ -57,12 +57,12 @@ function choiceHintForEffect(effect: GameChangerEffect): string | null {
 
 function matchCardHint(effect: GameChangerEffect): string | null {
   const kind = getMatchCardChoiceKind([effect]);
-  if (kind === "zone") return "Zone vor Spiel waehlen";
-  if (kind === "defender") return "Verteidiger waehlen";
-  if (kind === "opponent_player") return "Gegner-Spieler (serverseitig zufaellig)";
-  if (kind === "injured_player") return "Verletzten Spieler waehlen";
-  if (kind === "captain_player") return "Captain neu waehlen";
-  return "Im Matchday / Secret-Weapon-Flow ausloesen";
+  if (kind === "zone") return "Zone vor Spiel wählen";
+  if (kind === "defender") return "Verteidiger wählen";
+  if (kind === "opponent_player") return "Gegner-Spieler (serverseitig zufällig)";
+  if (kind === "injured_player") return "Verletzten Spieler wählen";
+  if (kind === "captain_player") return "Captain neu wählen";
+  return "Im Matchday / Secret-Weapon-Flow auslösen";
 }
 
 export function classifyGameChangerEffect(effect: GameChangerEffect): GameChangerApplicationMode {
@@ -105,7 +105,7 @@ export function dryRunGameChangerEffects(effects: GameChangerEffect[]): EffectDr
     } else if (mode === "match_card") {
       choiceHint = matchCardHint(effect);
     } else if (mode === "targeted_injury") {
-      choiceHint = "Ziel per Selektor (zufaellig / Zone / Position)";
+      choiceHint = "Ziel per Selektor (zufällig / Zone / Position)";
     }
 
     return {
@@ -137,7 +137,7 @@ export function summarizeCardEffects(effects: GameChangerEffect[]) {
 export const APPLICATION_MODE_LABELS: Record<GameChangerApplicationMode, string> = {
   immediate: "Sofort (DB)",
   pending: "Pending Effect",
-  choice: "Auswahl noetig",
+  choice: "Auswahl nötig",
   targeted_injury: "Verletzung (Selektor)",
   match_card: "Match / Geheimwaffe",
   unsupported: "Kein Effekt",

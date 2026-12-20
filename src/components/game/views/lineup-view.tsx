@@ -57,7 +57,7 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
   );
   const lineupLocked = lineupSaveBlocked || lineupLockedFromUrl;
   const lineupLockedMessage =
-    "Die Aufstellung ist durch einen Karteneffekt bis zum naechsten Spiel gesperrt und kann nicht geaendert werden.";
+    "Die Aufstellung ist durch einen Karteneffekt bis zum nächsten Spiel gesperrt und kann nicht geaendert werden.";
   const useDefaultGivenKeeper = shouldUseDefaultGivenKeeper({
     lineupPlayers: overview.squad,
     squadPlayers: overview.squad,
@@ -97,14 +97,14 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
       ) : null}
       {lineupError === "unavailable" ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
-          Verletzte oder gesperrte Spieler koennen nicht in der Startelf stehen. Entferne sie aus der Aufstellung und
+          Verletzte oder gesperrte Spieler können nicht in der Startelf stehen. Entferne sie aus der Aufstellung und
           speichere erneut.
         </div>
       ) : null}
       {lineupError === "incomplete" ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
           Die Aufstellung ist unvollstaendig oder die Formation passt nicht. Pruefe alle Slots
-          {useDefaultGivenKeeper ? " (Given zaehlt als Torwart)" : ""} und speichere erneut.
+          {useDefaultGivenKeeper ? " (Given zählt als Torwart)" : ""} und speichere erneut.
         </div>
       ) : null}
       {lineupSaved ? (
@@ -125,21 +125,19 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
           {useDefaultGivenKeeper ? ", Given als Torwart" : ""}). Besetze alle Slots und speichere.
         </div>
       ) : null}
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Aufstellung</PanelTitle>
-            <PanelDescription>Ziehe Karten in Positionsfelder. Ohne Torwart wird Given als 1-Stern-Default eingesetzt.</PanelDescription>
-          </div>
-          <Shield size={18} className="text-[var(--club-color)]" aria-hidden />
-        </PanelHeader>
-        <div className="grid gap-3 md:grid-cols-3">
-          <Metric detail="aktueller Kader" icon={Users} label="Spieler" value={`${overview.squad.length}`} />
-          <Metric detail={hasGoalkeeper ? "eigener Keeper" : "Default Given aktiv"} icon={Shield} label="Torwart" value={hasGoalkeeper ? "vorhanden" : "Given"} />
-          <Metric detail="lokale Preview" icon={ClipboardList} label="Status" value="Drag & Drop" />
-        </div>
-      </Panel>
-
+      <div id="board">
+        <GameLineupBoard
+          archetypesEnabled={snapshot.game.settings.archetypes_enabled !== false}
+          cards={lineupCards}
+          gameId={snapshot.game.id}
+          roomCode={snapshot.game.room_code}
+          staffEffects={staffEffects}
+          captainId={ownClub.captain_club_player_id ?? null}
+          captainBoost={Math.trunc(Number(ownClub.captain_boost_rank ?? 0)) + getCaptainBoostExtra(staffEffects)}
+          saveBlocked={lineupLocked}
+          saveBlockedReason={lineupLocked ? lineupLockedMessage : undefined}
+        />
+      </div>
       <CaptainPanel
         boostExtra={getCaptainBoostExtra(staffEffects)}
         gameId={snapshot.game.id}
@@ -159,19 +157,20 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
         />
       ) : null}
 
-      <div id="board">
-        <GameLineupBoard
-          archetypesEnabled={snapshot.game.settings.archetypes_enabled !== false}
-          cards={lineupCards}
-          gameId={snapshot.game.id}
-          roomCode={snapshot.game.room_code}
-          staffEffects={staffEffects}
-          captainId={ownClub.captain_club_player_id ?? null}
-          captainBoost={Math.trunc(Number(ownClub.captain_boost_rank ?? 0)) + getCaptainBoostExtra(staffEffects)}
-          saveBlocked={lineupLocked}
-          saveBlockedReason={lineupLocked ? lineupLockedMessage : undefined}
-        />
-      </div>
+      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+        <PanelHeader>
+          <div>
+            <PanelTitle>Aufstellung</PanelTitle>
+            <PanelDescription>Ziehe Karten in Positionsfelder. Ohne Torwart wird Given als 1-Stern-Default eingesetzt.</PanelDescription>
+          </div>
+          <Shield size={18} className="text-[var(--club-color)]" aria-hidden />
+        </PanelHeader>
+        <div className="grid gap-3 md:grid-cols-3">
+          <Metric detail="aktueller Kader" icon={Users} label="Spieler" value={`${overview.squad.length}`} />
+          <Metric detail={hasGoalkeeper ? "eigener Keeper" : "Default Given aktiv"} icon={Shield} label="Torwart" value={hasGoalkeeper ? "vorhanden" : "Given"} />
+          <Metric detail="lokale Preview" icon={ClipboardList} label="Status" value="Drag & Drop" />
+        </div>
+      </Panel>
     </div>
   );
 }

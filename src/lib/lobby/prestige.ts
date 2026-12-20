@@ -135,7 +135,7 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
     label: "Liga-Meister",
     points: `+${PRESTIGE_POINTS.league_champion}`,
     frequency: "pro Saison",
-    note: "Hoechster Tabellenplatz",
+    note: "Höchster Tabellenplatz",
   },
   {
     label: "Vizemeister",
@@ -146,7 +146,7 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
     label: "Bester Manager",
     points: `+${PRESTIGE_POINTS.manager_rank_1}`,
     frequency: "pro Saison",
-    note: "Hoechster Manager-Score (nur Siegpunkte aus Manager-Spielen)",
+    note: "Höchster Manager-Score (nur Siegpunkte aus Manager-Spielen)",
   },
   {
     label: "Schlechtester Manager",
@@ -158,7 +158,7 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
     label: "Continental Cup Sieg",
     points: `+${PRESTIGE_POINTS.continental_win}`,
     frequency: "pro Turnier",
-    note: "Zaehlt auch zum Endgame (2 Siege = finale Saison)",
+    note: "Zählt auch zum Endgame (2 Siege = finale Saison)",
   },
   {
     label: "Continental Cup Finalist",
@@ -167,7 +167,7 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
     note: "Nur wenn kein eigener Sieg im selben Turnier",
   },
   {
-    label: "Sponsorenziel erfuellt",
+    label: "Sponsorenziel erfüllt",
     points: `+${SPONSOR_PRESTIGE_POINTS.newly_promoted} bis +${SPONSOR_PRESTIGE_POINTS.title_contender}`,
     frequency: "pro verbrauchter Prestige-Stufe",
     note: `${SPONSOR_PRESTIGE_LABELS.newly_promoted} +3, ${SPONSOR_PRESTIGE_LABELS.established} +4, ${SPONSOR_PRESTIGE_LABELS.mid_table} +5, ${SPONSOR_PRESTIGE_LABELS.title_contender} +6`,
@@ -185,10 +185,10 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
     note: "Nur NLZ-Spieler",
   },
   {
-    label: "Vereinsphilosophie erfuellt",
+    label: "Vereinsphilosophie erfüllt",
     points: "+10 bis +20",
     frequency: "einmalig",
-    note: "Bonus je nach gewaehlter Philosophie in der Lobby",
+    note: "Bonus je nach gewählter Philosophie in der Lobby",
   },
 ];
 

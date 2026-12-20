@@ -3,7 +3,13 @@ import { describe, it } from "node:test";
 import { getTurnAttention } from "@/lib/lobby/turn-attention";
 import type { LobbySnapshot } from "@/lib/lobby/types";
 
-function snap(partial: { phase: string; turn?: string | null; done?: Record<string, boolean>; host?: string }): LobbySnapshot {
+function snap(partial: {
+  phase: string;
+  turn?: string | null;
+  done?: Record<string, boolean>;
+  host?: string;
+  auctionTurn?: string;
+}): LobbySnapshot {
   const users = ["u1", "u2"];
   return {
     game: {
@@ -15,6 +21,17 @@ function snap(partial: { phase: string; turn?: string | null; done?: Record<stri
     clubs: users.map((u) => ({ id: `club-${u}`, clerk_user_id: u, squad_size: 3 })),
     members: users.map((u) => ({ clerk_user_id: u, phase_done: partial.done?.[u] ?? false })),
     club_overview: null,
+    deadline: partial.auctionTurn
+      ? {
+          active_auction: {
+            id: "a1",
+            current_bid_club_id: partial.auctionTurn,
+            bids: [],
+            passed_club_ids: [],
+            player: { display_name: "Timber" },
+          },
+        }
+      : null,
   } as unknown as LobbySnapshot;
 }
 
@@ -33,6 +50,18 @@ describe("turn attention", () => {
     const all = { u1: true, u2: true };
     assert.match(getTurnAttention(snap({ phase: "prematch", done: all }), "u1")?.message ?? "", /nächste Phase/);
     assert.equal(getTurnAttention(snap({ phase: "prematch", done: all }), "u2"), null);
+  });
+
+  it("draft finished: host is told to advance", () => {
+    const all = { u1: true, u2: true };
+    assert.match(getTurnAttention(snap({ phase: "draft", turn: null, done: all }), "u1")?.message ?? "", /nächste Phase/);
+    assert.match(getTurnAttention(snap({ phase: "draft", turn: null }), "u2")?.message ?? "", /fertig/);
+  });
+
+  it("deadline day: the bidder on turn is alerted even when done", () => {
+    const all = { u1: true, u2: true };
+    assert.match(getTurnAttention(snap({ phase: "deadline_day", done: all, auctionTurn: "club-u2" }), "u2")?.message ?? "", /Auktion/);
+    assert.equal(getTurnAttention(snap({ phase: "deadline_day", done: all, auctionTurn: "club-u2" }), "u1")?.message.includes("Auktion"), false);
   });
 
   it("nothing in the lobby or after the game", () => {

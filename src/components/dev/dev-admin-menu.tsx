@@ -79,7 +79,7 @@ export function DevAdminMenu({
           </PanelTitle>
           <PanelDescription className="text-violet-200/70">
             Nur in Development sichtbar — Glossar, Labor und Testseiten.
-            {roomCode ? ` Raum ${roomCode} wird im Labor vorausgefuellt.` : null}
+            {roomCode ? ` Raum ${roomCode} wird im Labor vorausgefüllt.` : null}
           </PanelDescription>
         </div>
         <FlaskConical size={18} className="text-violet-300" aria-hidden />

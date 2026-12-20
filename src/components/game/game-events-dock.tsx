@@ -98,7 +98,7 @@ export function GameEventsDock({
           </div>
           <ul className="divide-y divide-zinc-800/80 px-3 py-1">
             {filtered.length === 0 ? (
-              <li className="py-4 text-center text-sm text-zinc-500">Keine Ereignisse fuer diesen Filter.</li>
+              <li className="py-4 text-center text-sm text-zinc-500">Keine Ereignisse für diesen Filter.</li>
             ) : (
               filtered.map((item) => {
                 const isOwn = item.club_id === ownClubId;

@@ -90,7 +90,7 @@ export function GameChangerLab({ cards, isDev, applyFeedback, initialTab = "glos
                 Development-Labor
               </PanelTitle>
               <PanelDescription className="text-amber-200/80">
-                Live-Apply veraendert den echten Spielstand deines Clubs. Nur fuer lokale Tests – nicht in Production.
+                Live-Apply verändert den echten Spielstand deines Clubs. Nur für lokale Tests – nicht in Production.
               </PanelDescription>
             </div>
           </PanelHeader>
@@ -259,7 +259,7 @@ function FilterBar({
 
 function GlossaryTab({ cards, onOpenInLab }: { cards: GameChangerCatalogCard[]; onOpenInLab: (id: string) => void }) {
   if (cards.length === 0) {
-    return <p className="text-sm text-zinc-400">Keine Karten fuer die aktuelle Filterung.</p>;
+    return <p className="text-sm text-zinc-400">Keine Karten für die aktuelle Filterung.</p>;
   }
   return (
     <div className="grid gap-3 lg:grid-cols-2">
@@ -337,7 +337,7 @@ function LabTab({
             )}
           </>
         ) : (
-          <p className="text-sm text-zinc-400">Waehle links eine Karte.</p>
+          <p className="text-sm text-zinc-400">Wähle links eine Karte.</p>
         )}
       </div>
     </div>
@@ -382,7 +382,7 @@ function CardTile({
       </ul>
       {showLabLink && onOpenLab ? (
         <button type="button" onClick={onOpenLab} className="mt-2 text-xs text-emerald-400 underline">
-          Im Labor oeffnen
+          Im Labor öffnen
         </button>
       ) : null}
     </article>
@@ -407,7 +407,7 @@ function DryRunPanel({ card }: { card: GameChangerCatalogCard }) {
           <PanelDescription>
             Modi: {modes || "–"}
             {scopes ? ` · Pending-Scopes: ${scopes}` : ""}
-            {card.summary.hasMatchCard ? " · Match-Effekte werden im Spieltag ausgeloest" : ""}
+            {card.summary.hasMatchCard ? " · Match-Effekte werden im Spieltag ausgelöst" : ""}
           </PanelDescription>
         </div>
       </PanelHeader>

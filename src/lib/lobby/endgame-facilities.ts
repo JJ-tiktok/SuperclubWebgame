@@ -151,7 +151,7 @@ export function getEndgameUpgradeReasonLabel(reason: string) {
     requires_mid_table: "Benötigt: Mittlerer Tabellenplatz",
     requires_title_contender: "Benötigt: Titelanwärter",
   };
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }
 
 export function getMedicalHealLimit(medicalCenterLevel: number) {

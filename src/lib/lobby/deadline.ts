@@ -84,5 +84,5 @@ export function getDeadlineActionLabel(reason: string) {
     squad_full: "Kader voll",
   };
 
-  return labels[reason] ?? "Nicht moeglich";
+  return labels[reason] ?? "Nicht möglich";
 }

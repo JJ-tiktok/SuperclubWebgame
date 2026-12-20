@@ -13,7 +13,7 @@ import { parseEffects } from "@/lib/game/game-changer-effects";
 
 function assertDevelopmentLab() {
   if (process.env.NODE_ENV === "production") {
-    throw new Error("Game-Changer-Lab ist nur in Development verfuegbar.");
+    throw new Error("Game-Changer-Lab ist nur in Development verfügbar.");
   }
 }
 

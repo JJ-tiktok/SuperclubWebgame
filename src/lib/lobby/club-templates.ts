@@ -7,7 +7,7 @@ export const CLUB_TEMPLATES = [
     slogan: "From Assets to Icons.",
     color: "#0f172a",
     tailwind: "slate-900",
-    vibe: "Cleaner, korporativer Look fuer kuehle Strategie, Struktur und Professionalitaet.",
+    vibe: "Cleaner, korporativer Look für kühle Strategie, Struktur und Professionalität.",
   },
   {
     id: "golden_meadow",
@@ -15,7 +15,7 @@ export const CLUB_TEMPLATES = [
     slogan: "Where Talents Turn into Stars.",
     color: "#047857",
     tailwind: "emerald-700",
-    vibe: "Sattes Akademie-Gruen fuer Ausbildung, Entwicklung und junge Toptalente.",
+    vibe: "Sattes Akademie-Grün für Ausbildung, Entwicklung und junge Toptalente.",
   },
   {
     id: "apex_river",
@@ -23,7 +23,7 @@ export const CLUB_TEMPLATES = [
     slogan: "The Perfect Chemistry.",
     color: "#0f766e",
     tailwind: "teal-700",
-    vibe: "Moderne, fliessende Synergie-Farbe fuer perfekte Kaderchemie.",
+    vibe: "Moderne, fliessende Synergie-Farbe für perfekte Kaderchemie.",
   },
   {
     id: "dynamo_draft",
@@ -47,7 +47,7 @@ export const CLUB_TEMPLATES = [
     slogan: "Fortune Favors the Bold.",
     color: "#be123c",
     tailwind: "rose-700",
-    vibe: "Leidenschaft, Risiko und Wuerfelmagie in tiefem Karmesinrot.",
+    vibe: "Leidenschaft, Risiko und Würfelmagie in tiefem Karmesinrot.",
   },
 ] satisfies ClubTemplate[];
 
@@ -59,7 +59,7 @@ export function validateClubTemplateId(templateId: string | null | undefined) {
   const template = getClubTemplate(templateId);
 
   if (!template) {
-    return { ok: false, error: "Bitte waehle einen verfuegbaren Verein aus." } as const;
+    return { ok: false, error: "Bitte wähle einen verfügbaren Verein aus." } as const;
   }
 
   return { ok: true, template } as const;

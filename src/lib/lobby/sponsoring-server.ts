@@ -636,14 +636,14 @@ export async function pickSponsorRewardPlayers(
         .from(clubPlayers)
         .where(and(inArray(clubPlayers.id, playerIds), eq(clubPlayers.club_id, ownClub.id)));
       if (owned.length !== playerIds.length) {
-        return { ok: false, error: "Nur eigene Spieler koennen belohnt werden" };
+        return { ok: false, error: "Nur eigene Spieler können belohnt werden" };
       }
     }
 
     const snapshot = buildSponsorContractSnapshot(contract);
     const pickCount = Number(snapshot.deal.reward_config.pick_count ?? 1);
     if (playerIds.length < pickCount && snapshot.deal.reward_type !== "player_max_level") {
-      return { ok: false, error: "Spielerauswahl unvollstaendig" };
+      return { ok: false, error: "Spielerauswahl unvollständig" };
     }
 
     await applySponsorReward(tx, contract, Number(game.settings?.seasonNumber ?? 1), playerIds);

@@ -14,8 +14,8 @@ export function SavedGamesList({ games }: SavedGamesListProps) {
       <Panel>
         <PanelHeader>
           <div>
-            <PanelTitle>Spielstaende</PanelTitle>
-            <PanelDescription>Noch kein gespeicherter Room fuer deinen Account.</PanelDescription>
+            <PanelTitle>Spielstände</PanelTitle>
+            <PanelDescription>Noch kein gespeicherter Room für deinen Account.</PanelDescription>
           </div>
           <FolderOpen size={18} className="text-zinc-500" aria-hidden />
         </PanelHeader>
@@ -27,8 +27,8 @@ export function SavedGamesList({ games }: SavedGamesListProps) {
     <Panel>
       <PanelHeader>
         <div>
-          <PanelTitle>Spielstaende</PanelTitle>
-          <PanelDescription>Erstellte und beigetretene Spiele koennen spaeter wieder geladen werden.</PanelDescription>
+          <PanelTitle>Spielstände</PanelTitle>
+          <PanelDescription>Erstellte und beigetretene Spiele können später wieder geladen werden.</PanelDescription>
         </div>
         <FolderOpen size={18} className="text-zinc-500" aria-hidden />
       </PanelHeader>

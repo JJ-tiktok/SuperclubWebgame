@@ -53,10 +53,10 @@ export function MatchCardChoiceModal({ gameId, roomCode, fixtureId, playWindow, 
 
   const playerTitle =
     choiceKind === "defender"
-      ? "Verteidiger waehlen"
+      ? "Verteidiger wählen"
       : choiceKind === "captain_player"
-        ? "Neuen Captain waehlen"
-        : "Verletzten Spieler waehlen";
+        ? "Neuen Captain wählen"
+        : "Verletzten Spieler wählen";
   const playerPool =
     choiceKind === "defender" ? defenders : choiceKind === "captain_player" ? fullSquad : injured;
 
@@ -75,14 +75,14 @@ export function MatchCardChoiceModal({ gameId, roomCode, fixtureId, playWindow, 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70" onClick={() => setOpen(false)} />
           <div className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}>
-            <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>Geheimwaffe · Auswahl noetig</p>
+            <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>Geheimwaffe · Auswahl nötig</p>
             <h2 className="mt-1 text-lg font-bold text-zinc-50">{card.card.display_name}</h2>
             <p className="mt-2 text-sm text-zinc-300">{card.card.description}</p>
 
             {choiceKind === "zone" ? (
               <form action={playMatchCardAction} className="mt-4">
                 {hidden}
-                <p className="mb-2 text-xs font-medium text-zinc-400">Zone waehlen</p>
+                <p className="mb-2 text-xs font-medium text-zinc-400">Zone wählen</p>
                 <div className="grid grid-cols-3 gap-2">
                   {(["DEF", "MID", "ATT"] as const).map((zone) => (
                     <Button key={zone} type="submit" name="choice_payload" value={JSON.stringify({ zone })} variant="secondary">
@@ -96,7 +96,7 @@ export function MatchCardChoiceModal({ gameId, roomCode, fixtureId, playWindow, 
                 {hidden}
                 <p className="text-xs font-medium text-zinc-400">{playerTitle}</p>
                 {playerPool.length === 0 ? (
-                  <p className="text-sm text-zinc-400">Kein passender Spieler verfuegbar.</p>
+                  <p className="text-sm text-zinc-400">Kein passender Spieler verfügbar.</p>
                 ) : null}
                 {playerPool.map((cp) => (
                   <button

@@ -3,7 +3,7 @@ import { getClubPlayerDisplayName } from "@/lib/lobby/player-names";
 import { SPONSOR_PRESTIGE_LABELS } from "@/lib/lobby/sponsor-deals";
 import { getPrestigeTierRank } from "@/lib/lobby/sponsoring";
 import { isNlzOriginPlayer } from "@/lib/lobby/youth-generator";
-import type { ClubPlayerSnapshot, DraftPlayerRow, LobbyClub } from "@/lib/lobby/types";
+import type { ClubPlayerSnapshot, DraftPlayerRow, LobbyClub, LobbySettings } from "@/lib/lobby/types";
 
 export const DEFAULT_PRESTIGE_TARGET = 100;
 export const TRAINING_STARS_SEASON_CAP = 12;
@@ -97,6 +97,8 @@ export const PRESTIGE_CATEGORY = {
   manager_rank_last: "manager_rank_last",
   continental_win: "continental_win",
   continental_finalist: "continental_finalist",
+  continental_semifinal: "continental_semifinal",
+  continental_quarterfinal: "continental_quarterfinal",
   sponsor_tier: "sponsor_tier",
   facility_max: "facility_max",
   youth_max: "youth_max",
@@ -115,6 +117,26 @@ export const PRESTIGE_POINTS = {
   facility_max: 5,
   youth_max: 4,
 } as const;
+
+/** 16-team cup: only the highest round reached counts. */
+export const MANAGER_CUP_PRESTIGE_POINTS = { win: 12, finalist: 7, semifinal: 4, quarterfinal: 2 } as const;
+
+/** Prestige for a manager's cup run. `eliminatedRound` is the round of the lost match. */
+export function getContinentalPrestige(
+  format: NonNullable<LobbySettings["continental_format"]>,
+  run: { isWinner: boolean; eliminatedRound: number | null },
+): { category: PrestigeCategory; points: number } | null {
+  const lostFinal = run.eliminatedRound === 2 || run.eliminatedRound === 1;
+  if (format === "classic_32") {
+    if (run.isWinner) return { category: PRESTIGE_CATEGORY.continental_win, points: PRESTIGE_POINTS.continental_win };
+    return lostFinal ? { category: PRESTIGE_CATEGORY.continental_finalist, points: PRESTIGE_POINTS.continental_finalist } : null;
+  }
+  if (run.isWinner) return { category: PRESTIGE_CATEGORY.continental_win, points: MANAGER_CUP_PRESTIGE_POINTS.win };
+  if (lostFinal) return { category: PRESTIGE_CATEGORY.continental_finalist, points: MANAGER_CUP_PRESTIGE_POINTS.finalist };
+  if (run.eliminatedRound === 4) return { category: PRESTIGE_CATEGORY.continental_semifinal, points: MANAGER_CUP_PRESTIGE_POINTS.semifinal };
+  if (run.eliminatedRound === 8) return { category: PRESTIGE_CATEGORY.continental_quarterfinal, points: MANAGER_CUP_PRESTIGE_POINTS.quarterfinal };
+  return null;
+}
 
 export const SPONSOR_PRESTIGE_POINTS: Record<ClubStatus, number> = {
   newly_promoted: 3,
@@ -192,6 +214,33 @@ export const PRESTIGE_EARNING_RULES: PrestigeEarningRule[] = [
   },
 ];
 
+const MANAGER_CUP_EARNING_RULES: PrestigeEarningRule[] = [
+  {
+    label: "Continental Cup Sieg",
+    points: `+${MANAGER_CUP_PRESTIGE_POINTS.win}`,
+    frequency: "pro Turnier",
+    note: "2 Siege lösen ebenfalls die finale Saison aus",
+  },
+  { label: "Continental Cup Finale", points: `+${MANAGER_CUP_PRESTIGE_POINTS.finalist}`, frequency: "pro Turnier" },
+  { label: "Continental Cup Halbfinale", points: `+${MANAGER_CUP_PRESTIGE_POINTS.semifinal}`, frequency: "pro Turnier" },
+  {
+    label: "Continental Cup Viertelfinale",
+    points: `+${MANAGER_CUP_PRESTIGE_POINTS.quarterfinal}`,
+    frequency: "pro Turnier",
+    note: "Im Cup zählt nur die höchste erreichte Runde",
+  },
+];
+
+/** The earning rules that apply in this game: the cup part depends on its format. */
+export function getPrestigeEarningRules(settings?: Pick<LobbySettings, "continental_format" | "continental_cup_enabled"> | null) {
+  const isCupRule = (rule: PrestigeEarningRule) => rule.label.startsWith("Continental Cup");
+  if (settings?.continental_cup_enabled === false) return PRESTIGE_EARNING_RULES.filter((rule) => !isCupRule(rule));
+  if (settings?.continental_format !== "manager_16") return PRESTIGE_EARNING_RULES;
+  const firstCupRule = PRESTIGE_EARNING_RULES.findIndex(isCupRule);
+  const others = PRESTIGE_EARNING_RULES.filter((rule) => !isCupRule(rule));
+  return [...others.slice(0, firstCupRule), ...MANAGER_CUP_EARNING_RULES, ...others.slice(firstCupRule)];
+}
+
 const PRESTIGE_AWARD_CATEGORY_LABELS: Record<string, string> = {
   [PRESTIGE_CATEGORY.league_champion]: "Liga-Meister",
   [PRESTIGE_CATEGORY.league_runner_up]: "Vizemeister",
@@ -199,6 +248,8 @@ const PRESTIGE_AWARD_CATEGORY_LABELS: Record<string, string> = {
   [PRESTIGE_CATEGORY.manager_rank_last]: "Schlechtester Manager",
   [PRESTIGE_CATEGORY.continental_win]: "Continental Cup Sieg",
   [PRESTIGE_CATEGORY.continental_finalist]: "Continental Cup Finale",
+  [PRESTIGE_CATEGORY.continental_semifinal]: "Continental Cup Halbfinale",
+  [PRESTIGE_CATEGORY.continental_quarterfinal]: "Continental Cup Viertelfinale",
   [PRESTIGE_CATEGORY.sponsor_tier]: "Sponsorenziel",
   [PRESTIGE_CATEGORY.facility_max]: "Einrichtung Max-Level",
   [PRESTIGE_CATEGORY.youth_max]: "Jugendtalent Max",

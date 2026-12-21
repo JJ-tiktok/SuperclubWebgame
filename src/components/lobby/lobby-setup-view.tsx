@@ -5,14 +5,17 @@ import { Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { PrestigeEarningGuide } from "@/components/game/prestige-earning-guide";
+import { GameLengthPanel } from "@/components/lobby/game-length-panel";
 import { PhilosophySelectionPanel } from "@/components/lobby/philosophy-selection-panel";
 import { isPrestigeEnabled } from "@/lib/lobby/prestige";
 import type { ActionResult, LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
 
 export function LobbySetupView({
+  isHost,
   ownClub,
   snapshot,
 }: {
+  isHost: boolean;
   ownClub?: LobbyClub;
   snapshot: LobbySnapshot;
 }) {
@@ -53,6 +56,8 @@ export function LobbySetupView({
         </div>
       ) : null}
 
+      <GameLengthPanel game={snapshot.game} isHost={isHost} />
+
       <PhilosophySelectionPanel
         clubs={snapshot.clubs}
         gameId={snapshot.game.id}
@@ -60,7 +65,7 @@ export function LobbySetupView({
         ownClub={ownClub}
       />
 
-      {prestigeEnabled ? <PrestigeEarningGuide compact /> : null}
+      {prestigeEnabled ? <PrestigeEarningGuide compact settings={snapshot.game.settings} /> : null}
     </div>
   );
 }

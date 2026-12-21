@@ -21,10 +21,21 @@ import {
   classifyQualifiedHumans,
   CONTINENTAL_LINEUPS_BY_TIER,
   CONTINENTAL_PRIZE_WINNER,
+  buildManagerCupDraw,
+  getContinentalFormat,
   getEliminationPrizeHeadline,
+  getHumanLeagueRank,
+  getManagerCupCpuPowers,
+  getManagerCupCpuStrength,
+  getManagerCupFirstOpponentStrength,
+  getManagerCupReference,
   getNextContinentalRound,
   getPrizeForEliminationRound,
   isContinentalFinalRound,
+  MANAGER_CUP_FIRST_ROUND,
+  MANAGER_CUP_SIZE,
+  shuffleParticipants,
+  type ManagerCupSlot,
   isContinentalQualified,
   pickRandomLineupIndex,
   requiredContinentalCpuCount,
@@ -72,6 +83,12 @@ export type ContinentalFixtureRow = {
   away_cpu_formation_index: number | null;
   home_lineup_locked: boolean;
   away_lineup_locked: boolean;
+  home_locked_def: number | null;
+  home_locked_mid: number | null;
+  home_locked_att: number | null;
+  away_locked_def: number | null;
+  away_locked_mid: number | null;
+  away_locked_att: number | null;
   status: "scheduled" | "completed";
   winner_participant_id: string | null;
 };
@@ -86,7 +103,8 @@ async function loadSeasonStandingsForContinental(db: Queryable, gameId: string, 
   return rows.map(({ standing, participant }) => ({ ...standing, participant })) as unknown as SeasonStandingSnapshot[];
 }
 
-export async function hasContinentalQualifiers(db: Queryable, gameId: string, seasonNumber: number) {
+export async function hasContinentalQualifiers(db: Queryable, gameId: string, seasonNumber: number, settings: LobbyGame["settings"]) {
+  if (getContinentalFormat(settings) === "manager_16") return true;
   const clubRows = await db
     .select({ status: clubs.status, status_override: clubs.status_override, status_override_until_season: clubs.status_override_until_season })
     .from(clubs)
@@ -94,14 +112,22 @@ export async function hasContinentalQualifiers(db: Queryable, gameId: string, se
   return clubRows.some((club) => isContinentalQualified(resolveEffectiveClubStatus(club, seasonNumber)));
 }
 
-/** Creates this season's tournament with 32 teams and the first round (once). */
-export async function ensureContinentalTournament(db: Queryable, gameId: string, seasonNumber: number): Promise<string | null> {
+/** Creates this season's tournament and its first round (once). */
+export async function ensureContinentalTournament(
+  db: Queryable,
+  gameId: string,
+  seasonNumber: number,
+  settings: LobbyGame["settings"],
+): Promise<string | null> {
   const [existing] = await db
     .select({ id: continentalTournaments.id })
     .from(continentalTournaments)
     .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
   if (existing) {
     return existing.id;
+  }
+  if (getContinentalFormat(settings) === "manager_16") {
+    return createManagerCup(db, gameId, seasonNumber);
   }
 
   const [clubRows, standings] = await Promise.all([
@@ -214,6 +240,131 @@ export async function ensureContinentalTournament(db: Queryable, gameId: string,
   return tournament.id;
 }
 
+/**
+ * The 16-team cup. CPU strength is measured against the managers' squads at the
+ * draw and stored as locked zone powers, so it stays the same for the whole cup.
+ */
+async function createManagerCup(db: Queryable, gameId: string, seasonNumber: number): Promise<string | null> {
+  const [clubRows, standings] = await Promise.all([
+    db.select({ id: clubs.id, club_name: clubs.club_name }).from(clubs).where(eq(clubs.game_id, gameId)).orderBy(asc(clubs.created_at)),
+    loadSeasonStandingsForContinental(db, gameId, seasonNumber),
+  ]);
+  if (clubRows.length === 0) return null;
+  const ranked = clubRows
+    .map((club) => ({ ...club, league_rank: getHumanLeagueRank(standings, club.id) ?? clubRows.length }))
+    .sort((a, b) => a.league_rank - b.league_rank);
+
+  const strengthByClub = new Map<string, number>();
+  for (const club of ranked) strengthByClub.set(club.id, await loadManagerCupStrength(db, club.id));
+  const reference = getManagerCupReference([...strengthByClub.values()], seasonNumber);
+
+  const draw = buildManagerCupDraw(ranked.map((club) => club.id));
+  const slots = draw.flatMap((match) => [match.home, match.away]);
+  const cpuPool = shuffleParticipants(
+    await db
+      .select({ id: continentalCpuTeams.id, display_name: continentalCpuTeams.display_name })
+      .from(continentalCpuTeams)
+      .where(eq(continentalCpuTeams.active, true)),
+  );
+  const cpuNeeded = slots.filter((slot) => slot.kind === "cpu").length;
+  if (cpuPool.length < cpuNeeded) {
+    throw new Error(`Zu wenige Continental-CPU-Teams im Katalog (${cpuPool.length}/${cpuNeeded}).`);
+  }
+
+  const [tournament] = await db
+    .insert(continentalTournaments)
+    .values({
+      game_id: gameId,
+      season_number: seasonNumber,
+      status: "in_progress",
+      bracket_size: MANAGER_CUP_SIZE,
+      prize_amount: CONTINENTAL_PRIZE_WINNER,
+      current_round: MANAGER_CUP_FIRST_ROUND,
+    })
+    .returning({ id: continentalTournaments.id });
+
+  // Seeds: managers by league rank, then the CPU teams. They also link the inserted rows back to the draw.
+  let nextCpuSeed = ranked.length;
+  const entries = slots.map((slot) => {
+    if (slot.kind === "human") {
+      const index = ranked.findIndex((club) => club.id === slot.club_id);
+      return { slot, seed: index + 1, club_id: slot.club_id, cpu_id: null, display_name: ranked[index].club_name };
+    }
+    const team = cpuPool.pop()!;
+    nextCpuSeed += 1;
+    return { slot, seed: nextCpuSeed, club_id: null, cpu_id: team.id, display_name: team.display_name };
+  });
+  const inserted = await db
+    .insert(continentalParticipants)
+    .values(
+      entries.map((entry) => ({
+        tournament_id: tournament.id,
+        kind: entry.slot.kind,
+        club_id: entry.club_id,
+        continental_cpu_team_id: entry.cpu_id,
+        display_name: entry.display_name,
+        bracket_seed: entry.seed,
+        cpu_strength_tier: entry.slot.kind === "cpu" ? entry.slot.tier : null,
+      })),
+    )
+    .returning({ id: continentalParticipants.id, bracket_seed: continentalParticipants.bracket_seed });
+  const idBySeed = new Map(inserted.map((row) => [row.bracket_seed, row.id]));
+
+  const strengthOf = (slot: ManagerCupSlot, opponent: ManagerCupSlot) => {
+    if (slot.kind === "human") return null;
+    return opponent.kind === "human"
+      ? getManagerCupFirstOpponentStrength(slot.tier, reference, strengthByClub.get(opponent.club_id) ?? reference.level)
+      : getManagerCupCpuStrength(slot.tier, reference);
+  };
+  await db.insert(continentalFixtures).values(
+    draw.map((match, matchIndex) => ({
+      tournament_id: tournament.id,
+      round: MANAGER_CUP_FIRST_ROUND,
+      match_index: matchIndex,
+      home_participant_id: idBySeed.get(entries[matchIndex * 2].seed)!,
+      away_participant_id: idBySeed.get(entries[matchIndex * 2 + 1].seed)!,
+      ...buildCpuSideColumns("home", match.home.kind === "cpu", strengthOf(match.home, match.away)),
+      ...buildCpuSideColumns("away", match.away.kind === "cpu", strengthOf(match.away, match.home)),
+    })),
+  );
+  return tournament.id;
+}
+
+/** A manager's zone strength: the current lineup, but never less than the best eleven would bring. */
+async function loadManagerCupStrength(db: Queryable, clubId: string) {
+  const [{ powers }, squad] = await Promise.all([
+    buildHumanSide(db, clubId),
+    db.select({ stars: clubPlayers.current_stars }).from(clubPlayers).where(and(eq(clubPlayers.club_id, clubId), eq(clubPlayers.injured, false))),
+  ]);
+  const bestEleven = squad
+    .map((player) => Number(player.stars))
+    .sort((a, b) => b - a)
+    .slice(0, 11)
+    .reduce((sum, stars) => sum + stars, 0);
+  return Math.max((powers.ATT + powers.DEF + powers.MID) / 3, bestEleven / 3);
+}
+
+/** Formation, lock and (16-team cup only) zone powers for one side of a new fixture. */
+function buildCpuSideColumns(side: "home" | "away", isCpu: boolean, strength: number | null) {
+  const formationIndex = isCpu ? pickRandomLineupIndex(3) : null;
+  const powers = strength !== null && formationIndex !== null ? getManagerCupCpuPowers(strength, formationIndex) : null;
+  return side === "home"
+    ? {
+        home_cpu_formation_index: formationIndex,
+        home_lineup_locked: isCpu,
+        home_locked_def: powers?.DEF ?? null,
+        home_locked_mid: powers?.MID ?? null,
+        home_locked_att: powers?.ATT ?? null,
+      }
+    : {
+        away_cpu_formation_index: formationIndex,
+        away_lineup_locked: isCpu,
+        away_locked_def: powers?.DEF ?? null,
+        away_locked_mid: powers?.MID ?? null,
+        away_locked_att: powers?.ATT ?? null,
+      };
+}
+
 export async function getContinentalParticipants(db: Queryable, tournamentId: string): Promise<Map<string, ContinentalParticipantRow>> {
   const rows = await db
     .select({
@@ -245,11 +396,23 @@ const FIXTURE_COLUMNS = {
   away_cpu_formation_index: continentalFixtures.away_cpu_formation_index,
   home_lineup_locked: continentalFixtures.home_lineup_locked,
   away_lineup_locked: continentalFixtures.away_lineup_locked,
+  home_locked_def: continentalFixtures.home_locked_def,
+  home_locked_mid: continentalFixtures.home_locked_mid,
+  home_locked_att: continentalFixtures.home_locked_att,
+  away_locked_def: continentalFixtures.away_locked_def,
+  away_locked_mid: continentalFixtures.away_locked_mid,
+  away_locked_att: continentalFixtures.away_locked_att,
   status: continentalFixtures.status,
   winner_participant_id: continentalFixtures.winner_participant_id,
 };
 
-function getCpuPowersFromParticipant(participant: ContinentalParticipantRow, formationIndex: number | null) {
+type StoredPowers = { def: number | null; mid: number | null; att: number | null };
+
+/** The 16-team cup stores CPU powers on the fixture; the 32-team one has fixed powers per tier. */
+function getCpuPowersFromParticipant(participant: ContinentalParticipantRow, formationIndex: number | null, stored: StoredPowers) {
+  if (stored.def !== null && stored.mid !== null && stored.att !== null) {
+    return { ATT: stored.att, DEF: stored.def, MID: stored.mid };
+  }
   if (!participant.cpu_strength_tier) {
     throw new Error("Continental CPU participant without strength tier.");
   }
@@ -307,6 +470,7 @@ async function buildContinentalFixtureSide(
   db: Queryable,
   participant: ContinentalParticipantRow,
   formationIndex: number | null,
+  stored: StoredPowers,
 ): Promise<FixtureSideInput> {
   if (participant.kind === "cpu") {
     return {
@@ -314,7 +478,7 @@ async function buildContinentalFixtureSide(
       clubId: null,
       lineup: { ATT: [], DEF: [], GK: [], MID: [] },
       participantId: participant.id,
-      powers: getCpuPowersFromParticipant(participant, formationIndex),
+      powers: getCpuPowersFromParticipant(participant, formationIndex, stored),
       zone_players: [],
     };
   }
@@ -462,8 +626,16 @@ async function resolveContinentalFixtureServer(
   }
 
   const [homeSide, awaySide] = await Promise.all([
-    buildContinentalFixtureSide(db, home, fixture.home_cpu_formation_index),
-    buildContinentalFixtureSide(db, away, fixture.away_cpu_formation_index),
+    buildContinentalFixtureSide(db, home, fixture.home_cpu_formation_index, {
+      def: fixture.home_locked_def,
+      mid: fixture.home_locked_mid,
+      att: fixture.home_locked_att,
+    }),
+    buildContinentalFixtureSide(db, away, fixture.away_cpu_formation_index, {
+      def: fixture.away_locked_def,
+      mid: fixture.away_locked_mid,
+      att: fixture.away_locked_att,
+    }),
   ]);
   const resolution = resolveFixture({
     archetypesEnabled: areArchetypesEnabled(game.settings),
@@ -565,7 +737,7 @@ export async function initializeContinentalCup(db: Database, params: { gameId: s
   return withGameTx(db, params.gameId, async (tx) => {
     const game = await loadCupGame(tx, params.gameId);
     if (!game || game.host_clerk_user_id !== params.userId) return false;
-    return (await ensureContinentalTournament(tx, params.gameId, Number(game.settings?.seasonNumber ?? 1))) !== null;
+    return (await ensureContinentalTournament(tx, params.gameId, Number(game.settings?.seasonNumber ?? 1), game.settings)) !== null;
   });
 }
 
@@ -604,8 +776,8 @@ export async function lockContinentalLineup(db: Database, params: { gameId: stri
 }
 
 /**
- * Plays a cup match. Against the CPU the involved player may do it; CPU vs CPU and
- * human vs human only the host. Both human lineups must be locked.
+ * Plays a cup match: either manager of the match may do it, the host also for
+ * CPU vs CPU and manager vs manager. Both human lineups must be locked.
  */
 export async function resolveContinentalFixtureByUser(
   db: Database,
@@ -628,7 +800,7 @@ export async function resolveContinentalFixtureByUser(
     const awayHuman = away.kind === "human";
     const ownSide = home.club_id === clubId || away.club_id === clubId;
     const isHost = game.host_clerk_user_id === userId;
-    const canResolve = (ownSide && (!homeHuman || !awayHuman)) || (homeHuman === awayHuman && isHost);
+    const canResolve = ownSide || (homeHuman === awayHuman && isHost);
     if (!canResolve) return false;
     if ((homeHuman && !fixture.home_lineup_locked) || (awayHuman && !fixture.away_lineup_locked)) return false;
 
@@ -655,7 +827,13 @@ export async function advanceContinentalRound(db: Database, params: { gameId: st
 
     const currentRound = tournament.current_round as ContinentalRound;
     const roundFixtures = await tx
-      .select({ status: continentalFixtures.status, winner_participant_id: continentalFixtures.winner_participant_id })
+      .select({
+        status: continentalFixtures.status,
+        winner_participant_id: continentalFixtures.winner_participant_id,
+        home_participant_id: continentalFixtures.home_participant_id,
+        home_locked_mid: continentalFixtures.home_locked_mid,
+        away_locked_mid: continentalFixtures.away_locked_mid,
+      })
       .from(continentalFixtures)
       .where(and(eq(continentalFixtures.tournament_id, tournament.id), eq(continentalFixtures.round, currentRound)))
       .orderBy(asc(continentalFixtures.match_index));
@@ -674,20 +852,27 @@ export async function advanceContinentalRound(db: Database, params: { gameId: st
       return true;
     }
 
+    // A CPU team keeps its strength from round to round; only the 16-team cup stores one.
+    const strengthByWinner = new Map(
+      roundFixtures.map((fixture) => [
+        fixture.winner_participant_id,
+        fixture.winner_participant_id === fixture.home_participant_id ? fixture.home_locked_mid : fixture.away_locked_mid,
+      ]),
+    );
+    const sideColumns = (side: "home" | "away", participantId: string) => {
+      const isCpu = participants.get(participantId)?.kind === "cpu";
+      return buildCpuSideColumns(side, isCpu, isCpu ? (strengthByWinner.get(participantId) ?? null) : null);
+    };
     await tx.insert(continentalFixtures).values(
       buildNextRoundFixtures(currentRound, winners).map((pair) => {
-        const home = participants.get(pair.home_participant_id);
-        const away = participants.get(pair.away_participant_id);
         return {
           tournament_id: tournament.id,
           round: pair.round,
           match_index: pair.match_index,
           home_participant_id: pair.home_participant_id,
           away_participant_id: pair.away_participant_id,
-          home_cpu_formation_index: home?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
-          away_cpu_formation_index: away?.kind === "cpu" ? pickRandomLineupIndex(3) : null,
-          home_lineup_locked: home?.kind === "cpu",
-          away_lineup_locked: away?.kind === "cpu",
+          ...sideColumns("home", pair.home_participant_id),
+          ...sideColumns("away", pair.away_participant_id),
         };
       }),
     );

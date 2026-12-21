@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { setReadyAction, startGameAction } from "@/app/lobby/actions";
 import { makeDraftPick } from "@/lib/lobby/draft-server";
 import { upgradeInvestment } from "@/lib/lobby/investments-server";
-import { advancePhase, deleteGame, setPhaseDone, updateGameSettings } from "@/lib/lobby/season-server";
+import { advancePhase, announceFinalSeason, deleteGame, setPhaseDone, updateGameSettings } from "@/lib/lobby/season-server";
 import {
   claimLastPlaceBonus,
   resolveGameChangerChoice,
@@ -506,6 +506,15 @@ export async function updateGameSettingsAction(formData: FormData) {
       archetypesEnabled: flag("archetypes_enabled"),
     }))
   ) {
+    revalidatePath(`/games/${roomCode}`);
+  }
+  redirect(`/games/${roomCode}?view=settings`);
+}
+
+export async function announceFinalSeasonAction(formData: FormData) {
+  const { userId } = await auth();
+  const [gameId, roomCode] = formFields(formData, "game_id", "room_code");
+  if (userId && gameId && roomCode && (await announceFinalSeason(getDb(), { gameId, userId })) !== null) {
     revalidatePath(`/games/${roomCode}`);
   }
   redirect(`/games/${roomCode}?view=settings`);

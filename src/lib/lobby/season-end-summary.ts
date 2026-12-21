@@ -1,6 +1,6 @@
-import { isContinentalQualified, shouldRunContinentalCup } from "@/lib/lobby/continental-cup";
+import { getContinentalFormat, isContinentalQualified, shouldRunContinentalCup } from "@/lib/lobby/continental-cup";
 import { normalizeClubStatus } from "@/lib/lobby/club-status";
-import { getNextLobbyPhase } from "@/lib/lobby/phases";
+import { getNextLobbyPhase, isFinalSeason } from "@/lib/lobby/phases";
 import type {
   ClubFinanceSnapshot,
   LobbyClub,
@@ -35,7 +35,8 @@ export type SeasonEndSummaryModel = {
   totalFixtureCount: number;
 };
 
-function hasAnyContinentalQualifier(standings: ManagerStandingSnapshot[]) {
+function hasAnyContinentalQualifier(standings: ManagerStandingSnapshot[], settings: LobbySettings) {
+  if (getContinentalFormat(settings) === "manager_16") return standings.length > 0;
   return standings.some((standing) => isContinentalQualified(normalizeClubStatus(standing.status)));
 }
 
@@ -74,9 +75,9 @@ export function buildSeasonEndSummaryModel({
     : null;
   const leagueWinner = [...season.standings].sort((a, b) => a.rank - b.rank)[0] ?? null;
   const completedFixtureCount = season.fixtures.filter((fixture) => fixture.status === "completed").length;
-  const hasQualifier = hasAnyContinentalQualifier(season.manager_standings);
+  const hasQualifier = hasAnyContinentalQualifier(season.manager_standings, settings);
   const ownClubQualified = ownStanding
-    ? isContinentalQualified(normalizeClubStatus(ownStanding.status))
+    ? getContinentalFormat(settings) === "manager_16" || isContinentalQualified(normalizeClubStatus(ownStanding.status))
     : false;
 
   return {
@@ -87,7 +88,7 @@ export function buildSeasonEndSummaryModel({
     hasSeasonData: true,
     highlightNews: getSeasonHighlightNews(matchNews, season, ownClub?.id),
     leagueWinner,
-    nextPhase: cupScheduled && !hasQualifier ? "off_season" : nextPhase,
+    nextPhase: cupScheduled && !hasQualifier ? (isFinalSeason(settings) ? "completed" : "off_season") : nextPhase,
     ownClubQualified,
     ownStanding,
     setupError: season.setup_error,

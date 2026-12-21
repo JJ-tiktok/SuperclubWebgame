@@ -6,6 +6,7 @@
  * The rules mirror the server checks (season-server advancePhase, lineup lock,
  * auctions, scouting); the server stays the authority, this only explains.
  */
+import { getContinentalRoundLabel } from "./continental-cup";
 import { getInvestmentActionLimit } from "./endgame-facilities";
 import { getLineupLockValidation } from "./lineup-lock-validation";
 import { shouldUseDefaultGivenKeeper } from "./lineup-assignments";
@@ -645,8 +646,20 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     if (!tournament) return;
     const ownParticipant = tournament.participants.find((p) => p.club_id === ownClub!.id);
     const open = tournament.fixtures.filter((fixture) => fixture.status !== "completed");
-    if (tournament.status !== "completed" && open.length > 0) {
-      phaseBlocker = "Das Turnier läuft noch.";
+    const running = tournament.status !== "completed";
+    if (running) phaseBlocker = "Das Turnier läuft noch.";
+    // Between two rounds only the host can go on; without this task the cup would stand still.
+    if (running && isHost && open.length === 0 && tournament.fixtures.length > 0) {
+      add({
+        id: key("cup-round", tournament.current_round),
+        group: "now",
+        kind: "continental",
+        title: "Nächste Pokalrunde starten",
+        reason: `Das ${getContinentalRoundLabel(tournament.current_round)} ist gespielt.`,
+        view: "continental",
+        anchor: "status",
+        host: true,
+      });
     }
     if (!ownParticipant) {
       add({ id: key("cup-out"), group: "waiting", kind: "continental", title: "Turnier ansehen", reason: "Du bist nicht qualifiziert. Das Turnier läuft ohne dich.", view: "continental" });
@@ -657,19 +670,29 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     );
     if (!ownFixture) {
       if (ownParticipant.eliminated_round != null) {
-        add({ id: key("cup-out"), group: "done", kind: "continental", title: "Ausgeschieden", reason: `In Runde ${ownParticipant.eliminated_round} ausgeschieden.`, view: "continental" });
+        add({ id: key("cup-out"), group: "done", kind: "continental", title: "Ausgeschieden", reason: `Im ${getContinentalRoundLabel(ownParticipant.eliminated_round)} ausgeschieden.`, view: "continental" });
+      } else if (running) {
+        // Still in the cup: the phase is not finished before the next match.
+        ownStepRunning = true;
+        add({ id: key("cup-wait", tournament.current_round), group: "waiting", kind: "continental", title: "Eine Runde weiter", reason: "Der Host startet die nächste Pokalrunde, sobald alle Spiele fertig sind.", view: "continental" });
       }
       return;
     }
     const home = ownFixture.home_participant.id === ownParticipant.id;
     const locked = home ? ownFixture.home_lineup_locked : ownFixture.away_lineup_locked;
     const opponent = home ? ownFixture.away_participant : ownFixture.home_participant;
+    const opponentLocked = home ? ownFixture.away_lineup_locked : ownFixture.home_lineup_locked;
+    if (locked && !opponentLocked) {
+      ownStepRunning = true;
+      add({ id: key("cup", ownFixture.id, "wait"), group: "waiting", kind: "continental", title: `Warten auf ${opponent.display_name}`, reason: "Der Gegner muss seine Aufstellung noch bestätigen.", view: "continental" });
+      return;
+    }
     add({
       id: key("cup", ownFixture.id, locked ? "play" : "lock"),
       group: "now",
       kind: "continental",
       title: locked ? "Pokalspiel spielen" : "Pokal-Aufstellung bestätigen",
-      reason: `Runde ${ownFixture.round} gegen ${opponent.display_name}.`,
+      reason: `${getContinentalRoundLabel(ownFixture.round)} gegen ${opponent.display_name}.`,
       view: "continental",
     });
   }

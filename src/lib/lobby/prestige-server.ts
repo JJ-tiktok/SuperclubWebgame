@@ -15,6 +15,7 @@ import {
 } from "@/db/schema";
 import type { ClubStatus } from "@/lib/game/types";
 import { calculateManagerStandingScore } from "@/lib/game/rules";
+import { MANAGER_CUP_SIZE } from "@/lib/lobby/continental-cup";
 import {
   addSponsorPrestigeToState,
   addTrainingStarsToState,
@@ -22,6 +23,7 @@ import {
   FACILITY_LABELS,
   getFacilitiesAtMax,
   getPhilosophyById,
+  getContinentalPrestige,
   getPrestigeTarget,
   getStrongestElevenPlayerIds,
   incrementQualifiedTransferSales,
@@ -577,7 +579,7 @@ export async function processContinentalPrestigeAtCupEnd(
   }
 
   const [tournament] = await db
-    .select({ id: continentalTournaments.id, winner_club_id: continentalTournaments.winner_club_id, status: continentalTournaments.status })
+    .select({ id: continentalTournaments.id, winner_club_id: continentalTournaments.winner_club_id, status: continentalTournaments.status, bracket_size: continentalTournaments.bracket_size })
     .from(continentalTournaments)
     .where(and(eq(continentalTournaments.game_id, gameId), eq(continentalTournaments.season_number, seasonNumber)));
 
@@ -585,6 +587,8 @@ export async function processContinentalPrestigeAtCupEnd(
     return;
   }
 
+  // The tournament itself says which rules it was drawn with.
+  const format = tournament.bracket_size === MANAGER_CUP_SIZE ? "manager_16" : "classic_32";
   const participants = await db
     .select({ club_id: continentalParticipants.club_id, eliminated_round: continentalParticipants.eliminated_round })
     .from(continentalParticipants)
@@ -596,42 +600,27 @@ export async function processContinentalPrestigeAtCupEnd(
     }
 
     const isWinner = tournament.winner_club_id === participant.club_id;
-    const lostFinal = !isWinner && (participant.eliminated_round === 2 || participant.eliminated_round === 1);
-
-    if (isWinner) {
-      const refs = await loadExistingAwardRefs(db, participant.club_id, PRESTIGE_CATEGORY.continental_win);
-      const awarded = await awardPrestigePoints({
-        db,
-        gameId,
-        clubId: participant.club_id,
-        seasonNumber,
-        category: PRESTIGE_CATEGORY.continental_win,
-        ref: String(seasonNumber),
-        points: PRESTIGE_POINTS.continental_win,
-        existingRefs: refs,
-      });
-
-      if (awarded > 0) {
-        await db
-          .update(clubs)
-          .set({ continental_wins: sql`${clubs.continental_wins} + 1` })
-          .where(eq(clubs.id, participant.club_id));
-      }
+    const prestige = getContinentalPrestige(format, { isWinner, eliminatedRound: participant.eliminated_round });
+    if (!prestige) {
       continue;
     }
 
-    if (lostFinal) {
-      const refs = await loadExistingAwardRefs(db, participant.club_id, PRESTIGE_CATEGORY.continental_finalist);
-      await awardPrestigePoints({
-        db,
-        gameId,
-        clubId: participant.club_id,
-        seasonNumber,
-        category: PRESTIGE_CATEGORY.continental_finalist,
-        ref: String(seasonNumber),
-        points: PRESTIGE_POINTS.continental_finalist,
-        existingRefs: refs,
-      });
+    const refs = await loadExistingAwardRefs(db, participant.club_id, prestige.category);
+    const awarded = await awardPrestigePoints({
+      db,
+      gameId,
+      clubId: participant.club_id,
+      seasonNumber,
+      category: prestige.category,
+      ref: String(seasonNumber),
+      points: prestige.points,
+      existingRefs: refs,
+    });
+    if (isWinner && awarded > 0) {
+      await db
+        .update(clubs)
+        .set({ continental_wins: sql`${clubs.continental_wins} + 1` })
+        .where(eq(clubs.id, participant.club_id));
     }
   }
 }

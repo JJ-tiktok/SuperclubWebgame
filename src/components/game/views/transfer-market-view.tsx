@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  ArrowDown,
   ArrowLeftRight,
+  ArrowUp,
   Banknote,
   CalendarDays,
   Gavel,
@@ -58,6 +60,7 @@ import {
 import {
   getClubPlayerDisplayName,
 } from "@/lib/lobby/player-names";
+import { SQUAD_SORT_OPTIONS, sortSquad, type SquadSortKey, type SquadSortValues } from "@/lib/lobby/squad-sort";
 import { MANAGER_TRANSFER_DEPARTURE_LIMIT } from "@/lib/lobby/transfers";
 import { isPlayerUnavailableForSeason, getPoachMinimumBidMillions, getPoachReasonLabel, resolvePoachMinimumBid } from "@/lib/lobby/poach";
 import type {
@@ -76,6 +79,7 @@ const ZONE_LABEL: Record<string, string> = { GK: "Tor", DEF: "Abwehr", MID: "Mit
 
 export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const searchParams = useSearchParams();
+  const [sort, setSort] = useState<{ key: SquadSortKey; ascending: boolean }>({ key: "position", ascending: false });
   const poachError = searchParams.get("poach_error");
   const poachSuccess = searchParams.get("poach_success") === "1";
   const overview = snapshot.club_overview;
@@ -98,6 +102,17 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
   const salesCount = overview.sales_count;
   const squadSize = overview.squad.length;
   const squadOverCapacity = squadSize > MAX_SQUAD_SIZE;
+  const getSortValues = (owned: ClubPlayerSnapshot): SquadSortValues => {
+    const { market } = mapOwnedPlayerToCardData(owned);
+    const salePayout = squadOverCapacity ? 0 : getCardScoutingMoney(market);
+    return {
+      position: owned.player.position,
+      stars: Number(owned.current_stars),
+      marketValue: getCardTransferMoney(market),
+      salePayout,
+      profit: owned.purchase_price != null ? salePayout - Number(owned.purchase_price) : null,
+    };
+  };
   const isOffseason = isOffseasonPhase(snapshot.game.phase);
   const saleCheck = canSellClubPlayer({ isOffseason, salesCount, squadSize });
   const isReleaseMode = saleCheck.ok && saleCheck.mode === "release";
@@ -191,19 +206,38 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           </Badge>
         </div>
         {overview.squad.length > 0 ? <div className="mb-4"><SquadPositionBreakdown squad={overview.squad} /></div> : null}
+        {overview.squad.length > 1 ? (
+          <div className="mb-4">
+            <p className="mb-2 text-xs font-medium text-[var(--sc-muted)]" id="pool-sort-label">Sortieren nach</p>
+            <div aria-labelledby="pool-sort-label" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group">
+              {SQUAD_SORT_OPTIONS.map((option) => {
+                const active = sort.key === option.key;
+                const Arrow = sort.ascending ? ArrowUp : ArrowDown;
+                return (
+                  <button
+                    aria-label={active && option.key !== "position" ? `${option.label}, ${sort.ascending ? "niedrigste" : "höchste"} zuerst` : undefined}
+                    aria-pressed={active}
+                    className={cn(
+                      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition",
+                      active ? "border-zinc-100 bg-zinc-100 text-zinc-950" : "border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5",
+                    )}
+                    key={option.key}
+                    onClick={() => setSort({ key: option.key, ascending: active && option.key !== "position" && !sort.ascending })}
+                    type="button"
+                  >
+                    {option.label}
+                    {active && option.key !== "position" ? <Arrow size={14} aria-hidden /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : null}
         {overview.squad.length === 0 ? (
           <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">Keine Spieler im Kader.</div>
         ) : (
           <div className="grid gap-3 lg:grid-cols-2">
-            {[...overview.squad]
-              .sort((a, b) => {
-                const posOrder: Record<string, number> = { GK: 0, DEF: 1, MID: 2, ATT: 3 };
-                const posA = posOrder[a.player.position] ?? 4;
-                const posB = posOrder[b.player.position] ?? 4;
-                if (posA !== posB) return posA - posB;
-                return Number(b.current_stars) - Number(a.current_stars);
-              })
-              .map((owned) => {
+            {sortSquad(overview.squad, getSortValues, sort.key, sort.ascending).map((owned) => {
               const card = mapOwnedPlayerToCardData(owned);
               const positionLabel = getPlayerPositionLabel(owned.player);
               const currentStars = Number(owned.current_stars);

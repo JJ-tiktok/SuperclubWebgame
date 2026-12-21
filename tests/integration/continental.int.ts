@@ -11,6 +11,8 @@ import {
 } from "../../src/lib/lobby/continental-server";
 import { createLobbyGame, joinLobbyGame } from "../../src/lib/lobby/lobby-server";
 import { initializeSeasonSchedule, rebuildSeasonStandings } from "../../src/lib/lobby/match-server";
+import { getContinentalPrestige } from "../../src/lib/lobby/prestige";
+import { processContinentalPrestigeAtCupEnd } from "../../src/lib/lobby/prestige-server";
 import { DEFAULT_LOBBY_SETTINGS } from "../../src/lib/lobby/rules";
 import { openTestDb } from "./_db";
 
@@ -20,10 +22,10 @@ const guest = { userId: "cup-guest", displayName: "Gast", imageUrl: null };
 const createdGameIds: string[] = [];
 
 /** Two managers after a played season, both qualified, in the cup phase. */
-async function cupGame() {
+async function cupGame(format: "classic_32" | "manager_16" = "manager_16", status = "title_contender") {
   const game = await createLobbyGame(db, {
     user: host,
-    settings: { ...DEFAULT_LOBBY_SETTINGS, sponsoring_enabled: false, continental_cup_enabled: true },
+    settings: { ...DEFAULT_LOBBY_SETTINGS, sponsoring_enabled: false, continental_cup_enabled: true, continental_format: format },
     clubSelection: { kind: "custom", club_name: "Host FC", club_color: "#113355" },
   });
   createdGameIds.push(game.id);
@@ -36,7 +38,7 @@ async function cupGame() {
     .set({ status: "completed", match_state: "completed", home_score: 3, away_score: 0, home_third_points: 2, away_third_points: 1 })
     .where(eq(schema.fixtures.game_id, game.id));
   await rebuildSeasonStandings(db, game.id, 1);
-  await db.update(schema.clubs).set({ status: "title_contender", money: 0 }).where(eq(schema.clubs.game_id, game.id));
+  await db.update(schema.clubs).set({ status, money: 0 }).where(eq(schema.clubs.game_id, game.id));
   await db.update(schema.games).set({ phase: "champions_league" }).where(eq(schema.games.id, game.id));
   return game.id;
 }
@@ -53,8 +55,8 @@ describe("continental cup", () => {
     await pool.end();
   });
 
-  it("lost bei Doppelklick genau ein Turnier mit 32 Teams aus", async () => {
-    const gameId = await cupGame();
+  it("lost bei Doppelklick genau ein Turnier mit 32 Teams aus (alte Spielstände)", async () => {
+    const gameId = await cupGame("classic_32");
     assert.equal(await initializeContinentalCup(db, { gameId, userId: guest.userId }), false, "nur der Host");
     const results = await Promise.all([1, 2].map(() => initializeContinentalCup(db, { gameId, userId: host.userId })));
     assert.deepEqual(results, [true, true]);
@@ -67,8 +69,30 @@ describe("continental cup", () => {
     assert.equal(fixtures.length, 16);
   });
 
-  it("spielt das Turnier durch, jedes Spiel und jede Pramie genau einmal", async () => {
-    const gameId = await cupGame();
+  it("lost den 16er-Cup mit allen Managern aus, auch ohne Qualifikation", async () => {
+    const gameId = await cupGame("manager_16", "newly_promoted");
+    const results = await Promise.all([1, 2].map(() => initializeContinentalCup(db, { gameId, userId: host.userId })));
+    assert.deepEqual(results, [true, true]);
+
+    const tournament = await tournamentOf(gameId);
+    assert.equal(tournament.bracket_size, 16);
+    assert.equal(tournament.current_round, 16);
+    const participants = await db.select().from(schema.continentalParticipants).where(eq(schema.continentalParticipants.tournament_id, tournament.id));
+    assert.equal(participants.length, 16);
+    const humans = participants.filter((p) => p.kind === "human");
+    assert.equal(humans.length, 2);
+    const fixtures = await db.select().from(schema.continentalFixtures).where(eq(schema.continentalFixtures.tournament_id, tournament.id));
+    assert.equal(fixtures.length, 8);
+    const halves = humans.map((h) => Math.floor(fixtures.find((f) => f.home_participant_id === h.id || f.away_participant_id === h.id)!.match_index / 4));
+    assert.notEqual(halves[0], halves[1], "zwei Manager treffen sich erst im Finale");
+    for (const fixture of fixtures) {
+      const home = participants.find((p) => p.id === fixture.home_participant_id)!;
+      if (home.kind === "cpu") assert.ok(fixture.home_locked_mid !== null && fixture.home_locked_def !== null, "CPU-Starke gespeichert");
+    }
+  });
+
+  for (const [format, matchCount] of [["classic_32", 31], ["manager_16", 15]] as const) it(`spielt das Turnier durch (${format}), jedes Spiel und jede Pramie genau einmal`, async () => {
+    const gameId = await cupGame(format);
     await initializeContinentalCup(db, { gameId, userId: host.userId });
     const tournament = await tournamentOf(gameId);
     const humans = await db
@@ -98,8 +122,8 @@ describe("continental cup", () => {
         for (const clubId of clubIds) {
           assert.equal(await lockContinentalLineup(db, { gameId, userId: userByClub.get(clubId)!, fixtureId: fixture.id }), true);
         }
-        // Human vs human: host plays it; human vs CPU: the manager, clicked twice at once.
-        const userId = clubIds.length === 2 ? host.userId : userByClub.get(clubIds[0])!;
+        // One of the two managers (or the only one) plays it, clicked twice at once; it need not be the host.
+        const userId = clubIds.length === 2 ? guest.userId : userByClub.get(clubIds[0])!;
         if (clubIds.length === 1 && userId !== guest.userId) {
           assert.equal(await resolveContinentalFixtureByUser(db, { gameId, userId: guest.userId, fixtureId: fixture.id }), false, "fremdes Spiel");
         }
@@ -115,7 +139,7 @@ describe("continental cup", () => {
     assert.equal(final.status, "completed");
 
     const fixtures = await db.select().from(schema.continentalFixtures).where(eq(schema.continentalFixtures.tournament_id, tournament.id));
-    assert.equal(fixtures.length, 31, "16 + 8 + 4 + 2 + 1 Spiele, keine Runde doppelt");
+    assert.equal(fixtures.length, matchCount, "keine Runde doppelt");
     assert.ok(fixtures.every((f) => f.status === "completed"));
 
     const prizes = await db
@@ -128,6 +152,24 @@ describe("continental cup", () => {
       const [row] = await db.select({ money: schema.clubs.money }).from(schema.clubs).where(eq(schema.clubs.id, club.club_id));
       const paid = prizes.filter((p) => p.club_id === club.club_id).reduce((sum, p) => sum + Number(p.amount), 0);
       assert.equal(Number(row.money), paid, "Kontostand = gebuchte Pramien");
+    }
+
+    // A CPU team keeps its strength for the whole 16-team cup.
+    const strengths = new Map<string, Set<number | null>>();
+    for (const f of fixtures) {
+      for (const [id, mid] of [[f.home_participant_id, f.home_locked_mid], [f.away_participant_id, f.away_locked_mid]] as const) {
+        strengths.set(id, (strengths.get(id) ?? new Set()).add(mid));
+      }
+    }
+    const participants = await db.select().from(schema.continentalParticipants).where(eq(schema.continentalParticipants.tournament_id, tournament.id));
+    for (const p of participants.filter((entry) => entry.kind === "cpu")) assert.equal(strengths.get(p.id)!.size, 1);
+
+    // Prestige: once per manager, only for the highest round, by the rules of the format.
+    for (let run = 0; run < 2; run += 1) await processContinentalPrestigeAtCupEnd(db, gameId, 1, DEFAULT_LOBBY_SETTINGS);
+    for (const p of participants.filter((entry) => entry.kind === "human")) {
+      const awards = await db.select().from(schema.prestigeAwards).where(eq(schema.prestigeAwards.club_id, p.club_id!));
+      const expected = getContinentalPrestige(format, { isWinner: final.winner_club_id === p.club_id, eliminatedRound: p.eliminated_round });
+      assert.deepEqual(awards.map((a) => [a.category, a.points]), expected ? [[expected.category, expected.points]] : []);
     }
   });
 });

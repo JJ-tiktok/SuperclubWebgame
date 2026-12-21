@@ -2,10 +2,11 @@
 
 import { Info } from "lucide-react";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
-import { PHILOSOPHIES, PRESTIGE_EARNING_RULES, prestigePointsClassNameFromLabel } from "@/lib/lobby/prestige";
+import { getPrestigeEarningRules, PHILOSOPHIES, prestigePointsClassNameFromLabel } from "@/lib/lobby/prestige";
+import type { LobbySettings } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
 
-export function PrestigeEarningGuide({ compact = false }: { compact?: boolean }) {
+export function PrestigeEarningGuide({ compact = false, settings }: { compact?: boolean; settings: LobbySettings }) {
   return (
     <Panel>
       <PanelHeader>
@@ -21,7 +22,7 @@ export function PrestigeEarningGuide({ compact = false }: { compact?: boolean })
       </PanelHeader>
 
       <div className="space-y-2">
-        {PRESTIGE_EARNING_RULES.map((rule) => (
+        {getPrestigeEarningRules(settings).map((rule) => (
           <div
             key={rule.label}
             className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-900/40 px-3 py-2"

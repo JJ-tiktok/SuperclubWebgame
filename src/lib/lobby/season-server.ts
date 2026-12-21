@@ -28,10 +28,11 @@ import { cleanupGameHistory } from "./cleanup-history";
 import { ensureContinentalTournament, hasContinentalQualifiers, isContinentalTournamentComplete } from "./continental-server";
 import { areDeadlineAuctionsComplete } from "./deadline-server";
 import { getNlzTalentCountPerOffseason } from "./endgame-facilities";
+import { checkAnnounceFinalSeason } from "./game-length";
 import { autoSimulateCpuOnlyFixtures, ensureSeasonSchedule } from "./match-server";
 import { shouldPromoteOffseasonEffectsOnPhaseAdvance } from "./offseason-pending-effects";
 import { expireCurrentOffseasonEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
-import { getNextLobbyPhase, getSettingsForNextPhase, shouldAdvanceSeason } from "./phases";
+import { getNextLobbyPhase, getSettingsForNextPhase, isFinalSeason, shouldAdvanceSeason } from "./phases";
 import { incrementPlayerTenureForGame } from "./player-tenure";
 import { isPrestigeEnabled } from "./prestige";
 import {
@@ -337,8 +338,8 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
     }
 
     let nextPhase = getNextLobbyPhase(game.phase, game.settings);
-    if (game.phase === "season_end" && nextPhase === "champions_league" && !(await hasContinentalQualifiers(tx, gameId, seasonNumber))) {
-      nextPhase = game.settings.final_season_number === seasonNumber ? "completed" : "off_season";
+    if (game.phase === "season_end" && nextPhase === "champions_league" && !(await hasContinentalQualifiers(tx, gameId, seasonNumber, game.settings))) {
+      nextPhase = isFinalSeason(game.settings) ? "completed" : "off_season";
     }
     if (game.phase === "champions_league" && (nextPhase === "off_season" || nextPhase === "completed")) {
       if (!(await isContinentalTournamentComplete(tx, gameId, seasonNumber))) {
@@ -385,7 +386,7 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
       await incrementPlayerTenureForGame(tx, gameId);
     }
     if (nextPhase === "champions_league") {
-      await ensureContinentalTournament(tx, gameId, seasonNumber);
+      await ensureContinentalTournament(tx, gameId, seasonNumber, game.settings);
     }
     if (entersSeason || nextPhase === "match") {
       await expireOpenTransferOffers(tx, gameId, seasonNumber);
@@ -461,6 +462,50 @@ export async function updateGameSettings(
       .where(eq(games.id, gameId));
     await appendGameEvent(tx, { gameId, type: "SAVE_UPDATED", actorClerkUserId: userId, payload: { settings: flags } });
     return true;
+  });
+}
+
+/** Host, before kickoff: changes how long the game will run. */
+export async function updateGameLength(
+  db: Database,
+  params: { gameId: string; userId: string; prestigeTarget: number; seasonCap: number | undefined },
+): Promise<boolean> {
+  const { gameId, userId, prestigeTarget, seasonCap } = params;
+
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadGame(tx, gameId);
+    if (!game || game.host_clerk_user_id !== userId || game.phase !== "lobby") return false;
+
+    const settings = { ...(game.settings ?? {}), prestige_target: prestigeTarget };
+    delete settings.season_cap;
+    if (seasonCap) settings.season_cap = seasonCap;
+    await tx.update(games).set({ settings }).where(eq(games.id, gameId));
+    // Without details in the payload every client loads the new settings.
+    await appendGameEvent(tx, { gameId, type: "SAVE_UPDATED", actorClerkUserId: userId, payload: {} });
+    return true;
+  });
+}
+
+/** Host: makes the next season that has not kicked off yet the last one. Returns its number. */
+export async function announceFinalSeason(db: Database, params: { gameId: string; userId: string }): Promise<number | null> {
+  const { gameId, userId } = params;
+
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadGame(tx, gameId);
+    if (!game || game.host_clerk_user_id !== userId) return null;
+    const check = checkAnnounceFinalSeason(game.phase, game.settings);
+    if (!check.ok) return null;
+
+    await tx
+      .update(games)
+      .set({
+        last_saved_at: new Date().toISOString(),
+        last_saved_by_clerk_user_id: userId,
+        settings: { ...(game.settings ?? {}), final_season_number: check.season },
+      })
+      .where(eq(games.id, gameId));
+    await appendGameEvent(tx, { gameId, type: "SAVE_UPDATED", actorClerkUserId: userId, payload: {} });
+    return check.season;
   });
 }
 

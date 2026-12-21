@@ -343,6 +343,39 @@ describe("manager tasks: rules", () => {
     );
     assert.equal(result.tasks.find((t) => t.kind === "continental")?.group, "waiting");
   });
+  describe("continental cup rounds", () => {
+    const participants = [
+      { id: "p1", club_id: "club-u1", display_name: "Club u1", eliminated_round: null },
+      { id: "p2", club_id: "club-u2", display_name: "Club u2", eliminated_round: null },
+    ];
+    const cup = (fixture: Record<string, unknown>, status = "in_progress", people = participants) =>
+      snap({ phase: "champions_league", continental: { status, current_round: 8, participants: people, fixtures: [{ id: "f", round: 8, ...fixture }] } });
+    const duel = { status: "scheduled", home_participant: participants[0], away_participant: participants[1] };
+
+    it("between rounds the host starts the next one, the others wait", () => {
+      const played = { ...duel, status: "completed" };
+      assert.equal(getManagerTasks(cup(played), "u1").primary?.title, "Nächste Pokalrunde starten");
+      const guest = getManagerTasks(cup(played), "u2");
+      assert.equal(guest.openCount, 0);
+      assert.equal(guest.tasks.some((t) => t.kind === "phase_done"), false);
+    });
+
+    it("waits for the other manager's lineup, then both can play", () => {
+      const waiting = getManagerTasks(cup({ ...duel, home_lineup_locked: true, away_lineup_locked: false }), "u1");
+      assert.equal(waiting.openCount, 0);
+      assert.equal(waiting.primary?.title, "Warten auf Club u2");
+      for (const user of ["u1", "u2"]) {
+        assert.equal(getManagerTasks(cup({ ...duel, home_lineup_locked: true, away_lineup_locked: true }), user).primary?.title, "Pokalspiel spielen");
+      }
+    });
+
+    it("a knocked-out manager and everybody after the final can finish the phase", () => {
+      const out = [participants[0], { ...participants[1], eliminated_round: 16 }] as typeof participants;
+      assert.equal(getManagerTasks(cup({ ...duel, status: "completed" }, "in_progress", out), "u2").primary?.kind, "phase_done");
+      for (const user of ["u1", "u2"]) assert.equal(getManagerTasks(cup({ ...duel, status: "completed" }, "completed"), user).primary?.kind, "phase_done");
+    });
+  });
+
   it("season end can always be confirmed (no task that only finishing would clear)", () => {
     const result = getManagerTasks(snap({ phase: "season_end" }), "u2");
     assert.equal(result.primary?.kind, "phase_done");

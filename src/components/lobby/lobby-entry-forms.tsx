@@ -4,7 +4,9 @@ import { useActionState, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { createGameAction, joinGameAction } from "@/app/lobby/actions";
+import { GameLengthFields } from "@/components/lobby/game-length-fields";
 import { ClubBadge } from "@/components/game/club-badge";
+import { DEFAULT_GAME_LENGTH } from "@/lib/lobby/game-length";
 import { CLUB_TEMPLATES } from "@/lib/lobby/club-templates";
 import { CUSTOM_CLUB_COLOR_SWATCHES, CUSTOM_CLUB_TEMPLATE_VALUE } from "@/lib/lobby/custom-clubs";
 import { CPU_TIER_LABEL, getMinCpuTeamsForLobby, type CpuTeamCatalogRow } from "@/lib/lobby/cpu-teams";
@@ -19,6 +21,8 @@ type LobbyEntryFormsProps = {
     continental_cup_enabled?: boolean;
     sponsoring_enabled?: boolean;
     archetypes_enabled?: boolean;
+    prestige_target?: number;
+    season_cap?: number;
   };
   cpuTeams: CpuTeamCatalogRow[];
 };
@@ -69,6 +73,10 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
               name="archetypes_enabled"
             />
           </div>
+          <GameLengthFields
+            defaultPrestigeTarget={defaultSettings.prestige_target ?? DEFAULT_GAME_LENGTH.prestigeTarget}
+            defaultSeasonCap={defaultSettings.season_cap ?? null}
+          />
           <div className="grid gap-3 sm:grid-cols-3">
             <NumberField label="Startgeld" name="starting_money" defaultValue={defaultSettings.starting_money} />
             <NumberField label="Max Draft" name="max_draft_stars" defaultValue={defaultSettings.max_draft_stars} />

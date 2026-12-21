@@ -1,4 +1,5 @@
 import { dedupeCpuTeamIds } from "./cpu-teams";
+import { DEFAULT_GAME_LENGTH, parsePrestigeTarget, parseSeasonCap } from "./game-length";
 import type { LobbyClub, LobbyGame, LobbySettings } from "./types";
 
 const ROOM_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -12,7 +13,9 @@ export const DEFAULT_LOBBY_SETTINGS: LobbySettings = {
   sponsoring_enabled: true,
   archetypes_enabled: true,
   prestige_enabled: true,
-  prestige_target: 100,
+  prestige_target: DEFAULT_GAME_LENGTH.prestigeTarget,
+  season_cap: DEFAULT_GAME_LENGTH.seasonCap,
+  continental_format: "manager_16",
 };
 
 export function generateRoomCode(random = Math.random) {
@@ -115,7 +118,9 @@ export function parseLobbySettings(input: Partial<Record<string, FormDataEntryVa
     input.prestige_enabled,
     DEFAULT_LOBBY_SETTINGS.prestige_enabled ?? true,
   );
-  const prestigeTargetRaw = Number(input.prestige_target ?? DEFAULT_LOBBY_SETTINGS.prestige_target ?? 100);
+  const prestigeTarget = parsePrestigeTarget(input.prestige_target, DEFAULT_GAME_LENGTH.prestigeTarget);
+  // Not sent at all: default cap. Sent empty or 0: the host chose no cap.
+  const seasonCap = input.season_cap === undefined ? DEFAULT_LOBBY_SETTINGS.season_cap : parseSeasonCap(input.season_cap);
   const cpuTeamIdsRaw = input.cpu_team_ids;
   let cpu_team_ids: string[] | undefined;
   if (typeof cpuTeamIdsRaw === "string" && cpuTeamIdsRaw.trim()) {
@@ -137,10 +142,9 @@ export function parseLobbySettings(input: Partial<Record<string, FormDataEntryVa
     sponsoring_enabled: sponsoringEnabled,
     archetypes_enabled: archetypesEnabled,
     prestige_enabled: prestigeEnabled,
-    prestige_target:
-      Number.isFinite(prestigeTargetRaw) && prestigeTargetRaw > 0
-        ? Math.trunc(prestigeTargetRaw)
-        : (DEFAULT_LOBBY_SETTINGS.prestige_target ?? 100),
+    prestige_target: prestigeTarget,
+    continental_format: DEFAULT_LOBBY_SETTINGS.continental_format,
+    ...(seasonCap ? { season_cap: seasonCap } : {}),
   } satisfies LobbySettings;
 
   if (cpu_team_ids && cpu_team_ids.length > 0) {

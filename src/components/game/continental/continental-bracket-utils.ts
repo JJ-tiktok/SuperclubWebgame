@@ -167,7 +167,9 @@ function getRightHalfIndices(round: number, leftCount: number): number[] {
 }
 
 export function buildSymmetricBracket(fixtures: ContinentalFixtureSnapshot[]): SymmetricBracket {
-  const leftColumns: BracketColumn[] = LEFT_ROUND_INDICES.map(({ round, indices }) => ({
+  // The 16-team cup starts one round later.
+  const rounds = LEFT_ROUND_INDICES.filter(({ round }) => round !== 32 || fixtures.some((fixture) => fixture.round === 32));
+  const leftColumns: BracketColumn[] = rounds.map(({ round, indices }) => ({
     round,
     label: getContinentalRoundLabel(round),
     slots: indices.map((matchIndex) => ({
@@ -178,7 +180,7 @@ export function buildSymmetricBracket(fixtures: ContinentalFixtureSnapshot[]): S
     })),
   }));
 
-  const rightColumns: BracketColumn[] = [...LEFT_ROUND_INDICES]
+  const rightColumns: BracketColumn[] = [...rounds]
     .reverse()
     .map(({ round, indices }) => {
       const rightIndices = getRightHalfIndices(round, indices.length);

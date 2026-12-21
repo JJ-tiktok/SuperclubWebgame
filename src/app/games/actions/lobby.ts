@@ -18,6 +18,7 @@ export {
   startGameFromDashboardAction,
   deleteGameAction,
   updateGameSettingsAction,
+  announceFinalSeasonAction,
   setPhaseDoneAction,
   advancePhaseAction,
 } from "@/app/games/actions";

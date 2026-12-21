@@ -142,7 +142,7 @@ async function createGame(gameIndex: number): Promise<{ gameId: string; managers
   const users = seats.map((strategy, i) => ({ userId: `sim-${gameIndex}-${i}-${strategy}`, displayName: strategy, imageUrl: null }));
   const game = await createLobbyGame(db, {
     user: users[0],
-    settings: { ...DEFAULT_LOBBY_SETTINGS, prestige_target: 100000 },
+    settings: { ...DEFAULT_LOBBY_SETTINGS, prestige_target: 100000, season_cap: undefined },
     clubSelection: { kind: "custom", club_name: `${seats[0]} FC`, club_color: "#335577" },
   });
   for (let i = 1; i < users.length; i++) {

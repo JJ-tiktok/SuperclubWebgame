@@ -14,6 +14,15 @@ Stand: 21.12.2026. Alles hier ist ein Vorschlag, nichts davon ist umgesetzt, au�
 - Beträge ab 1 Mrd. werden nicht mehr gerundet: „1.015 Mio. €“ statt „1 Mrd. €“.
 - Die Saisonprognose rechnete während der Saison mit dem Ligaplatz inklusive CPU-Teams statt mit dem Manager-Platz. In KSA-77 zeigte sie −6 Mio. €, richtig sind +84 Mio. €. Falsch war nur die Anzeige, gebucht wurde immer richtig.
 
+## Umgesetzt: Spielbogen (Dezember 2026)
+
+Gilt nur für neue Spiele. Laufende Spielstände behalten 32er-Cup, alte Punkte und ihr Prestigeziel.
+
+- **Spiellänge** wird beim Erstellen gewählt und ist bis zum Draft vom Host änderbar: Prestigeziel und Saisonlimit (oder keins). Voreinstellungen: Kurz 25 / 6 Saisons, Normal 50 / 10, Lang 80 / 15.
+- **Letzte Saison einleiten** (Host, Einstellungen): Die nächste noch nicht angepfiffene Saison wird die letzte.
+- **Continental Cup** mit 16 Teams: alle Manager dabei, Setzliste nach Ligaplatz, CPU-Stärke nach Kadern und Saison, Prestige 2 / 4 / 7 / 12 für die höchste Runde.
+- **Transfermarkt:** Kader sortierbar nach Position, Marktwert, Verkaufserlös, Gewinn und Stärke.
+
 ## 1. UI und UX
 
 | # | Beobachtung | Vorschlag | Aufwand |

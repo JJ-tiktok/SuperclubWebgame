@@ -175,9 +175,10 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   continental: {
     title: "Continental Cup",
     summary:
-      "Das 32er-K.-o.-Turnier in geraden Saisons. Bestätige deine Aufstellung, spiele deine Runde und verfolge den Bracket — Prämien ab dem Halbfinale.",
+      "Das Pokalturnier in geraden Saisons. Bestätige deine Aufstellung, spiele deine Runde und verfolge den Bracket — Prämien ab dem Halbfinale.",
     tips: [
-      "Nur qualifizierte Clubs (min. Mittlerer Tabellenplatz) nehmen teil.",
+      "16er-Cup: Alle Manager sind dabei. Der beste Manager der Liga startet gegen einen schwachen, der letzte gegen einen starken Gegner. Die CPU-Teams richten sich nach euren Kadern.",
+      "Ältere Spielstände: 32 Teams, nur Clubs ab Mittlerem Tabellenplatz nehmen teil.",
       "CPU-Spiele werden automatisch simuliert, sobald deine Runde abgeschlossen ist.",
     ],
     sections: [
@@ -206,7 +207,8 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
     tips: [
       "Philosophien wählst du in der Lobby vor dem Draft.",
       "Im Prestige-Rennen kannst du pro Club die vergebenen Punkte aufklappen.",
-      "Continental-Cup-Sieg (+20) ersetzt den Finalisten-Bonus.",
+      "Im Continental Cup zählt nur die höchste erreichte Runde.",
+      "Mit Saisonlimit oder wenn der Host die letzte Saison einleitet, endet das Spiel auch ohne erreichtes Ziel.",
     ],
     sections: [
       { id: "rules", label: "Punktequellen", description: "Wie du Prestige sammelst" },

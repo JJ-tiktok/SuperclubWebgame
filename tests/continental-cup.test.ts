@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   assignContinentalCpuSlots,
   buildCpuOnlyTierPool,
+  buildManagerCupDraw,
   buildNextRoundFixtures,
   buildRound32Fixtures,
   buildSeededRound32Fixtures,
@@ -12,7 +13,12 @@ import {
   CONTINENTAL_PRIZE_FINALIST,
   CONTINENTAL_PRIZE_SEMIFINAL,
   CONTINENTAL_PRIZE_WINNER,
+  getContinentalFormat,
   getContinentalLineupStars,
+  getManagerCupCpuPowers,
+  getManagerCupCpuStrength,
+  getManagerCupFirstOpponentStrength,
+  getManagerCupReference,
   getHumanLeagueRank,
   getNextContinentalRound,
   getPrizeForEliminationRound,
@@ -274,6 +280,55 @@ function leagueStanding(rank: number, clubId: string, displayName: string): Seas
     wins: 4,
   };
 }
+
+describe("Continental Cup with 16 teams", () => {
+  const matchOf = (draw: ReturnType<typeof buildManagerCupDraw>, clubId: string) =>
+    draw.findIndex((match) => [match.home, match.away].some((slot) => slot.kind === "human" && slot.club_id === clubId));
+
+  it("treats games without a format as 32-team games", () => {
+    assert.equal(getContinentalFormat({}), "classic_32");
+    assert.equal(getContinentalFormat({ continental_format: "manager_16" }), "manager_16");
+  });
+
+  it("keeps managers apart as long as possible", () => {
+    for (let count = 1; count <= 16; count += 1) {
+      const ids = Array.from({ length: count }, (_, index) => `m${index}`);
+      const draw = buildManagerCupDraw(ids);
+      assert.equal(draw.length, 8);
+      const matches = ids.map((id) => matchOf(draw, id));
+      assert.ok(matches.every((match) => match >= 0));
+      if (count <= 8) assert.equal(new Set(matches).size, count, "kein Duell im Achtelfinale");
+      if (count <= 4) assert.equal(new Set(matches.map((m) => Math.floor(m / 2))).size, count, "kein Duell im Viertelfinale");
+      if (count === 2) assert.equal(new Set(matches.map((m) => Math.floor(m / 4))).size, 2, "Duell erst im Finale");
+    }
+  });
+
+  it("gives the best manager the weakest and the last one the strongest first opponent", () => {
+    const draw = buildManagerCupDraw(["a", "b", "c", "d"]);
+    const reference = getManagerCupReference([14, 14, 14, 14], 6);
+    const opponents = ["a", "b", "c", "d"].map((id) => {
+      const match = draw[matchOf(draw, id)];
+      const cpu = match.home.kind === "cpu" ? match.home : match.away;
+      assert.ok(cpu.kind === "cpu");
+      return getManagerCupFirstOpponentStrength(cpu.tier, reference, 14);
+    });
+    assert.ok(opponents[0] < opponents[1] && opponents[1] === opponents[2] && opponents[2] < opponents[3]);
+  });
+
+  it("scales CPU teams with the season and the managers", () => {
+    assert.ok(getManagerCupReference([5], 10).level > getManagerCupReference([5], 2).level);
+    assert.ok(getManagerCupReference([20, 20], 2).level > getManagerCupReference([12, 12], 2).level);
+    assert.equal(getManagerCupCpuStrength("elite", getManagerCupReference([18, 11], 4)), 18);
+  });
+
+  it("stores the strength in the midfield for every formation", () => {
+    for (const formation of [0, 1, 2]) {
+      const powers = getManagerCupCpuPowers(12, formation);
+      assert.equal(powers.MID, 12);
+      assert.equal(powers.DEF + powers.MID + powers.ATT, 36);
+    }
+  });
+});
 
 describe("Continental Cup phase flow", () => {
   const baseSettings = {

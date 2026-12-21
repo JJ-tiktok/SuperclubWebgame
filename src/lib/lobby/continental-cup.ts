@@ -99,6 +99,13 @@ export function isContinentalCupEnabled(settings?: Pick<LobbySettings, "continen
   return settings?.continental_cup_enabled !== false;
 }
 
+export type ContinentalFormat = NonNullable<LobbySettings["continental_format"]>;
+
+/** Games from before the 16-team cup have no format and keep the 32-team one. */
+export function getContinentalFormat(settings?: Pick<LobbySettings, "continental_format"> | null): ContinentalFormat {
+  return settings?.continental_format ?? "classic_32";
+}
+
 export function shouldRunContinentalCup(
   seasonNumber: number,
   settings?: Pick<LobbySettings, "continental_cup_enabled"> | null,
@@ -340,4 +347,98 @@ export function pickRandomLineupIndex(lineupCount: number, random = Math.random)
 
 export function requiredContinentalCpuCount(qualifiedHumanCount: number) {
   return Math.max(0, CONTINENTAL_BRACKET_SIZE - qualifiedHumanCount);
+}
+
+// ---------------------------------------------------------------------------
+// 16-team cup: every manager plays, the league rank decides how hard the path is
+// ---------------------------------------------------------------------------
+
+export const MANAGER_CUP_SIZE = 16;
+export const MANAGER_CUP_FIRST_ROUND: ContinentalRound = 16;
+
+/**
+ * First-round matches by manager league rank. Two managers land in different
+ * halves, up to four in different quarters, up to eight in different matches.
+ */
+const MANAGER_CUP_MATCH_ORDER = [0, 7, 4, 3, 2, 5, 6, 1];
+
+/** Zone strength of a CPU team compared with the managers' own level. */
+export const MANAGER_CUP_TIER_OFFSET: Record<ContinentalCpuTier, number> = {
+  underdog: -3,
+  schwer: -2,
+  sehr_schwer: -1,
+  elite: 0,
+};
+
+/** First opponent: weak for the best manager, strong for the last one, medium in between. */
+export function getManagerCupOpponentTier(rankIndex: number, managerCount: number): ContinentalCpuTier {
+  if (rankIndex <= 0 || managerCount <= 1) return "underdog";
+  return rankIndex >= managerCount - 1 ? "sehr_schwer" : "schwer";
+}
+
+export type ManagerCupReference = { level: number; top: number };
+
+/**
+ * What CPU teams are measured against: `level` lies between the average and the
+ * best manager, `top` is the best manager. Both have a floor that rises every season.
+ */
+export function getManagerCupReference(managerStrengths: number[], seasonNumber: number): ManagerCupReference {
+  const floor = 6 + seasonNumber / 2;
+  if (managerStrengths.length === 0) return { level: floor, top: floor };
+  const average = managerStrengths.reduce((sum, value) => sum + value, 0) / managerStrengths.length;
+  const best = Math.max(...managerStrengths);
+  return { level: Math.max(floor, (average + best) / 2), top: Math.max(floor, best) };
+}
+
+export function getManagerCupCpuStrength(tier: ContinentalCpuTier, reference: ManagerCupReference) {
+  // The favourites match the best manager, so nobody walks through the cup unchallenged.
+  const base = tier === "elite" ? reference.top : reference.level;
+  return Math.max(3, Math.round(base + MANAGER_CUP_TIER_OFFSET[tier]));
+}
+
+/** How far a first opponent may be above (or must stay below) the manager who meets it. */
+const FIRST_OPPONENT_MAX_LEAD: Record<ContinentalCpuTier, number> = { underdog: -2, schwer: 0, sehr_schwer: 1, elite: 1 };
+
+/** First opponents follow the tier, but stay beatable for a manager far behind the others. */
+export function getManagerCupFirstOpponentStrength(tier: ContinentalCpuTier, reference: ManagerCupReference, managerStrength: number) {
+  return Math.min(getManagerCupCpuStrength(tier, reference), Math.max(3, Math.round(managerStrength + FIRST_OPPONENT_MAX_LEAD[tier])));
+}
+
+/** Zone powers for one match. The midfield always equals the strength, so the next round can read it back. */
+export function getManagerCupCpuPowers(strength: number, formationIndex: number) {
+  const shift = formationIndex === 1 ? 2 : formationIndex === 2 ? -2 : 0;
+  return { DEF: strength + shift, MID: strength, ATT: strength - shift };
+}
+
+export type ManagerCupSlot = { kind: "human"; club_id: string } | { kind: "cpu"; tier: ContinentalCpuTier };
+
+/** The eight first-round pairings, home side first. `rankedClubIds` is ordered best manager first. */
+export function buildManagerCupDraw(rankedClubIds: string[], random = Math.random): Array<{ home: ManagerCupSlot; away: ManagerCupSlot }> {
+  if (rankedClubIds.length > MANAGER_CUP_SIZE) {
+    throw new Error(`Continental Cup: höchstens ${MANAGER_CUP_SIZE} Manager möglich.`);
+  }
+  const matches: Array<{ home?: ManagerCupSlot; away?: ManagerCupSlot }> = Array.from({ length: MANAGER_CUP_SIZE / 2 }, () => ({}));
+  rankedClubIds.forEach((clubId, index) => {
+    const slot: ManagerCupSlot = { kind: "human", club_id: clubId };
+    if (index < matches.length) matches[MANAGER_CUP_MATCH_ORDER[index]!]!.home = slot;
+    // More than eight managers: the extra ones meet the lowest-placed of the first eight.
+    else matches[MANAGER_CUP_MATCH_ORDER[MANAGER_CUP_SIZE - 1 - index]!]!.away = slot;
+  });
+  rankedClubIds.slice(0, matches.length).forEach((_, index) => {
+    const match = matches[MANAGER_CUP_MATCH_ORDER[index]!]!;
+    match.away ??= { kind: "cpu", tier: getManagerCupOpponentTier(index, rankedClubIds.length) };
+  });
+
+  const cpuMatches = matches.filter((match) => !match.home);
+  // Two favourites and a few strong teams, no matter how many managers play.
+  const favourites: ContinentalCpuTier[] = ["elite", "sehr_schwer", "elite", "sehr_schwer", "sehr_schwer"];
+  const tiers = shuffleParticipants(
+    Array.from({ length: cpuMatches.length * 2 }, (_, index) => favourites[index] ?? "schwer"),
+    random,
+  );
+  for (const match of cpuMatches) {
+    match.home = { kind: "cpu", tier: tiers.pop()! };
+    match.away = { kind: "cpu", tier: tiers.pop()! };
+  }
+  return matches.map((match) => ({ home: match.home!, away: match.away! }));
 }

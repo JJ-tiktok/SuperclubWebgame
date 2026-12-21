@@ -1,4 +1,5 @@
 import { shouldRunContinentalCup } from "@/lib/lobby/continental-cup";
+import { getFinalSeasonNumber } from "@/lib/lobby/game-length";
 import type { LobbyPhase, LobbySettings } from "@/lib/lobby/types";
 
 // Phases in which a manager is doing off-season management (training/scouting/investments + deadline day).
@@ -17,17 +18,14 @@ export function getSeasonNumber(settings: Pick<LobbySettings, "seasonNumber"> | 
   return Number(settings?.seasonNumber ?? 1);
 }
 
-export function isFinalSeason(settings?: Pick<LobbySettings, "seasonNumber" | "final_season_number"> | null) {
-  const finalSeasonNumber = settings?.final_season_number;
-  if (!finalSeasonNumber) {
-    return false;
-  }
-  return getSeasonNumber(settings) === finalSeasonNumber;
+export function isFinalSeason(settings?: Pick<LobbySettings, "seasonNumber" | "season_cap" | "final_season_number"> | null) {
+  const finalSeasonNumber = getFinalSeasonNumber(settings);
+  return finalSeasonNumber !== null && getSeasonNumber(settings) >= finalSeasonNumber;
 }
 
 export function getNextLobbyPhase(
   phase: LobbyPhase,
-  settings?: Pick<LobbySettings, "seasonNumber" | "continental_cup_enabled" | "final_season_number"> | null,
+  settings?: Pick<LobbySettings, "seasonNumber" | "continental_cup_enabled" | "season_cap" | "final_season_number"> | null,
 ): LobbyPhase {
   if (phase === "season_end") {
     if (isFinalSeason(settings)) {

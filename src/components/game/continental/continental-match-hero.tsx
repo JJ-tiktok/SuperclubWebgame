@@ -282,7 +282,7 @@ function ContinentalFixtureHeroCard({
                 </Badge>
               </div>
             ) : null}
-            <p className="text-xs text-zinc-500">CPU-Aufstellungen werden stabil am Fixture gespeichert.</p>
+            <p className="text-xs text-zinc-500">Die CPU-Aufstellung steht schon fest.</p>
           </div>
           <div className="space-y-2">
             {canLock ? (

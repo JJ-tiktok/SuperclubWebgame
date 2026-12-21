@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { PrestigeEarningGuide } from "@/components/game/prestige-earning-guide";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
+import { getSeasonCap } from "@/lib/lobby/game-length";
 import { formatPrestigeAwardLabel, formatPrestigeAwardPoints, prestigePointsClassName } from "@/lib/lobby/prestige";
 import type { LobbySnapshot, PrestigeAwardSnapshot, PrestigeSnapshot } from "@/lib/lobby/types";
 import type { PhilosophyProgress } from "@/lib/lobby/prestige";
@@ -84,6 +85,7 @@ export function PrestigeView({
     );
   }
 
+  const seasonCap = getSeasonCap(snapshot.game.settings);
   const ownClub = prestige.clubs.find((club) => club.club_id === ownClubId);
   const ownRank = prestige.clubs.findIndex((club) => club.club_id === ownClubId) + 1;
   const lastAward = prestige.own_awards[0];
@@ -112,6 +114,7 @@ export function PrestigeView({
           </p>
           <p className="mt-1 text-xs text-[var(--sc-muted)]">
             Das Spiel geht in die finale Saison, sobald ein Verein {formatPoints(prestige.target)} Prestige oder 2 Siege im Continental Cup hat.
+            {seasonCap ? ` Spätestens Saison ${seasonCap} ist die letzte.` : ""}
             {prestige.is_final_season ? " Die finale Saison läuft." : ""}
           </p>
         </section>
@@ -217,7 +220,7 @@ export function PrestigeView({
           <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden />
         </summary>
         <div className="[&>section]:border-0 [&>section]:bg-transparent">
-          <PrestigeEarningGuide />
+          <PrestigeEarningGuide settings={snapshot.game.settings} />
         </div>
       </details>
 
@@ -282,7 +285,9 @@ export function PrestigeView({
 
       {snapshot.game.phase === "completed" ? null : (
         <p className="text-xs text-zinc-400">
-          Finale Saison: {prestige.final_season_number ? `Saison ${prestige.final_season_number}` : "noch nicht ausgelöst"}.
+          Finale Saison: {prestige.final_season_number
+            ? `${snapshot.game.settings.final_season_number ? "" : "spätestens "}Saison ${prestige.final_season_number}`
+            : "noch nicht ausgelöst"}.
         </p>
       )}
       <ViewGuidePanel roomCode={roomCode} view="prestige" />

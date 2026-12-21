@@ -2,15 +2,17 @@
 
 import { Flag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { getFinalSeasonNumber } from "@/lib/lobby/game-length";
 import { getSeasonNumber, isFinalSeason } from "@/lib/lobby/phases";
 import type { LobbyGame } from "@/lib/lobby/types";
 
 export function FinalSeasonBanner({ game }: { game: LobbyGame }) {
-  if (game.phase === "completed" || !isFinalSeason(game.settings)) {
+  const finalSeason = getFinalSeasonNumber(game.settings);
+  const seasonNumber = getSeasonNumber(game.settings);
+  const isFinal = isFinalSeason(game.settings);
+  if (game.phase === "lobby" || game.phase === "completed" || finalSeason === null || (!isFinal && finalSeason !== seasonNumber + 1)) {
     return null;
   }
-
-  const seasonNumber = getSeasonNumber(game.settings);
 
   return (
     <div className="overflow-hidden rounded-lg border border-amber-600/70 bg-gradient-to-r from-amber-950/90 via-amber-900/40 to-zinc-950/90 shadow-lg shadow-amber-950/30">
@@ -21,13 +23,13 @@ export function FinalSeasonBanner({ game }: { game: LobbyGame }) {
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-base font-semibold text-amber-100">Finale Saison</p>
-              <Badge tone="amber">Saison {seasonNumber}</Badge>
+              <p className="text-base font-semibold text-amber-100">{isFinal ? "Finale Saison" : "Die nächste Saison ist die letzte"}</p>
+              <Badge tone="amber">Saison {finalSeason}</Badge>
             </div>
             <p className="mt-1 max-w-3xl text-sm text-amber-100/80">
-              Ein Manager hat das Prestige-Ziel erreicht. Dies ist die letzte Saison des Spiels. Nach Saisonabschluss
-              {game.settings.continental_cup_enabled !== false ? " und ggf. Continental Cup" : ""} wird der Sieger nach
-              höchstem Prestige ermittelt.
+              Nach Saison {finalSeason}
+              {game.settings.continental_cup_enabled !== false && finalSeason % 2 === 0 ? " und dem Continental Cup" : ""} wird abgerechnet:
+              Es gewinnt, wer dann das höchste Prestige hat.
             </p>
           </div>
         </div>

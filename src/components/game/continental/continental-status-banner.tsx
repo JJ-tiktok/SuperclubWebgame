@@ -12,15 +12,18 @@ import {
   CONTINENTAL_PRIZE_WINNER,
   getContinentalRoundLabel,
 } from "@/lib/lobby/continental-cup";
+import { isFinalSeason } from "@/lib/lobby/phases";
+import { getContinentalPrestige, isPrestigeEnabled } from "@/lib/lobby/prestige";
 import type { ContinentalParticipantSnapshot, ContinentalTournamentSnapshot, LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
 import { computeParticipantRecord, getOwnStatusHeadline } from "./continental-bracket-utils";
 
 const PRIZE_MILESTONES = [
-  { label: "Halbfinale", amount: CONTINENTAL_PRIZE_SEMIFINAL },
-  { label: "Finale", amount: CONTINENTAL_PRIZE_FINALIST },
-  { label: "Sieg", amount: CONTINENTAL_PRIZE_WINNER },
-] as const;
+  { label: "Viertelfinale", amount: 0, run: { isWinner: false, eliminatedRound: 8 } },
+  { label: "Halbfinale", amount: CONTINENTAL_PRIZE_SEMIFINAL, run: { isWinner: false, eliminatedRound: 4 } },
+  { label: "Finale", amount: CONTINENTAL_PRIZE_FINALIST, run: { isWinner: false, eliminatedRound: 2 } },
+  { label: "Sieg", amount: CONTINENTAL_PRIZE_WINNER, run: { isWinner: true, eliminatedRound: null } },
+];
 
 export function ContinentalStatusBanner({
   continental,
@@ -40,6 +43,12 @@ export function ContinentalStatusBanner({
     currentRoundFixtures.length > 0 && currentRoundFixtures.every((fixture) => fixture.status === "completed");
   const record = ownParticipant ? computeParticipantRecord(continental.fixtures, ownParticipant.id) : null;
   const isActive = ownParticipant?.eliminated_round == null && continental.status !== "completed";
+  // The 32-team cup of older games starts with round 32.
+  const format = continental.fixtures.some((fixture) => fixture.round === 32) ? "classic_32" : "manager_16";
+  const milestones = PRIZE_MILESTONES.map((milestone) => ({
+    ...milestone,
+    prestige: isPrestigeEnabled(snapshot.game.settings) ? (getContinentalPrestige(format, milestone.run)?.points ?? 0) : 0,
+  })).filter((milestone) => milestone.amount > 0 || milestone.prestige > 0);
   const headline = getOwnStatusHeadline(continental, ownParticipant);
 
   return (
@@ -75,27 +84,28 @@ export function ContinentalStatusBanner({
         </Badge>
       </PanelHeader>
 
-      <div className="mt-4 grid gap-2 sm:grid-cols-3">
-        {PRIZE_MILESTONES.map((milestone) => (
+      <div className={cn("mt-4 grid grid-cols-2 gap-2", milestones.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3")}>
+        {milestones.map((milestone) => (
           <div
             className="rounded-md border border-zinc-800 bg-zinc-900/50 px-3 py-2 text-center"
             key={milestone.label}
           >
             <p className="text-[10px] font-medium uppercase tracking-wide text-zinc-500">{milestone.label}</p>
-            <p className="mt-0.5 text-sm font-semibold text-amber-300">{formatMoney(milestone.amount)}</p>
+            {milestone.amount > 0 ? <p className="mt-0.5 text-sm font-semibold text-amber-300">{formatMoney(milestone.amount)}</p> : null}
+            {milestone.prestige > 0 ? <p className="mt-0.5 text-sm font-semibold text-lime-300">+{milestone.prestige} Prestige</p> : null}
           </div>
         ))}
       </div>
 
       {record ? (
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
           {[
             { label: "Siege", value: record.wins, tone: "text-emerald-400" },
             { label: "Unentschieden", value: record.draws, tone: "text-zinc-200" },
             { label: "Niederlagen", value: record.losses, tone: "text-rose-300" },
           ].map((item) => (
-            <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-center" key={item.label}>
-              <p className="text-xs font-medium uppercase text-zinc-500">{item.label}</p>
+            <div className="rounded-md border border-zinc-800 bg-zinc-900/70 px-1 py-3 text-center sm:p-4" key={item.label}>
+              <p className="text-[11px] font-medium text-zinc-400 sm:text-xs">{item.label}</p>
               <p className={cn("mt-2 text-2xl font-bold", item.tone)}>{item.value}</p>
             </div>
           ))}
@@ -125,7 +135,7 @@ export function ContinentalStatusBanner({
         <p className="mt-3 text-sm text-emerald-300">
           Turnier beendet.
           {isHost
-            ? " Nutze oben „Fortsetzen“, um in die Saisonpause zu wechseln."
+            ? ` Nutze oben „Fortsetzen“, um ${isFinalSeason(snapshot.game.settings) ? "das Spiel abzurechnen" : "in die Saisonpause zu wechseln"}.`
             : " Der Host kann oben „Fortsetzen“ wählen."}
         </p>
       ) : null}

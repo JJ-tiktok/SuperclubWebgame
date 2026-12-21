@@ -9,6 +9,7 @@ import {
   deleteGameAction,
   updateGameSettingsAction,
 } from "@/app/games/actions/lobby";
+import { FinalSeasonControl } from "@/components/game/final-season-control";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,8 @@ export function SettingsView({
           )}
         </form>
       </Panel>
+
+      {isHost ? <FinalSeasonControl game={snapshot.game} /> : null}
 
       {isHost ? (
         <Panel className="border-rose-950 bg-rose-950/30">

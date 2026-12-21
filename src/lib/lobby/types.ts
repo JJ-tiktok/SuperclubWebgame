@@ -32,9 +32,13 @@ export type LobbySettings = {
   archetypes_enabled?: boolean;
   /** Prestige win condition system (default: enabled). */
   prestige_enabled?: boolean;
-  /** Prestige points needed to trigger final season (default: 100). */
+  /** Prestige points needed to trigger final season (older games without a value: 100). */
   prestige_target?: number;
-  /** Season number marked as final when endgame is triggered. */
+  /** Latest possible final season, chosen in the lobby. Missing: no cap. */
+  season_cap?: number;
+  /** Cup rules of this game. Missing: games from before the 16-team cup keep the 32-team one. */
+  continental_format?: "classic_32" | "manager_16";
+  /** Season marked as final, by the prestige trigger or by the host. */
   final_season_number?: number;
 };
 

@@ -94,6 +94,7 @@ import {
   sumPrestigeAwardPoints,
 } from "@/lib/lobby/prestige";
 import { getManagerScoreRows } from "@/lib/lobby/season-server";
+import { getFinalSeasonNumber } from "@/lib/lobby/game-length";
 import { isFinalSeason, isSeasonPhase } from "@/lib/lobby/phases";
 import { buildOwnFixtureDigest } from "@/lib/lobby/own-fixture-digest";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
@@ -594,10 +595,12 @@ function mapContinentalFixtureSnapshot(
     home_cpu_lineup: buildContinentalCpuLineupSnapshot(
       fixture.home_participant,
       fixture.home_cpu_formation_index ?? null,
+      { def: fixture.home_locked_def, mid: fixture.home_locked_mid, att: fixture.home_locked_att },
     ),
     away_cpu_lineup: buildContinentalCpuLineupSnapshot(
       fixture.away_participant,
       fixture.away_cpu_formation_index ?? null,
+      { def: fixture.away_locked_def, mid: fixture.away_locked_mid, att: fixture.away_locked_att },
     ),
   };
 }
@@ -605,6 +608,7 @@ function mapContinentalFixtureSnapshot(
 function buildContinentalCpuLineupSnapshot(
   participant: ContinentalFixtureSnapshot["home_participant"] & { cpu_strength_tier?: ContinentalCpuTier | null },
   formationIndex: number | null,
+  stored: { def?: number | null; mid?: number | null; att?: number | null },
 ) {
   if (participant.kind !== "cpu" || !participant.cpu_strength_tier) {
     return null;
@@ -613,9 +617,9 @@ function buildContinentalCpuLineupSnapshot(
   return {
     id: `${participant.id}-${formationIndex ?? 0}`,
     display_name: stars.display_name,
-    def_stars: stars.def,
-    mid_stars: stars.mid,
-    att_stars: stars.att,
+    def_stars: stored.def ?? stars.def,
+    mid_stars: stored.mid ?? stars.mid,
+    att_stars: stored.att ?? stars.att,
   };
 }
 
@@ -806,7 +810,7 @@ async function getPrestigeSnapshot(
   return {
     enabled: true,
     target,
-    final_season_number: game.settings.final_season_number ?? null,
+    final_season_number: getFinalSeasonNumber(game.settings),
     is_final_season: isFinalSeason(game.settings),
     game_completed: game.phase === "completed",
     winner_club_id: winner?.club_id ?? null,

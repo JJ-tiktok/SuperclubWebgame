@@ -17,7 +17,9 @@ import {
   startLobbyGame,
   type LobbyUser,
 } from "@/lib/lobby/lobby-server";
+import { DEFAULT_GAME_LENGTH, parsePrestigeTarget, parseSeasonCap } from "@/lib/lobby/game-length";
 import { isValidPhilosophyId } from "@/lib/lobby/prestige";
+import { updateGameLength } from "@/lib/lobby/season-server";
 import {
   normalizeClubName,
   normalizeRoomCode,
@@ -78,6 +80,8 @@ async function createGame(formData: FormData) {
     starting_money: formData.get("starting_money") ?? undefined,
     max_draft_stars: formData.get("max_draft_stars") ?? undefined,
     turn_timeout_seconds: formData.get("turn_timeout_seconds") ?? undefined,
+    prestige_target: formData.get("prestige_target") ?? undefined,
+    season_cap: formData.get("season_cap") ?? undefined,
     continental_cup_enabled: formData.get("continental_cup_enabled") ?? undefined,
     sponsoring_enabled: formData.get("sponsoring_enabled") ?? undefined,
     archetypes_enabled: formData.get("archetypes_enabled") ?? undefined,
@@ -172,6 +176,27 @@ export async function selectPhilosophyAction(gameId: string, philosophyId: strin
     return { ok: true, message: "Vereinsphilosophie gespeichert." };
   } catch (error) {
     return toActionError(error, "Philosophie konnte nicht gespeichert werden.");
+  }
+}
+
+export async function updateGameLengthAction(_prevState: ActionResult | null, formData: FormData): Promise<ActionResult> {
+  try {
+    const { userId } = await requireLobbyUser();
+    const gameId = String(formData.get("game_id") ?? "");
+    const saved = await updateGameLength(getDb(), {
+      gameId,
+      userId,
+      prestigeTarget: parsePrestigeTarget(formData.get("prestige_target"), DEFAULT_GAME_LENGTH.prestigeTarget),
+      seasonCap: parseSeasonCap(formData.get("season_cap")),
+    });
+    if (!saved) {
+      return { ok: false, error: "Die Spiellänge kann nur der Host in der Lobby ändern." };
+    }
+
+    revalidatePath("/lobby");
+    return { ok: true, message: "Spiellänge gespeichert." };
+  } catch (error) {
+    return toActionError(error, "Spiellänge konnte nicht gespeichert werden.");
   }
 }
 

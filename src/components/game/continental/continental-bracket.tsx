@@ -309,6 +309,7 @@ function DesktopSymmetricBracket({
   const bracket = buildSymmetricBracket(continental.fixtures);
   const connectorCounts = bracket.leftColumns.map((column) => Math.max(1, Math.floor(column.slots.length / 2)));
 
+  const wide = bracket.leftColumns.length > 3;
   const gridItems: Array<{ key: string; node: ReactNode }> = [];
 
   bracket.leftColumns.forEach((column, index) => {
@@ -344,17 +345,23 @@ function DesktopSymmetricBracket({
 
   return (
     <div className="relative hidden lg:block">
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-zinc-950 to-transparent" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-zinc-950 to-transparent" />
-      <p className="mb-3 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
-        <ChevronRight size={12} aria-hidden />
-        Horizontal scrollen für den vollen Baum
-      </p>
+      {wide ? (
+        <>
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-zinc-950 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-zinc-950 to-transparent" />
+        </>
+      ) : null}
+      {wide ? (
+        <p className="mb-3 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+          <ChevronRight size={12} aria-hidden />
+          Horizontal scrollen für den vollen Baum
+        </p>
+      ) : null}
       <div className="overflow-x-auto pb-2">
-        <div className="min-w-[1100px] py-6">
+        <div className={cn("py-6", wide ? "min-w-[1100px]" : "min-w-[680px]")}>
           <div
             className="grid items-center gap-0"
-            style={{ gridTemplateColumns: `repeat(${gridItems.length}, minmax(0, 1fr))` }}
+            style={{ gridTemplateColumns: gridItems.map((item) => (item.key.startsWith("conn-") ? "16px" : "minmax(0, 1fr)")).join(" ") }}
           >
             {gridItems.map((item) => (
               <div key={item.key}>{item.node}</div>

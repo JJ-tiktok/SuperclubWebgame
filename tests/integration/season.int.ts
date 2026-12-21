@@ -6,7 +6,8 @@ import * as schema from "../../src/db/schema";
 import { createLobbyGame, joinLobbyGame } from "../../src/lib/lobby/lobby-server";
 import { initializeSeasonSchedule, rebuildSeasonStandings } from "../../src/lib/lobby/match-server";
 import { DEFAULT_LOBBY_SETTINGS } from "../../src/lib/lobby/rules";
-import { advancePhase, setPhaseDone } from "../../src/lib/lobby/season-server";
+import { advancePhase, announceFinalSeason, setPhaseDone, updateGameLength } from "../../src/lib/lobby/season-server";
+import type { LobbySettings } from "../../src/lib/lobby/types";
 import { openTestDb } from "./_db";
 
 const { db, pool } = openTestDb();
@@ -102,5 +103,45 @@ describe("season end", () => {
 
     const [club] = await db.select({ cap: schema.clubs.offseason_scouting_capacity }).from(schema.clubs).where(eq(schema.clubs.id, clubIds[0]));
     assert.ok(Number(club.cap) >= 1, "Scouting-Kapazitaet fuer die Offseason gesetzt");
+  });
+
+  it("laesst nur den Host die letzte Saison einleiten und beendet das Spiel danach", async () => {
+    const gameId = await seasonGame();
+    const settingsOf = async () => (await db.select({ settings: schema.games.settings }).from(schema.games).where(eq(schema.games.id, gameId)))[0].settings as LobbySettings;
+    assert.equal(await announceFinalSeason(db, { gameId, userId: guest.userId }), null, "nur der Host");
+    const results = await Promise.all([1, 2].map(() => announceFinalSeason(db, { gameId, userId: host.userId })));
+    assert.deepEqual(results.filter((season) => season !== null), [2], "bei Doppelklick genau einmal");
+    assert.equal((await settingsOf()).final_season_number, 2);
+
+    // Season 1 still leads into the next off-season, season 2 ends the game.
+    await finishSeason(gameId);
+    for (const expected of ["season_end", "off_season"]) {
+      await bothReady(gameId);
+      await advancePhase(db, { gameId, userId: host.userId });
+      assert.equal(await phaseOf(gameId), expected);
+    }
+    await db.update(schema.games).set({ phase: "season_end" }).where(eq(schema.games.id, gameId));
+    await bothReady(gameId);
+    await advancePhase(db, { gameId, userId: host.userId });
+    assert.equal(await phaseOf(gameId), "completed");
+  });
+
+  it("aendert die Spiellaenge nur in der Lobby und nur durch den Host", async () => {
+    const game = await createLobbyGame(db, {
+      user: host,
+      settings: { ...DEFAULT_LOBBY_SETTINGS },
+      clubSelection: { kind: "custom", club_name: "Host FC", club_color: "#113355" },
+    });
+    createdGameIds.push(game.id);
+    const change = { gameId: game.id, prestigeTarget: 50, seasonCap: undefined };
+    assert.equal(await updateGameLength(db, { ...change, userId: guest.userId }), false);
+    assert.equal(await updateGameLength(db, { ...change, userId: host.userId }), true);
+    const [row] = await db.select({ settings: schema.games.settings }).from(schema.games).where(eq(schema.games.id, game.id));
+    const settings = row.settings as LobbySettings;
+    assert.equal(settings.prestige_target, 50);
+    assert.equal("season_cap" in settings, false);
+    assert.equal(settings.continental_format, "manager_16", "andere Einstellungen bleiben");
+    await db.update(schema.games).set({ phase: "draft" }).where(eq(schema.games.id, game.id));
+    assert.equal(await updateGameLength(db, { ...change, userId: host.userId }), false, "nach dem Start gesperrt");
   });
 });

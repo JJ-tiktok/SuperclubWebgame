@@ -161,7 +161,7 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
             {snapshot.game.phase === "lobby" ? (
               <>
                 <StatusGrid {...viewProps} />
-                <LobbySetupView ownClub={ownClub} snapshot={snapshot} />
+                <LobbySetupView isHost={isHost} ownClub={ownClub} snapshot={snapshot} />
               </>
             ) : (
               renderView(view, viewProps)
@@ -368,15 +368,20 @@ function SeasonEndSummary({
     season: snapshot.season,
     settings: snapshot.game.settings,
   });
+  const gameEnds = summary.nextPhase === "completed";
   const nextStepTitle = summary.goesToContinentalCup
     ? "Nächster Schritt: Continental Cup"
+    : gameEnds
+      ? "Nächster Schritt: Endabrechnung"
     : summary.continentalCupSkipped
       ? "Nächster Schritt: Saisonpause (Cup entfällt)"
       : "Nächster Schritt: neue Saisonpause";
   const nextStepText = summary.goesToContinentalCup
     ? summary.ownClubQualified
-      ? "Du bist für den Continental Cup qualifiziert. Nach der Bestätigung wechselt der Host ins Turnier."
+      ? "Du bist im Continental Cup dabei. Nach der Bestätigung wechselt der Host ins Turnier."
       : "Kein qualifizierter Club von dir — der Continental Cup läuft mit den anderen Teilnehmern und CPU-Teams."
+    : gameEnds
+      ? "Das war die letzte Saison. Nach der Bestätigung steht fest, wer mit dem höchsten Prestige gewinnt."
     : summary.continentalCupSkipped
       ? "In dieser geraden Saison hat kein Club mindestens Mittleren Tabellenplatz erreicht. Der Cup wird übersprungen."
       : `Nach der Bestätigung startet Saison ${seasonNumber + 1} mit der Finanzphase der neuen Saisonpause.`;
@@ -407,6 +412,8 @@ function SeasonEndSummary({
             <Badge tone={summary.goesToContinentalCup ? "blue" : summary.continentalCupSkipped ? "neutral" : "green"}>
               {summary.goesToContinentalCup
                 ? "Continental Cup folgt"
+                : gameEnds
+                  ? "Endabrechnung folgt"
                 : summary.continentalCupSkipped
                   ? "Cup entfällt"
                   : "Saisonpause folgt"}

@@ -254,9 +254,8 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
       return finish(tasks, "loading", waitingFor, "Spielstand wird geladen");
     }
   } else if (phase === "season_end") {
-    if (ownMember && !ownMember.phase_done) {
-      add({ id: key("summary"), group: "now", kind: "season_summary", title: "Saisonbilanz ansehen", reason: "Prüfe Platzierung und Prämien, dann bestätige die Bilanz.", view: "dashboard", anchor: "saisonbilanz" });
-    }
+    // The summary is confirmed by finishing the phase itself (see phase_done below).
+    // A separate "now" task here would hide that button and block the phase.
   } else if (phase === "champions_league") {
     addContinentalTasks();
   }
@@ -272,8 +271,12 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
           group: "now",
           kind: "phase_done",
           title: phaseCompletionTitle(phase),
-          reason: "Melde, dass du in dieser Phase fertig bist.",
+          reason:
+            phase === "season_end"
+              ? "Prüfe Platzierung und Prämien, dann bestätige die Bilanz."
+              : "Melde, dass du in dieser Phase fertig bist.",
           view: "dashboard",
+          ...(phase === "season_end" ? { anchor: "saisonbilanz" } : {}),
         });
       }
     } else {

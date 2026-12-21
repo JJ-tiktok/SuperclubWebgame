@@ -182,7 +182,7 @@ describe("manager tasks: state matrix", () => {
       open: 1,
     },
     { name: "all own duties done", snapshot: snap({ phase: "off_season", done: { u1: true }, overview: baseOverview }), user: "u1", primary: /Warten auf Club u2/, open: 0, group: "waiting" },
-    { name: "season end", snapshot: snap({ phase: "season_end" }), user: "u2", primary: /Saisonbilanz ansehen/, open: 1 },
+    { name: "season end", snapshot: snap({ phase: "season_end" }), user: "u2", primary: /Saisonbilanz bestätigen/, open: 1 },
     { name: "game over", snapshot: snap({ phase: "completed" }), user: "u2", primary: /Endstand ansehen/, open: 1 },
   ];
 
@@ -342,5 +342,11 @@ describe("manager tasks: rules", () => {
       "u2",
     );
     assert.equal(result.tasks.find((t) => t.kind === "continental")?.group, "waiting");
+  });
+  it("season end can always be confirmed (no task that only finishing would clear)", () => {
+    const result = getManagerTasks(snap({ phase: "season_end" }), "u2");
+    assert.equal(result.primary?.kind, "phase_done");
+    assert.equal(result.primary?.anchor, "saisonbilanz");
+    assert.equal(result.openCount, 1);
   });
 });

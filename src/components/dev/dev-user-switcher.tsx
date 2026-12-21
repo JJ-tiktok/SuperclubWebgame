@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { switchDevUserAction } from "@/app/dev-auth-actions";
 import { DEV_USERS } from "@/lib/auth/dev-users";
 import { cn } from "@/lib/utils";
@@ -10,11 +10,22 @@ import { cn } from "@/lib/utils";
 export function DevUserSwitcher({ current }: { current: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  // Collapsed to a small tag so it never covers game actions; dialogs and hints stay above it.
+  const [open, setOpen] = useState(false);
+  const currentUser = DEV_USERS.find((user) => user.userId === current);
 
   return (
-    <div className="fixed bottom-[calc(var(--dock-h,0px)+4.5rem)] left-3 z-50 flex items-center gap-1 sm:bottom-[calc(var(--dock-h,0px)+0.75rem)] sm:left-16 rounded-lg border border-amber-600 bg-zinc-950/95 p-1 text-xs shadow-lg shadow-black/40">
-      <span className="px-1.5 font-semibold text-amber-300">Testmodus</span>
-      {DEV_USERS.map((user) => (
+    <div className="fixed right-2 top-[4.25rem] z-30 flex items-center gap-1 rounded-lg border border-amber-600 bg-zinc-950/95 p-1 text-xs shadow-lg shadow-black/40 lg:bottom-[calc(var(--dock-h,0px)+0.75rem)] lg:left-4 lg:top-auto">
+      <button
+        aria-expanded={open}
+        className="rounded-md px-1.5 py-1 font-semibold text-amber-300 hover:bg-zinc-800"
+        onClick={() => setOpen((value) => !value)}
+        title="Testmodus: Spieler wechseln"
+        type="button"
+      >
+        {open ? "Testmodus" : `Test · ${currentUser?.displayName ?? "?"}`}
+      </button>
+      {open && DEV_USERS.map((user) => (
         <button
           className={cn(
             "rounded-md px-2 py-1 font-medium",

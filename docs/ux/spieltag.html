@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Superclub · Interaktiver Gestaltungsentwurf</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#091310;color:#f4f8f5;font:16px/1.45 system-ui,sans-serif;--lime:#c2f565;--line:#30443d;--muted:#b8c9c1}
+main{max-width:1080px;margin:auto;padding:0 28px 32px}
+header,.row,.demo,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:80px;border-bottom:1px solid var(--line)}b,strong,h1,h2{letter-spacing:-.03em}strong{font-size:21px;font-style:italic}strong span,.ok{color:var(--lime)}
+button,select,summary{font:inherit;font-weight:650;cursor:pointer;min-height:44px;color:inherit}
+button,select{background:#12211d;border:1px solid #49635a;border-radius:10px;padding:10px 16px}
+:focus-visible{outline:3px solid #ffcb74;outline-offset:3px}button:hover,summary:hover{filter:brightness(1.13)}
+small,.muted,footer{font-size:14px;color:var(--muted)}
+h1{font-size:32px;margin:6px 0 0;line-height:1.15}h2{font-size:19px;margin:0 0 15px}
+p{margin:10px 0 18px;color:var(--muted)}.demo{padding:10px 0;border-bottom:1px dashed #47635a;color:var(--muted);font-size:14px}.demo select{max-width:60%;padding:7px}
+.grid{display:grid;grid-template-columns:1.8fr 1fr;gap:20px;margin-top:18px;align-items:start}
+section,aside,details{background:#12211d;border:1px solid var(--line);border-radius:16px;padding:24px;min-width:0}
+.hero{background:radial-gradient(ellipse at 100% 0,#235140,transparent 65%),#12211d;border-color:#416858}
+.tag{color:var(--lime);font-weight:750;font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+.primary{color:#102000;background:var(--lime);border:0;min-height:48px;width:100%;font-size:16px}
+.match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:22px 0;text-align:center;padding:18px 0;border-block:1px solid #ffffff25}
+.crest{width:44px;height:49px;display:grid;place-items:center;margin:0 auto 8px;background:#a5d5ff;color:#09213a;font-weight:900;clip-path:polygon(0 0,100% 0,100% 73%,50% 100%,0 73%)}
+.away{background:#ffd28a;color:#402000}.item{padding:14px 0;border-top:1px solid var(--line)}.item:last-child{padding-bottom:0}
+details{margin-top:16px;padding:12px 20px}summary{line-height:44px}footer{margin-top:22px;flex-wrap:wrap}
+dialog{background:#12211d;color:inherit;border:1px solid #49635a;border-radius:16px;width:min(430px,calc(100% - 32px));padding:20px}dialog::backdrop{background:#000b}
+#context{padding-top:22px;color:var(--muted)}[hidden]{display:none}
+@media(max-width:720px){main{padding:0 16px 24px}.grid{grid-template-columns:1fr;gap:16px;margin-top:12px}section,aside{padding:16px}header{height:64px}strong{font-size:18px}.demo{padding:6px 0}#context{font-size:14px;padding-top:14px}h1{font-size:24px}.match{font-size:14px;margin:14px 0}.match b{overflow-wrap:anywhere}button{padding:9px 12px}.row{flex-wrap:wrap}footer{font-size:13px}}
+</style>
+<main>
+<label class="demo">UX-Entwurf <select id="scene" aria-label="Beispielzustand"></select></label>
+<header><strong>SUPER<span>CLUB</span></strong><button id="open">Aufgaben</button></header>
+<div id="context"></div>
+<div class="grid">
+<div>
+<section class="hero" aria-live="polite">
+<div class="tag" id="tag"></div><h1 id="headline"></h1><p id="reason"></p>
+<div class="match" id="fixture"><b><span class="crest">VF</span>Vanguard FC</b><b id="score">vs.</b><b><span class="crest away">NC</span>Northbridge City</b></div>
+<button class="primary" id="action"></button>
+</section>
+<details><summary id="extra"></summary><p id="explain"></p></details>
+</div>
+<aside><h2>Deine Runde</h2>
+<div class="item"><div class="row"><b>Vanguard FC</b><small>Du</small></div><div id="own"></div></div>
+<div class="item"><div class="row"><b>Northbridge City</b><small>Alex</small></div><div class="muted" id="other"></div></div>
+</aside>
+</div>
+<footer><span>Beispieldaten · Keine Verbindung zum Spiel</span><button id="reset">Von vorn</button></footer>
+</main>
+<dialog id="tasks" aria-labelledby="name"><div class="row"><h2 id="name">Deine Aufgaben</h2><button id="close">Schließen</button></div><p id="description"></p><button id="jump" class="primary"></button></dialog>
+<script>
+const el=id=>document.getElementById(id);
+const states=[
+['Spieltag · Start','Spieltag 3 von 5','Du bist dran','Ein Platz im Angriff ist frei','Dein Stürmer fällt aus. Prüfe die Aufstellung vor dem Spiel.','Aufstellung prüfen','10 von 11 Plätzen besetzt','Aufstellung bestätigt','Weitere Begegnungen','Harbor Town – Lakeside Rovers · 1:2',1],
+['Aufstellung','Spieltag 3 · Aufstellung','Entwurf · 10/11','Wähle einen Ersatz','Mancini ist fit und spielt im Angriff.','Mancini einsetzen','1 freier Platz','Aufstellung bestätigt','Warum fehlt ein Spieler?','Dein bisheriger Stürmer ist für dieses Spiel nicht verfügbar.',2],
+['Entwurf','Spieltag 3 · Aufstellung','Entwurf · 11/11','Deine Elf ist vollständig','Speichere die Änderung. Danach kannst du deine Elf für diesen Spieltag bestätigen.','Aufstellung speichern','Ungespeicherte Änderung','Aufstellung bestätigt','Änderung ansehen','Mancini rückt in den Angriff.',3],
+['Bestätigung','Spieltag 3 von 5','Gespeichert · 11/11','Bereit für den Anpfiff?','Nach der Bestätigung kannst du deine Elf für dieses Spiel nicht mehr ändern.','Aufstellung bestätigen','Bereit zur Bestätigung','Aufstellung bestätigt','Deine Formation','4 Abwehr · 4 Mittelfeld · 2 Angriff · 1 Torwart',4],
+['Warten','Spieltag 3 · 2. Drittel','Du hast bestätigt','Alex ist am Zug','Dein nächster Schritt erscheint automatisch, sobald Alex bereit ist.','','✓ Bereit für das nächste Drittel','Entscheidung offen','Bisheriger Verlauf','1. Drittel · Vanguard FC gewinnt das Angriffsduell.',null],
+['Saisonpause','Saisonpause','1 offen · 2 optional','Wähle eine Scoutingkarte','Du hast noch eine gezogene Karte. Training und Stadionausbau sind optional.','Scouting öffnen','1 Auswahl offen','✓ Fertig','2 optionale Aktionen','Training · 1 Versuch übrig. Stadion · 1 von 2 Investitionen genutzt.',6],
+['Scouting','Saisonpause · Scouting','1 Karte offen','Luis Navarro · Abwehr','Du kannst die Karte prüfen oder die Auswahl ohne Verpflichtung beenden.','Auswahl beenden','1 Auswahl offen','✓ Fertig','Spielerdetails','Schienenspieler · 1 Stern',7],
+['Abschluss','Saisonpause','Keine Auswahl mehr offen','Saisonpause abschließen?','Du kannst noch trainieren oder investieren. Deine verbleibenden Möglichkeiten sind optional.','Saisonpause abschließen','Auswahl abgeschlossen','✓ Fertig','2 optionale Aktionen','Training und Stadionausbau sind noch möglich.',8],
+['Host','Saisonpause','Spielleitung · 2/2 fertig','Alle sind bereit','Am Deadline Day könnt ihr auf Spieler bieten.','Deadline Day starten','✓ Fertig','✓ Fertig','Abgeschlossene Aufgaben','Beide Manager haben die Saisonpause abgeschlossen.',9],
+['Auktion','Deadline Day','Du bist am Zug','Gebot für Luis Navarro','Alex führt mit 10 Mio. €. Du hast 32 Mio. € zur Verfügung.','Zur Auktion','Gebot oder Pass ausstehend','Höchstgebot · 10 Mio. €','Wie geht es weiter?','In der Auktion kannst du bieten oder passen.',10],
+['Gebotsrunde','Deadline Day · Auktion','Luis Navarro','Bieten oder passen?','Beispielgebot 12 Mio. € · Bei Zuschlag bleiben dir 20 Mio. €.','Für 12 Mio. € bieten','Am Zug','Höchstgebot · 10 Mio. €','Spielerdetails','Abwehr · Schienenspieler',11],
+['Gebot bestätigt','Deadline Day · Auktion','Gebot abgegeben','Alex ist am Zug','Du führst mit 12 Mio. €. Die nächste Aktion erscheint hier.','','Höchstgebot · 12 Mio. €','Am Zug','Gebotsverlauf','Alex 10 Mio. € · Du 12 Mio. €',null]
+];
+let active=0;
+states.forEach(([label],i)=>el('scene').add(new Option(label,i)));
+function show(i){
+ active=i;el('scene').value=i;
+ const [,phase,tag,title,reason,action,own,other,extra,explain]=states[i];
+ for(const [id,value] of Object.entries({context:'Saison 11  /  '+phase,tag,headline:title,reason,action,own,other,extra,explain,description:title+' · '+reason,jump:action,open:'Aufgaben ('+(action?1:0)+')',score:i===4?'1 : 0':'vs.'}))el(id).textContent=value;
+ el('fixture').hidden=![0,3,4].includes(i);el('action').hidden=el('jump').hidden=!action;
+ el('own').className=action?'ok':'muted';document.querySelector('details').open=false;
+ document.querySelectorAll('.pass').forEach(x=>x.remove());
+ if(i===10){const pass=document.createElement('button');pass.className='pass';pass.textContent='Passen';pass.style.marginTop='12px';pass.onclick=()=>{show(11);el('headline').textContent='Du hast gepasst';el('reason').textContent='Alex führt mit 10 Mio. €.';el('own').textContent='Gepasst';el('other').textContent='Höchstgebot · 10 Mio. €';el('description').textContent='Keine offene Aufgabe';el('explain').textContent='Alex 10 Mio. € · Du hast gepasst.'};el('action').after(pass)}
+}
+el('scene').onchange=e=>show(+e.target.value);
+el('reset').onclick=()=>show(0);
+el('open').onclick=()=>el('tasks').showModal();
+el('close').onclick=()=>el('tasks').close();
+el('action').onclick=()=>show(states[active][10]);
+el('jump').onclick=()=>{el('tasks').close();el('action').focus()};
+show(0);
+</script>
+</html>

@@ -124,7 +124,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
         {!result.ok ? <ErrorPanel message={result.error} /> : null}
 
         {result.ok && players.length < 16 ? (
-          <Panel className="border-amber-900/70 bg-zinc-950/85">
+          <Panel className="border-amber-900/70">
             <PanelHeader>
               <div>
                 <PanelTitle>Zu wenige Spieler</PanelTitle>
@@ -140,7 +140,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
         {result.ok && players.length >= 16 ? (
           <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
             <section className="space-y-4">
-              <Panel className="border-emerald-900/70 bg-zinc-950/85">
+              <Panel className="border-emerald-900/70">
                 <PanelHeader>
                   <div>
                     <PanelTitle>Draft Board</PanelTitle>
@@ -185,7 +185,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
             </section>
 
             <aside className="space-y-4">
-              <Panel className="border-emerald-900/70 bg-zinc-950/85">
+              <Panel className="border-emerald-900/70">
                 <PanelHeader>
                   <div>
                     <PanelTitle>Manager</PanelTitle>
@@ -222,7 +222,7 @@ export function DbDraftTestBoard({ result }: { result: DbDraftResult }) {
                 </div>
               </Panel>
 
-              <Panel className="border-emerald-900/70 bg-zinc-950/85">
+              <Panel className="border-emerald-900/70">
                 <PanelHeader>
                   <div>
                     <PanelTitle>Pick-Historie</PanelTitle>

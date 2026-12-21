@@ -13,13 +13,13 @@ export function MatchdaySummaryPanel({ fixtures, ownClubId }: { fixtures: Season
   const ownResult = summary.results.find((result) => result.isOwn);
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="summary">
+    <Panel id="summary">
       <PanelHeader>
         <div>
           <PanelTitle>Rückblick Spieltag {summary.matchday}</PanelTitle>
           <PanelDescription>{describeOwnMatchday(own, ownResult)}</PanelDescription>
         </div>
-        <Flag size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Flag size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
       <div className="grid gap-4 lg:grid-cols-2">
         <ul className="space-y-1.5" aria-label="Ergebnisse">

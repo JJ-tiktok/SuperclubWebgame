@@ -1,6 +1,7 @@
 "use client";
 
-import { Shield } from "lucide-react";
+import { ArrowRight, Shield } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
 import { OpponentIntelPanel } from "@/components/game/opponent-intel-panel";
@@ -31,13 +32,13 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
 
   if (!ownClub || !overview) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Aufstellung</PanelTitle>
             <PanelDescription>Kaderdaten werden geladen.</PanelDescription>
           </div>
-          <Shield size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Shield size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
     );
@@ -81,9 +82,35 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
   const liveOpponentLineup =
     snapshot.season?.opponent_locked_lineups?.find((entry) => entry.fixture_id === currentFixture?.id)?.lineup ?? null;
 
+  const ownSide = currentFixture?.home_participant.club_id === ownClub.id ? "home" : "away";
+  const ownLocked = currentFixture ? (ownSide === "home" ? currentFixture.home_lineup_locked : currentFixture.away_lineup_locked) : false;
+  const readyToConfirm =
+    Boolean(currentFixture) && !ownLocked && !savedLineupValidation.hasIncompleteLineup && !savedLineupValidation.hasInjuredInLineup;
+
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="lineup" />
+      {readyToConfirm && currentFixture ? (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[var(--sc-lime)]/50 bg-[var(--sc-lime)]/[0.07] p-4 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">Deine Elf ist gespeichert und spielbereit</p>
+            <p className="text-sm text-[var(--sc-muted)]">
+              Bestätige sie für Spieltag {currentFixture.matchday} gegen {opponentName}. Danach ist sie für dieses Spiel fest.
+            </p>
+          </div>
+          <Link
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[var(--sc-lime)] px-4 text-sm font-semibold text-[var(--sc-lime-ink)] hover:brightness-110"
+            href={`/games/${snapshot.game.room_code}?view=matchday#fixture-${currentFixture.id}`}
+          >
+            Aufstellung bestätigen
+            <ArrowRight className="h-4 w-4" aria-hidden />
+          </Link>
+        </div>
+      ) : null}
+      {currentFixture && ownLocked ? (
+        <p className="rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-4 text-sm text-[var(--sc-muted)]">
+          Deine Aufstellung für Spieltag {currentFixture.matchday} ist bestätigt. Änderungen hier gelten ab dem nächsten Spiel.
+        </p>
+      ) : null}
       {lineupLocked ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
           {lineupLockedMessage}
@@ -114,9 +141,9 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
         </div>
       ) : null}
       {!lineupLocked && savedLineupValidation.hasIncompleteLineup ? (
-        <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
-          Die gespeicherte Aufstellung ist noch nicht spielbereit ({savedLineupValidation.starterCount}/11 Feldspieler
-          {useDefaultGivenKeeper ? ", Given als Torwart" : ""}). Besetze alle Slots und speichere.
+        <div className="rounded-xl border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
+          Noch nicht spielbereit: {savedLineupValidation.starterCount + (useDefaultGivenKeeper ? 1 : 0)} von 11 Plätzen besetzt
+          {useDefaultGivenKeeper ? " (Given steht im Tor)" : ""}. Besetze alle Plätze und speichere.
         </div>
       ) : null}
       <div id="board">
@@ -132,6 +159,7 @@ export function LineupView({ ownClub, snapshot }: { ownClub: LobbyClub | undefin
           saveBlockedReason={lineupLocked ? lineupLockedMessage : undefined}
         />
       </div>
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="lineup" />
       <CaptainPanel
         boostExtra={getCaptainBoostExtra(staffEffects)}
         gameId={snapshot.game.id}

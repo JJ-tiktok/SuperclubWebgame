@@ -40,13 +40,13 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
   if (!season) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Spieltagsübersicht</PanelTitle>
-            <PanelDescription>Die Saison wird beim Wechsel in die Prematch-Phase erzeugt.</PanelDescription>
+            <PanelDescription>Der Spielplan entsteht, sobald die Saison beginnt.</PanelDescription>
           </div>
-          <CalendarDays size={18} className="text-[var(--club-color)]" aria-hidden />
+          <CalendarDays size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
     );
@@ -97,7 +97,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           <div>
             <PanelTitle>Keine Spieltage gefunden</PanelTitle>
             <PanelDescription>
-              Für diesen Spielstand wurden noch keine Fixtures erzeugt. Der Host kann den Saisonplan jetzt initialisieren.
+              Für diesen Spielstand gibt es noch keinen Spielplan. Der Host erstellt ihn mit einem Klick.
             </PanelDescription>
           </div>
           <CalendarDays size={18} className="text-amber-200" aria-hidden />
@@ -107,33 +107,79 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
             <input name="game_id" type="hidden" value={snapshot.game.id} />
             <input name="room_code" type="hidden" value={snapshot.game.room_code} />
             <Button type="submit" variant="primary">
-              Saisonplan erzeugen
+              Spielplan erstellen
             </Button>
           </form>
         ) : (
-          <Button disabled variant="outline">
-            Wartet auf Host
-          </Button>
+          <p className="text-sm text-[var(--sc-muted)]">Der Host erstellt den Spielplan. Danach geht es hier weiter.</p>
         )}
       </Panel>
     );
   }
 
+  const ownFixtures = matchdayFixtures.filter(isOwnFixture);
+  const otherFixtures = matchdayFixtures.filter((fixture) => !isOwnFixture(fixture));
+  const lastMatchday = Math.max(...season.fixtures.map((fixture) => fixture.matchday), 1);
+
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="matchday" />
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--sc-lime)]">Spieltag {season.current_matchday} von {lastMatchday}</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{ownFixtures.length > 0 ? "Dein Spiel" : "Spieltag"}</h2>
+        </div>
+        <Badge tone={completedCount === matchdayFixtures.length && matchdayFixtures.length > 0 ? "green" : "blue"}>
+          {completedCount} von {matchdayFixtures.length} Spielen beendet
+        </Badge>
+      </div>
+
+      <div className="grid gap-4" id="fixtures">
+        {ownFixtures.map((fixture) => (
+          <FixtureCard fixture={fixture} isHost={isHost} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />
+        ))}
+        {ownFixtures.length === 0 ? (
+          <Panel>
+            <p className="text-sm text-[var(--sc-muted)]">An diesem Spieltag hast du kein eigenes Spiel.</p>
+          </Panel>
+        ) : null}
+      </div>
+
+      {otherFixtures.length > 0 ? (
+        <details className="group rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/60" open={ownFixtures.length === 0 || undefined}>
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+            Weitere Begegnungen ({otherFixtures.length})
+            <span className="text-sm font-normal text-[var(--sc-muted)] group-open:hidden">anzeigen</span>
+          </summary>
+          <div className="grid gap-4 p-3 pt-0">
+            {otherFixtures.map((fixture) => (
+              <FixtureCard fixture={fixture} isHost={isHost} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />
+            ))}
+          </div>
+        </details>
+      ) : null}
+
+      {pinnedOwnFixture ? (
+        <details className="group rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/60">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+            <span className="flex items-center gap-2">
+              <CalendarDays size={15} aria-hidden />
+              Dein letztes Spiel (Spieltag {pinnedOwnFixture.matchday})
+            </span>
+            <span className="text-sm font-normal text-[var(--sc-muted)] group-open:hidden">anzeigen</span>
+          </summary>
+          <div className="p-3 pt-0">
+            <FixtureCard fixture={pinnedOwnFixture} isHost={isHost} ownClub={ownClub} snapshot={snapshot} />
+          </div>
+        </details>
+      ) : null}
+
       <MatchdaySummaryPanel fixtures={season.fixtures} ownClubId={ownClub?.id} />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="overview">
+      <Panel id="overview">
         <PanelHeader>
           <div>
             <PanelTitle>Spieltagsübersicht</PanelTitle>
-            <PanelDescription>
-              Spieltag {season.current_matchday} von {Math.max(...season.fixtures.map((fixture) => fixture.matchday), 1)}
-            </PanelDescription>
+            <PanelDescription>Saisonformat und deine Bilanz.</PanelDescription>
           </div>
-          <Badge tone={completedCount === matchdayFixtures.length && matchdayFixtures.length > 0 ? "green" : "blue"}>
-            {completedCount}/{matchdayFixtures.length} abgeschlossen
-          </Badge>
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <Metric detail="aktueller Spieltag" icon={CalendarDays} label="Spieltag" value={String(season.current_matchday)} />
@@ -169,32 +215,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         ) : null}
       </Panel>
 
-      {pinnedOwnFixture ? (
-        <div className="space-y-2">
-          <p className="flex items-center gap-2 text-xs font-medium uppercase text-zinc-500">
-            <CalendarDays size={13} aria-hidden />
-            Letztes eigenes Spiel (Spieltag {pinnedOwnFixture.matchday})
-          </p>
-          <FixtureCard fixture={pinnedOwnFixture} isHost={isHost} ownClub={ownClub} snapshot={snapshot} />
-        </div>
-      ) : null}
-
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="secret-weapons">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Geheimwaffen</PanelTitle>
-            <PanelDescription>
-              Nach dem Lineup-Lock findest du Geheimwaffen direkt in deiner Spielkarte unten — vor dem Anpfiff einsetzen.
-            </PanelDescription>
-          </div>
-        </PanelHeader>
-      </Panel>
-
-      <div className="grid gap-4" id="fixtures">
-        {matchdayFixtures.map((fixture) => (
-          <FixtureCard fixture={fixture} isHost={isHost} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />
-        ))}
-      </div>
+      <ViewGuidePanel hiddenSectionIds={["secret-weapons"]} roomCode={snapshot.game.room_code} view="matchday" />
     </div>
   );
 }
@@ -310,22 +331,24 @@ export function FixtureCard({
     }
   }
 
-  return (
-    <div className="space-y-3">
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85">
-      <div className="grid gap-4 p-4 xl:grid-cols-[1fr_220px]">
-        <div>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase text-zinc-500">Spieltag {fixture.matchday}</p>
-              <h3 className="mt-1 text-xl font-semibold text-zinc-50">
-                {home.display_name} <span className="text-zinc-500">vs</span> {away.display_name}
-              </h3>
-            </div>
-            <Badge tone={fixture.status === "completed" ? "green" : "amber"}>{fixture.status === "completed" ? "abgeschlossen" : "offen"}</Badge>
-          </div>
+  const third = Math.min(3, Math.max(1, fixture.current_third ?? 1));
+  const releaseLabel = matchState === "scheduled" ? "Anpfiff freigeben" : `${third}. Drittel freigeben`;
 
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
+  return (
+    <div className="space-y-3 scroll-mt-24" id={`fixture-${fixture.id}`}>
+    <Panel className={ownSide ? "border-[var(--sc-line-strong)]" : undefined}>
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--sc-muted)]">Spieltag {fixture.matchday}</p>
+          <h3 className="mt-1 text-xl font-bold tracking-tight text-zinc-50">
+            {home.display_name} <span className="font-normal text-[var(--sc-muted)]">gegen</span> {away.display_name}
+          </h3>
+        </div>
+        <Badge tone={fixture.status === "completed" ? "green" : "amber"}>{fixture.status === "completed" ? "beendet" : "offen"}</Badge>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[1fr_240px]">
+        <div>
+          <div className="grid gap-3 md:grid-cols-2">
             <FixtureSideCard
               locked={fixture.home_lineup_locked}
               lineup={fixture.home_cpu_lineup ?? homePvpLineup}
@@ -365,12 +388,17 @@ export function FixtureCard({
           ) : null}
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/70 p-3">
+        <div className="order-first flex flex-col justify-between gap-3 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3 xl:order-none">
           <div className="space-y-2 text-sm text-zinc-400">
             <p>
-              {ownSide ? (ownLocked ? "Deine Aufstellung ist gelockt." : "Locke deine Aufstellung für dieses Match.") : "Du bist in diesem Fixture Zuschauer."}
+              {ownSide
+                ? fixture.status === "completed"
+                  ? "Das Spiel ist beendet."
+                  : ownLocked
+                    ? "Deine Aufstellung ist bestätigt."
+                    : "Bestätige deine Aufstellung. Danach ist sie für dieses Spiel fest."
+                : "Du siehst bei diesem Spiel zu."}
             </p>
-            <p>CPU-Aufstellungen werden stabil am Fixture gespeichert.</p>
           </div>
           {isOwnDraw && isFinite(tippyThreshold) && ownClub ? (
             <div className="rounded-md border border-violet-700 bg-violet-950/30 p-3 text-xs">
@@ -403,7 +431,7 @@ export function FixtureCard({
                 </form>
                 {!showLockWarning ? (
                   <Button className="w-full" onClick={handleLockClick} type="button" variant="primary">
-                    Aufstellung locken
+                    Aufstellung bestätigen
                   </Button>
                 ) : (
                   <div className="rounded-md border border-amber-700 bg-amber-950/30 p-3">
@@ -424,12 +452,13 @@ export function FixtureCard({
                         type="button"
                         variant="outline"
                       >
-                        Trotzdem locken
+                        Trotzdem bestätigen
                       </Button>
-                      <a href={`/games/${snapshot.game.room_code}?view=lineup`}>
-                        <Button type="button" variant="secondary">
-                          Aufstellung öffnen
-                        </Button>
+                      <a
+                        className="inline-flex h-11 items-center justify-center rounded-lg bg-[var(--sc-surface-2)] px-4 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
+                        href={`/games/${snapshot.game.room_code}?view=lineup`}
+                      >
+                        Aufstellung öffnen
                       </a>
                     </div>
                   </div>
@@ -441,7 +470,7 @@ export function FixtureCard({
             {isPvP && bothHumanLineupsLocked && matchState !== "completed" && ownSide ? (
               <div className="space-y-2">
                 <p className="text-xs text-zinc-400">
-                  Beide Aufstellungen sind gelockt. Setze optional Geheimwaffen ein und bestätige dann das Match.
+                  Beide Aufstellungen sind bestätigt. Setze optional eine Geheimwaffe ein und gib dann das Spiel frei.
                 </p>
                 <MatchCardsPanel
                   gameId={snapshot.game.id}
@@ -467,12 +496,12 @@ export function FixtureCard({
                     <input name="room_code" type="hidden" value={snapshot.game.room_code} />
                     <input name="fixture_id" type="hidden" value={fixture.id} />
                     <Button className="w-full" type="submit" variant="primary">
-                      Match abspielen
+                      {releaseLabel}
                     </Button>
                   </form>
                 ) : (
                   <div className="rounded-md border border-zinc-700 bg-zinc-800/50 p-2 text-center text-xs text-zinc-400">
-                    {opponentReady ? "Beide bereit – Match läuft..." : "Warte auf Gegner..."}
+                    {opponentReady ? "Beide bereit – das Drittel läuft …" : `Du bist bereit. Warte auf ${opponentName} …`}
                   </div>
                 )}
               </div>
@@ -514,14 +543,18 @@ export function FixtureCard({
                 <input name="room_code" type="hidden" value={snapshot.game.room_code} />
                 <input name="fixture_id" type="hidden" value={fixture.id} />
                 <Button className="w-full" type="submit">
-                  Match simulieren
+                  Spiel simulieren
                 </Button>
               </form>
             ) : null}
             {!canLock && !canResolveOwnCpuMatch && !canHostResolvePvpMatchLegacy && !(isPvP && matchState !== "completed" && ownSide) ? (
-              <Button className="w-full" disabled variant="outline">
-                {fixture.status === "completed" ? "Fertig" : "Warten"}
-              </Button>
+              <p className="rounded-lg border border-[var(--sc-line)] px-3 py-2 text-center text-sm text-[var(--sc-muted)]">
+                {fixture.status === "completed"
+                  ? "Spiel beendet"
+                  : ownSide && ownLocked && isPvP
+                    ? `Warte auf die Aufstellung von ${opponentName}`
+                    : "Noch nicht gespielt"}
+              </p>
             ) : null}
           </div>
         </div>

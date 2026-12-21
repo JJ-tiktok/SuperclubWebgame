@@ -69,6 +69,10 @@ import type {
 } from "@/lib/lobby/types";
 
 import { formatTransferPlayerMeta, getPlayerPositionLabel } from "@/components/game/dashboard-shared";
+import { getPhaseLabel } from "@/lib/lobby/phases";
+import { cn } from "@/lib/utils";
+
+const ZONE_LABEL: Record<string, string> = { GK: "Tor", DEF: "Abwehr", MID: "Mittelfeld", ATT: "Angriff" };
 
 export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const searchParams = useSearchParams();
@@ -79,13 +83,13 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
 
   if (!ownClub || !overview) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Transfermarkt</PanelTitle>
             <PanelDescription>Transferdaten werden geladen.</PanelDescription>
           </div>
-          <ShoppingCart size={18} className="text-[var(--club-color)]" aria-hidden />
+          <ShoppingCart size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
     );
@@ -107,7 +111,6 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="transfer" />
       {poachError ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
           Abwerbung nicht möglich: {getPoachReasonLabel(poachError)}
@@ -118,20 +121,41 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           Abwerbungsangebot wurde gesendet.
         </div>
       ) : null}
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Transfermarkt</PanelTitle>
             <PanelDescription>Verkaufe Spieler an den Pool und verwalte offene Manager-Angebote.</PanelDescription>
           </div>
-          <ShoppingCart size={18} className="text-[var(--club-color)]" aria-hidden />
+          <ShoppingCart size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
-        <div className="grid gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
           <Metric detail="aktueller Kontostand" icon={Banknote} label="Budget" value={formatMoney(overview.finance.money)} />
-          <Metric detail="Pool-Verkaufslimit" icon={UserMinus} label="Verkäufe" value={`${salesCount}/2`} />
-          <Metric detail="Manager-Transferlimit" icon={ArrowLeftRight} label="Manager-Abgänge" value={`${managerDeparturesCount}/${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
-          <Metric detail={transfersBlocked ? "Game-Changer-Sperre" : isOffseason ? "Transfers aktiv" : "nur Offseason"} icon={CalendarDays} label="Phase" value={snapshot.game.phase} />
+          <Metric detail="Verkäufe an den Pool" icon={UserMinus} label="Verkäufe" value={`${salesCount} von 2`} />
+          <Metric detail="an andere Manager" icon={ArrowLeftRight} label="Abgänge" value={`${managerDeparturesCount} von ${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
+          <Metric
+            detail={transfersBlocked ? "durch Game-Changer gesperrt" : isOffseason ? "Transfers möglich" : "Transfers nur in der Saisonpause"}
+            icon={CalendarDays}
+            label="Phase"
+            value={getPhaseLabel(snapshot.game.phase)}
+          />
         </div>
+        <nav aria-label="Bereiche im Transfermarkt" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+          {[
+            { href: "#pool", label: "Verkaufen" },
+            { href: "#incoming", label: `Angebote${(transferMarket?.incoming_offers.length ?? 0) > 0 ? ` (${transferMarket!.incoming_offers.length})` : ""}` },
+            { href: "#outgoing", label: `Deine Anfragen${(transferMarket?.outgoing_offers.length ?? 0) > 0 ? ` (${transferMarket!.outgoing_offers.length})` : ""}` },
+            { href: "#poaching", label: "Abwerben" },
+          ].map((item) => (
+            <a
+              className="inline-flex h-11 shrink-0 items-center rounded-lg border border-[var(--sc-line-strong)] px-3 text-sm font-semibold text-zinc-100 hover:bg-white/5"
+              href={item.href}
+              key={item.href}
+            >
+              {item.label}
+            </a>
+          ))}
+        </nav>
       </Panel>
 
       {transferMarket?.setup_error ? (
@@ -146,7 +170,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       ) : null}
 
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="pool">
+      <Panel id="pool">
         <PanelHeader>
           <div>
             <PanelTitle>Eigener Kader</PanelTitle>
@@ -156,7 +180,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                 : `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${MAX_SQUAD_SIZE - squadSize} Plätze frei`}
             </PanelDescription>
           </div>
-          <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Users size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Badge tone={isReleaseMode ? "amber" : saleCheck.ok ? "green" : "red"}>
@@ -203,29 +227,35 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
 
               return (
                 <div className="grid gap-3 rounded-lg border border-zinc-800 bg-zinc-900/55 p-3 sm:grid-cols-[132px_minmax(0,1fr)]" key={owned.id}>
-                  <PlayerCard disabled={owned.injured || isUnavailable} player={card} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
+                  <div className="hidden sm:block">
+                    <PlayerCard disabled={owned.injured || isUnavailable} player={card} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
+                  </div>
                   <div className="flex min-w-0 flex-col justify-between gap-3">
                     <div>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <p className="truncate text-base font-semibold text-zinc-50">{getClubPlayerDisplayName(owned)}</p>
+                          <p className="break-words text-base font-semibold text-zinc-50">{getClubPlayerDisplayName(owned)}</p>
                           <p className="mt-1 text-sm text-zinc-400">{positionLabel}</p>
                         </div>
                         <Badge tone={isUnavailable ? "amber" : owned.injured ? "red" : "green"}>
                           {isUnavailable ? "gesperrt (Saison)" : owned.injured ? "verletzt" : "fit"}
                         </Badge>
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-zinc-400 sm:grid-cols-3">
-                        <SmallInfo label="Stärke" value={`${formatStars(currentStars)} / ${formatStars(maxStars)}`} />
-                        <SmallInfo label="Zone" value={owned.current_zone} />
-                        <SmallInfo label="Kaufpreis" value={purchasePrice != null ? formatMoney(purchasePrice) : "—"} />
-                        <SmallInfo label="Transferwert" value={formatMoney(getCardTransferMoney(card.market))} />
-                        <SmallInfo
-                          label={squadOverCapacity ? "Entlassung" : "Scoutingwert"}
-                          value={squadOverCapacity ? formatMoney(0) : formatMoney(getCardScoutingMoney(card.market))}
-                        />
-                        <SmallInfo label="Pot. Gewinn" value={poolProfitLabel} valueClassName={poolProfitClassName} />
-                      </div>
+                      <dl className="sc-num mt-2 divide-y divide-white/5 text-sm">
+                        {[
+                          ["Stärke", `${formatStars(currentStars)} von max. ${formatStars(maxStars)} Sternen`, ""],
+                          ["Einsatz", owned.current_zone === "bench" ? "Bank" : (ZONE_LABEL[owned.current_zone] ?? owned.current_zone), ""],
+                          ["Kaufpreis", purchasePrice != null ? formatMoney(purchasePrice) : "—", ""],
+                          ["Transferwert", formatMoney(getCardTransferMoney(card.market)), ""],
+                          [squadOverCapacity ? "Erlös bei Entlassung" : "Erlös beim Verkauf", formatMoney(salePayout), "font-semibold text-zinc-50"],
+                          ["Gewinn ggü. Kaufpreis", poolProfitLabel, poolProfitClassName],
+                        ].map(([label, value, valueClass]) => (
+                          <div className="flex items-baseline justify-between gap-3 py-1" key={label}>
+                            <dt className="text-xs text-zinc-400">{label}</dt>
+                            <dd className={cn("text-right text-zinc-200", valueClass)}>{value}</dd>
+                          </div>
+                        ))}
+                      </dl>
                     </div>
                     <form action={sellClubPlayerAction}>
                       <input name="game_id" type="hidden" value={snapshot.game.id} />
@@ -234,7 +264,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                       <input name="return_view" type="hidden" value="transfer" />
                       <Button disabled={!saleCheck.ok} size="sm" type="submit" variant={isReleaseMode ? "secondary" : "outline"}>
                         <UserMinus size={14} aria-hidden />
-                        {isReleaseMode ? `Spieler entlassen (${formatMoney(salePayout)})` : "Spieler verkaufen"}
+                        {isReleaseMode ? `Entlassen · ${formatMoney(salePayout)}` : `Für ${formatMoney(salePayout)} verkaufen`}
                       </Button>
                     </form>
                   </div>
@@ -246,13 +276,13 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel className="border-zinc-800 bg-zinc-950/75" id="incoming">
+        <Panel className="bg-zinc-950/75" id="incoming">
           <PanelHeader>
             <div>
               <PanelTitle>Eingehende Angebote</PanelTitle>
               <PanelDescription>Akzeptiere oder lehne offene Anfragen anderer Manager ab.</PanelDescription>
             </div>
-            <Gavel size={18} className="text-[var(--club-color)]" aria-hidden />
+            <Gavel size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {!transferMarket || transferMarket.incoming_offers.length === 0 ? (
             <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -266,13 +296,13 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             </div>
           )}
         </Panel>
-        <Panel className="border-zinc-800 bg-zinc-950/75" id="outgoing">
+        <Panel className="bg-zinc-950/75" id="outgoing">
           <PanelHeader>
             <div>
               <PanelTitle>Ausgehende Anfragen</PanelTitle>
               <PanelDescription>Offene Angebote, die du zurückziehen kannst.</PanelDescription>
             </div>
-            <ShoppingCart size={18} className="text-[var(--club-color)]" aria-hidden />
+            <ShoppingCart size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {!transferMarket || transferMarket.outgoing_offers.length === 0 ? (
             <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -288,6 +318,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       </div>
 
+      <div className="scroll-mt-24" id="poaching" />
       {transferMarket?.poach_setup_error ? (
         <Panel className="border-amber-700 bg-amber-950/25">
           <PanelHeader>
@@ -300,15 +331,15 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       ) : (
         <>
-          <Panel className="border-zinc-800 bg-zinc-950/75" id="poaching">
+          <Panel className="bg-zinc-950/75" id="poaching-panel">
             <PanelHeader>
               <div>
                 <PanelTitle>Abwerbung unzufriedener Spieler</PanelTitle>
                 <PanelDescription>
-                  Nur in der Offseason. Dein Vereinsstatus ({ownPoachAttractiveness} Sterne) erlaubt Abwerbungen von Spielern, die beim Gegner über seinem Status liegen. Pro Saison nur ein Angebot pro anderem Verein.
+                  Nur in der Saisonpause. Dein Vereinsstatus ({ownPoachAttractiveness} Sterne) erlaubt Abwerbungen von Spielern, die beim Gegner über seinem Status liegen. Pro Saison nur ein Angebot pro anderem Verein.
                 </PanelDescription>
               </div>
-              <Target size={18} className="text-[var(--club-color)]" aria-hidden />
+              <Target size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
             {!poachingEnabled ? (
               <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -359,13 +390,13 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           </Panel>
 
           <div className="grid gap-4 xl:grid-cols-2">
-            <Panel className="border-zinc-800 bg-zinc-950/75" id="poach-incoming">
+            <Panel className="bg-zinc-950/75" id="poach-incoming">
               <PanelHeader>
                 <div>
                   <PanelTitle>Eingehende Abwerbungen</PanelTitle>
                   <PanelDescription>Ablehnung sperrt den Spieler für die kommende Saison auf der Bank.</PanelDescription>
                 </div>
-                <Gavel size={18} className="text-[var(--club-color)]" aria-hidden />
+                <Gavel size={18} className="text-[var(--club-text)]" aria-hidden />
               </PanelHeader>
               {!transferMarket || transferMarket.incoming_poach_requests.length === 0 ? (
                 <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -385,13 +416,13 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                 </div>
               )}
             </Panel>
-            <Panel className="border-zinc-800 bg-zinc-950/75" id="poach-outgoing">
+            <Panel className="bg-zinc-950/75" id="poach-outgoing">
               <PanelHeader>
                 <div>
                   <PanelTitle>Ausgehende Abwerbungen</PanelTitle>
                   <PanelDescription>Offene Anfragen an schwächer eingestufte Vereine. Pro Saison nur ein Zielspieler pro Gegner-Verein.</PanelDescription>
                 </div>
-                <Target size={18} className="text-[var(--club-color)]" aria-hidden />
+                <Target size={18} className="text-[var(--club-text)]" aria-hidden />
               </PanelHeader>
               {!transferMarket || transferMarket.outgoing_poach_requests.length === 0 ? (
                 <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
@@ -414,6 +445,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           </div>
         </>
       )}
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="transfer" />
     </div>
   );
 }

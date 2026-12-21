@@ -1,19 +1,12 @@
 "use client";
 
-import {
-  ClipboardList,
-  ListOrdered,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { ClipboardList, ListOrdered, Users } from "lucide-react";
 import { useState } from "react";
 import { makeDraftPickAction } from "@/app/games/actions/draft";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
-import { Metric } from "@/components/game/shared/metric";
 import { ClubBadge } from "@/components/game/club-badge";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import {
@@ -28,6 +21,7 @@ import type {
   LobbyClub,
   LobbySnapshot,
 } from "@/lib/lobby/types";
+import { DRAFT_SQUAD_SIZE } from "@/lib/game/rules";
 import { cn } from "@/lib/utils";
 import { getPositionLabel } from "@/types/player-card";
 
@@ -45,10 +39,12 @@ export function getDraftPlayerPositionLabel(player: DraftPlayerRow | undefined) 
 const POOL_POSITION_FILTERS = [
   { key: "all", label: "Alle" },
   { key: "GK", label: "TW" },
-  { key: "DEF", label: "DEF" },
-  { key: "MID", label: "MID" },
-  { key: "ATT", label: "ATT" },
+  { key: "DEF", label: "ABW" },
+  { key: "MID", label: "MF" },
+  { key: "ATT", label: "ANG" },
 ] as const;
+
+const POSITION_SHORT: Record<string, string> = { GK: "TW", DEF: "ABW", MID: "MF", ATT: "ANG", UTIL: "Allr." };
 type PoolPositionFilter = (typeof POOL_POSITION_FILTERS)[number]["key"];
 
 function playsPosition(player: DraftPlayerRow, position: PoolPositionFilter) {
@@ -66,16 +62,24 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
     return (
       <div className="space-y-4">
         <ViewGuidePanel roomCode={snapshot.game.room_code} view="draft" />
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+        <Panel>
           <PanelHeader>
             <div>
               <PanelTitle>Draft</PanelTitle>
-              <PanelDescription>Das Draftboard wird vorbereitet.</PanelDescription>
+              <PanelDescription>
+                {snapshot.game.phase === "lobby" || snapshot.game.phase === "draft"
+                  ? "Das Draftboard wird vorbereitet."
+                  : "Der Draft ist abgeschlossen."}
+              </PanelDescription>
             </div>
-            <ClipboardList size={18} className="text-[var(--club-color)]" aria-hidden />
+            <ClipboardList size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-300">
-            Starte das Spiel aus der Lobby heraus. Danach erzeugt der Server automatisch ein Board mit 16 Spielern.
+            {snapshot.game.phase === "lobby"
+              ? "Sobald die Spielleitung das Spiel startet, erscheint hier das Board mit 16 Spielern."
+              : snapshot.game.phase === "draft"
+                ? "Einen Moment, das Board wird geladen."
+                : "Deine gedrafteten Spieler findest du im Kader."}
           </div>
         </Panel>
       </div>
@@ -94,6 +98,20 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
     draft.picks.map((pick) => [pick.playerId, pick]),
   );
   const ownPicksThisRound = ownClub ? draft.picks.filter((pick) => pick.clubId === ownClub.id) : [];
+  const picksInRound = draft.pick_order_club_ids.length || snapshot.clubs.length;
+  const pickInRound = Math.min(draft.picks.length + 1, picksInRound);
+  // Own squad by position: earlier rounds (squad) plus picks of this round not yet in it.
+  const ownPositionCounts = createEmptyDraftOverviewPositionCounts();
+  const ownSquad = snapshot.club_overview?.squad ?? [];
+  const squadPlayerIds = new Set(ownSquad.map((entry) => entry.player.id));
+  for (const entry of ownSquad) ownPositionCounts[getDraftOverviewPositionKey(entry.player)] += 1;
+  for (const pick of ownPicksThisRound) {
+    const player = playerById.get(pick.playerId);
+    if (player && !squadPlayerIds.has(player.id)) ownPositionCounts[getDraftOverviewPositionKey(player)] += 1;
+  }
+  const hasSquadData = Boolean(snapshot.club_overview);
+  const draftComplete =
+    !currentTurnClub && snapshot.clubs.every((club) => (draft.squad_counts[club.id] ?? 0) >= DRAFT_SQUAD_SIZE);
 
   const clubPositionCounts: Record<string, ReturnType<typeof createEmptyDraftOverviewPositionCounts>> = {};
   for (const club of snapshot.clubs) {
@@ -110,54 +128,99 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="draft" />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="board">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Draft Board</PanelTitle>
-            <PanelDescription>
-              Runde {draft.round_index + 1} - Pick {Math.min(draft.current_pick_index + 1, 16)} von 16
-            </PanelDescription>
+      <section
+        aria-live="polite"
+        className={cn(
+          "rounded-2xl border p-4 sm:p-5",
+          isMyTurn ? "border-[var(--sc-lime)] bg-[var(--sc-lime)]/10" : "border-[var(--sc-line)] bg-[var(--sc-surface)]/90",
+        )}
+        id="board"
+      >
+        <div className="flex items-center gap-3">
+          {currentTurnClub ? (
+            <ClubBadge clubColor={currentTurnClub.club_color} clubName={currentTurnClub.club_name} size="md" />
+          ) : null}
+          <div className="min-w-0">
+            <p className={cn("text-xs font-bold uppercase tracking-wide", isMyTurn ? "text-[var(--sc-lime)]" : "text-[var(--sc-amber)]")}>
+              {isMyTurn ? "Du bist am Zug" : currentTurnClub ? "Warten" : draftComplete ? "Draft abgeschlossen" : "Runde beendet"}
+            </p>
+            <h2 className="text-xl font-bold text-zinc-50 sm:text-2xl">
+              {isMyTurn
+                ? "Wähle einen Spieler"
+                : currentTurnClub
+                  ? `${currentTurnClub.club_name} wählt gerade`
+                  : draftComplete
+                    ? "Alle Kader sind voll"
+                    : "Die nächste Runde wird vorbereitet"}
+            </h2>
           </div>
-          <Badge tone="green">{draft.picks.length}/16 Picks</Badge>
-        </PanelHeader>
-
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-          <Metric
-            detail={isMyTurn ? "Du kannst jetzt picken" : "wartet auf Manager"}
-            icon={ListOrdered}
-            label="Am Zug"
-            value={currentTurnClub?.club_name ?? "Draft abgeschlossen"}
-          />
-          <Metric detail="eigener Kader" icon={Users} label="Kader" value={`${ownSquadCount}/16`} />
-          <Metric
-            detail="Lobby-Einstellung"
-            icon={Sparkles}
-            label="Boardlimit"
-            value={`Max ${snapshot.game.settings.max_draft_stars} Sterne`}
-          />
-          <Metric detail="rotierende Reihenfolge" icon={ClipboardList} label="Runde" value={String(draft.round_index + 1)} />
         </div>
-      </Panel>
+        <dl className="sc-num mt-4 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-black/25 px-2 py-2">
+            <dt className="text-xs text-[var(--sc-muted)]">Runde</dt>
+            <dd className="text-base font-bold text-zinc-50 sm:text-lg">{draft.round_index + 1}</dd>
+          </div>
+          <div className="rounded-xl bg-black/25 px-2 py-2">
+            <dt className="text-xs text-[var(--sc-muted)]">Pick der Runde</dt>
+            <dd className="text-base font-bold text-zinc-50 sm:text-lg">
+              {pickInRound} von {picksInRound}
+            </dd>
+          </div>
+          <div className="rounded-xl bg-black/25 px-2 py-2">
+            <dt className="text-xs text-[var(--sc-muted)]">Dein Kader</dt>
+            <dd className="text-base font-bold text-zinc-50 sm:text-lg">
+              {ownSquadCount} von {DRAFT_SQUAD_SIZE}
+            </dd>
+          </div>
+        </dl>
+        <p className="mt-3 text-xs text-[var(--sc-muted)]">
+          Boardlimit: höchstens {snapshot.game.settings.max_draft_stars} Sterne je Spieler · Reihenfolge wechselt jede Runde.
+        </p>
+      </section>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_320px]">
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="pool">
+        <Panel id="pool">
           <PanelHeader>
             <div>
               <PanelTitle>Verfügbare Spieler</PanelTitle>
               <PanelDescription>
-                {isMyTurn ? "Wähle eine Karte für deinen Kader." : `Wartet auf ${currentTurnClub?.club_name ?? "den nächsten Pick"}.`}
+                {isMyTurn
+                  ? "Tippe bei einem Spieler auf „Draften“."
+                  : `Du kannst stöbern. Draften geht, sobald du am Zug bist.`}
               </PanelDescription>
             </div>
-            <ClipboardList size={18} className="text-[var(--club-color)]" aria-hidden />
+            <ClipboardList size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
-          {archetypesEnabled ? <ArchetypeMatchupGuide className="mb-4" /> : null}
+          {hasSquadData ? (
+            <div className="mb-3 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3">
+              <p className="text-xs font-semibold text-[var(--sc-muted)]">Dein Kader nach Position</p>
+              <div className="sc-num mt-2 grid grid-cols-5 gap-1.5 text-center text-sm">
+                {DRAFT_OVERVIEW_POSITIONS.map(({ key }) => (
+                  <div
+                    className={cn(
+                      "rounded-lg px-1 py-1.5",
+                      ownPositionCounts[key] === 0 && key !== "UTIL"
+                        ? "border border-[var(--sc-amber)]/70 bg-[var(--sc-amber)]/10"
+                        : "bg-zinc-900/70",
+                    )}
+                    key={key}
+                  >
+                    <p className="text-xs text-[var(--sc-muted)]">{POSITION_SHORT[key]}</p>
+                    <p className="font-bold text-zinc-50">{ownPositionCounts[key]}</p>
+                    {ownPositionCounts[key] === 0 && key !== "UTIL" ? (
+                      <p className="text-[10px] font-semibold text-[var(--sc-amber)]">fehlt</p>
+                    ) : null}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
           <div className="mb-3 flex flex-wrap items-center gap-2">
             {POOL_POSITION_FILTERS.map((filter) => (
               <button
                 aria-pressed={positionFilter === filter.key}
                 className={cn(
-                  "h-8 rounded-md border px-3 text-xs font-semibold transition",
+                  "h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold transition",
                   positionFilter === filter.key
                     ? "border-[var(--club-color)] bg-[var(--club-color)] text-white"
                     : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
@@ -169,12 +232,12 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                 {filter.label}
               </button>
             ))}
-            <label className="ml-auto flex items-center gap-2 text-xs text-zinc-400">
-              <input checked={hidePicked} onChange={(event) => setHidePicked(event.target.checked)} type="checkbox" />
+            <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-300 sm:ml-auto">
+              <input className="h-5 w-5" checked={hidePicked} onChange={(event) => setHidePicked(event.target.checked)} type="checkbox" />
               Vergebene ausblenden
             </label>
           </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(170px,1fr))] gap-3">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] sm:gap-3">
             {[...draft.board_players]
               .filter((player) => playsPosition(player, positionFilter) && !(hidePicked && pickByPlayerId.has(player.id)))
               // Free players first, strongest first.
@@ -194,7 +257,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
               return (
                 <div
                   className={cn(
-                    "relative rounded-lg border bg-zinc-900/45 p-2",
+                    "relative rounded-lg border bg-zinc-900/45 p-1 sm:p-2",
                     isOwnPick ? "border-[var(--club-color)]" : "border-zinc-800",
                     picked && !isOwnPick ? "opacity-55" : "",
                   )}
@@ -214,35 +277,41 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                       </span>
                     </div>
                   ) : null}
-                  <form action={makeDraftPickAction} className="mt-2">
-                    <input name="game_id" type="hidden" value={snapshot.game.id} />
-                    <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-                    <input name="club_id" type="hidden" value={ownClub?.id ?? ""} />
-                    <input name="player_id" type="hidden" value={player.id} />
-                    <Button className="w-full" disabled={!canPick} type="submit" variant={canPick ? "primary" : "outline"}>
-                      {picked
-                        ? isOwnPick
-                          ? "Dein Pick"
-                          : `→ ${pickerClub?.club_name ?? "Gedraftet"}`
-                        : canPick
-                          ? "Draften"
-                          : "Nicht am Zug"}
-                    </Button>
-                  </form>
+                  {canPick ? (
+                    <form action={makeDraftPickAction} className="mt-2">
+                      <input name="game_id" type="hidden" value={snapshot.game.id} />
+                      <input name="room_code" type="hidden" value={snapshot.game.room_code} />
+                      <input name="club_id" type="hidden" value={ownClub?.id ?? ""} />
+                      <input name="player_id" type="hidden" value={player.id} />
+                      <Button className="w-full" type="submit">
+                        Draften
+                      </Button>
+                    </form>
+                  ) : null}
                 </div>
               );
             })}
           </div>
+          {archetypesEnabled ? (
+            <details className="mt-4 rounded-xl border border-[var(--sc-line)] bg-black/20">
+              <summary className="flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold text-zinc-200">
+                Archetypen: wer schlägt wen?
+              </summary>
+              <div className="px-3 pb-3">
+                <ArchetypeMatchupGuide />
+              </div>
+            </details>
+          ) : null}
         </Panel>
 
         <div className="space-y-4">
-          <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+          <Panel>
             <PanelHeader>
               <div>
                 <PanelTitle>Kaderstand</PanelTitle>
-                <PanelDescription>Picks pro Position je Club</PanelDescription>
+                <PanelDescription>Picks dieser Runde je Club und Position</PanelDescription>
               </div>
-              <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+              <Users size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
             <div className="space-y-2">
               {snapshot.clubs.map((club) => {
@@ -259,7 +328,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-zinc-200 truncate">{club.club_name}</p>
-                      <span className="shrink-0 text-xs text-zinc-500">{total} Picks</span>
+                      <span className="shrink-0 text-xs text-zinc-400">{total} im Kader</span>
                     </div>
                     <div className="mt-2 grid grid-cols-5 gap-1 text-center text-xs">
                       {DRAFT_OVERVIEW_POSITIONS.map(({ key, label }) => (
@@ -270,7 +339,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                           )}
                           key={key}
                         >
-                          <p className={cn("font-medium", key === "UTIL" ? "text-violet-300" : "text-zinc-400")}>{label}</p>
+                          <p className={cn("font-medium", key === "UTIL" ? "text-violet-300" : "text-zinc-400")}>{POSITION_SHORT[key] ?? label}</p>
                           <p
                             className={cn(
                               "font-bold",
@@ -292,13 +361,13 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
             </div>
           </Panel>
 
-          <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+          <Panel>
             <PanelHeader>
               <div>
                 <PanelTitle>Deine Picks</PanelTitle>
                 <PanelDescription>Runde {draft.round_index + 1}</PanelDescription>
               </div>
-              <ClipboardList size={18} className="text-[var(--club-color)]" aria-hidden />
+              <ClipboardList size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
             <div className="space-y-2">
               {ownPicksThisRound.length === 0 ? (
@@ -325,13 +394,13 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
             </div>
           </Panel>
 
-          <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="history">
+          <Panel id="history">
             <PanelHeader>
               <div>
                 <PanelTitle>Pick-Historie</PanelTitle>
                 <PanelDescription>Aktuelle Runde, neueste Picks zuerst.</PanelDescription>
               </div>
-              <ListOrdered size={18} className="text-[var(--club-color)]" aria-hidden />
+              <ListOrdered size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
             <div className="max-h-[560px] space-y-2 overflow-auto pr-1">
               {draft.picks.length === 0 ? (
@@ -379,6 +448,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
           </Panel>
         </div>
       </div>
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="draft" />
     </div>
   );
 }

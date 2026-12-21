@@ -50,7 +50,7 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
             <BooleanSettingToggle
               defaultEnabled={defaultSettings.continental_cup_enabled ?? true}
               description="Nach geraden Saisons ab Saison 2 ein K.o.-Turnier."
-              disabledDescription="Aus: nach Saisonende direkt in die nächste Off-Season."
+              disabledDescription="Aus: nach Saisonende direkt in die nächste Saisonpause."
               label="Continental Cup"
               name="continental_cup_enabled"
             />

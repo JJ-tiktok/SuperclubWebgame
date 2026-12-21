@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 
 export function PrestigeEarningGuide({ compact = false }: { compact?: boolean }) {
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+    <Panel>
       <PanelHeader>
         <div>
           <PanelTitle>So sammelst du Prestige</PanelTitle>
@@ -17,7 +17,7 @@ export function PrestigeEarningGuide({ compact = false }: { compact?: boolean })
               : "Alle Wege zu Prestigepunkten — Saisonboni, Continental Cup, Sponsoring, Infrastruktur und Philosophien."}
           </PanelDescription>
         </div>
-        <Info size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Info size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       <div className="space-y-2">

@@ -111,7 +111,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
   return (
     <div className="space-y-4">
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="table" />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="positions">
+      <Panel id="positions">
         <PanelHeader>
           <div>
             <PanelTitle>Superclub-Positionsboard</PanelTitle>
@@ -121,7 +121,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                 : "Noch keine laufende Saison. Positionen basieren auf den aktuellen Kadernsternen."}
             </PanelDescription>
           </div>
-          <Trophy size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Trophy size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
 
         <div className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
@@ -183,7 +183,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                               className={cn(
                                 "text-[10px] font-bold leading-none",
                                 ownIsHere
-                                  ? "text-[var(--club-color)]"
+                                  ? "text-[var(--club-text)]"
                                   : hasClub
                                     ? zone.occupiedText
                                     : zone.emptyText,
@@ -195,7 +195,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                               <span
                                 className={cn(
                                   "mt-0.5 block w-full truncate px-0.5 text-[7px] font-medium leading-none",
-                                  ownIsHere ? "text-[var(--club-color)]" : "text-zinc-400",
+                                  ownIsHere ? "text-[var(--club-text)]" : "text-zinc-400",
                                 )}
                               >
                                 {clubsHere.map((e) => (e.club_name.length > 5 ? `${e.club_name.substring(0, 4)}…` : e.club_name)).join("/")}
@@ -243,12 +243,12 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                   >
                     <ClubBadge className="rounded-full" clubColor={e.club_color} clubName={e.club_name} size="sm" />
                     <div className="min-w-0 flex-1">
-                      <p className={cn("truncate text-xs font-semibold", isOwn ? "text-[var(--club-color)]" : "text-zinc-200")}>
+                      <p className={cn("truncate text-xs font-semibold", isOwn ? "text-[var(--club-text)]" : "text-zinc-200")}>
                         {e.club_name}
                       </p>
                       <p className={cn("text-[10px]", zone.headerText)}>{zone.label}</p>
                     </div>
-                    <span className={cn("shrink-0 text-sm font-black tabular-nums", isOwn ? "text-[var(--club-color)]" : "text-zinc-200")}>
+                    <span className={cn("shrink-0 text-sm font-black tabular-nums", isOwn ? "text-[var(--club-text)]" : "text-zinc-200")}>
                       {e.season_score}
                     </span>
                   </div>
@@ -260,78 +260,101 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
 
       {hasActiveSeason ? (
         <>
-          <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="managers">
+          <Panel id="managers">
             <PanelHeader>
               <div>
                 <PanelTitle>Managerwertung</PanelTitle>
                 <PanelDescription>
-                  Rangliste nach Siegpunkten (nur Manager-Spiele). Status und Attraktivität aus Kadersterne + Siegpunkte.
+                  Zählt nur Spiele zwischen Managern. Daraus ergeben sich Status und Attraktivität deines Vereins.
                 </PanelDescription>
               </div>
-              <Crown size={18} className="text-[var(--club-color)]" aria-hidden />
+              <Crown size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-sm">
-                <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-500">
+            <p className="mb-2 text-xs text-[var(--sc-muted)] sm:hidden">Seitlich wischen für weitere Spalten.</p>
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table className="sc-num w-full min-w-[560px] text-left text-sm [&_td]:whitespace-nowrap">
+                <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
                   <tr>
-                    <th className="py-2 pr-3">#</th>
-                    <th className="py-2 pr-3">Club</th>
-                    <th className="py-2 pr-3">Kader</th>
-                    <th className="py-2 pr-3">Siegpunkte</th>
-                    <th className="py-2 pr-3">Stufen-Score</th>
-                    <th className="py-2 pr-3">Status</th>
-                    <th className="py-2 pr-3">Attraktivität</th>
+                    <th className="sticky left-0 z-10 bg-[var(--sc-surface)] py-2 pr-2" scope="col">
+                      <span className="sr-only">Rang und </span>Club
+                    </th>
+                    <th className="py-2 pr-3" scope="col">Stufen-Score</th>
+                    <th className="py-2 pr-3" scope="col">Siegpunkte</th>
+                    <th className="py-2 pr-3" scope="col">Kader</th>
+                    <th className="py-2 pr-3" scope="col">Status</th>
+                    <th className="py-2 pr-3" scope="col">Attraktivität</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-900">
-                  {season!.manager_standings.map((standing) => (
-                    <tr className="text-zinc-300" key={standing.club_id}>
-                      <td className="py-3 pr-3 font-semibold text-zinc-50">{standing.rank}</td>
-                      <td className="py-3 pr-3 font-semibold text-zinc-50">{standing.club_name}</td>
-                      <td className="py-3 pr-3">{formatStars(standing.squad_stars)}</td>
-                      <td className="py-3 pr-3">{standing.season_match_points}</td>
-                      <td className="py-3 pr-3 text-base font-bold text-zinc-50">{standing.stage_score}</td>
-                      <td className="py-3 pr-3">
-                        <Badge tone="blue">{getClubStatusLabel(standing.status)}</Badge>
-                      </td>
-                      <td className="py-3 pr-3">{standing.attractiveness_stars} Sterne</td>
-                    </tr>
-                  ))}
+                <tbody className="divide-y divide-zinc-800/70">
+                  {season!.manager_standings.map((standing) => {
+                    const isOwn = standing.club_id === ownClub?.id;
+                    return (
+                      <tr className={cn("text-zinc-300", isOwn && "bg-white/5")} key={standing.club_id}>
+                        <th className={cn("sticky left-0 z-10 py-3 pr-2 text-left font-semibold text-zinc-50", isOwn ? "bg-[#1d302a]" : "bg-[var(--sc-surface)]")} scope="row">
+                          <span className="mr-2 inline-block w-5 text-zinc-400">{standing.rank}</span>
+                          {standing.club_name}
+                          {isOwn ? <span className="ml-2 rounded bg-[var(--sc-lime)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-lime-ink)]">Du</span> : null}
+                        </th>
+                        <td className="py-3 pr-3 text-base font-bold text-zinc-50">{standing.stage_score}</td>
+                        <td className="py-3 pr-3">{standing.season_match_points}</td>
+                        <td className="py-3 pr-3">{formatStars(standing.squad_stars)} Sterne</td>
+                        <td className="py-3 pr-3">
+                          <Badge tone="blue">{getClubStatusLabel(standing.status)}</Badge>
+                        </td>
+                        <td className="py-3 pr-3">{standing.attractiveness_stars} Sterne</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           </Panel>
 
-          <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="league">
+          <Panel id="league">
             <PanelHeader>
               <div>
                 <PanelTitle>Liga-Tabelle</PanelTitle>
-                <PanelDescription>Kosmetische Saisonansicht mit Human- und CPU-Teams.</PanelDescription>
+                <PanelDescription>Alle Spiele der Saison, auch die gegen CPU-Teams.</PanelDescription>
               </div>
-              <Trophy size={18} className="text-[var(--club-color)]" aria-hidden />
+              <Trophy size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] text-left text-sm">
-                <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-500">
+            <p className="mb-2 text-xs text-[var(--sc-muted)] sm:hidden">Seitlich wischen für weitere Spalten.</p>
+            <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+              <table className="sc-num w-full min-w-[600px] text-left text-sm [&_td]:whitespace-nowrap">
+                <thead className="border-b border-zinc-800 text-xs uppercase text-zinc-400">
                   <tr>
-                    <th className="py-2 pr-3">#</th>
-                    <th className="py-2 pr-3">Team</th>
-                    <th className="py-2 pr-3">Typ</th>
-                    <th className="py-2 pr-3">Sp</th>
-                    <th className="py-2 pr-3">S</th>
-                    <th className="py-2 pr-3">U</th>
-                    <th className="py-2 pr-3">N</th>
-                    <th className="py-2 pr-3">Drittel</th>
-                    <th className="py-2 pr-3">Pkt</th>
+                    <th className="sticky left-0 z-10 bg-[var(--sc-surface)] py-2 pr-2" scope="col">
+                      <span className="sr-only">Rang und </span>Team
+                    </th>
+                    <th className="py-2 pr-3" scope="col"><abbr title="Punkte">Pkt</abbr></th>
+                    <th className="py-2 pr-3" scope="col"><abbr title="Spiele">Sp</abbr></th>
+                    <th className="py-2 pr-3" scope="col"><abbr title="Siege">S</abbr></th>
+                    <th className="py-2 pr-3" scope="col"><abbr title="Unentschieden">U</abbr></th>
+                    <th className="py-2 pr-3" scope="col"><abbr title="Niederlagen">N</abbr></th>
+                    <th className="py-2 pr-3" scope="col">Drittel</th>
+                    <th className="py-2 pr-3" scope="col">Typ</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-zinc-900">
+                <tbody className="divide-y divide-zinc-800/70">
                   {season!.standings.map((standing) => {
                     const thirdDiff = standing.third_points_for - standing.third_points_against;
+                    const isOwn = Boolean(ownClub && standing.participant.club_id === ownClub.id);
                     return (
-                      <tr className="text-zinc-300" key={standing.participant_id}>
-                        <td className="py-3 pr-3 font-semibold text-zinc-50">{standing.rank}</td>
-                        <td className="py-3 pr-3 font-semibold text-zinc-50">{standing.participant.display_name}</td>
+                      <tr className={cn("text-zinc-300", isOwn && "bg-white/5")} key={standing.participant_id}>
+                        <th className={cn("sticky left-0 z-10 max-w-[11rem] py-3 pr-2 text-left font-semibold text-zinc-50", isOwn ? "bg-[#1d302a]" : "bg-[var(--sc-surface)]")} scope="row">
+                          <span className="mr-2 inline-block w-5 text-zinc-400">{standing.rank}</span>
+                          {standing.participant.display_name}
+                          {isOwn ? <span className="ml-2 rounded bg-[var(--sc-lime)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-lime-ink)]">Du</span> : null}
+                        </th>
+                        <td className="py-3 pr-3 text-base font-bold text-zinc-50">{standing.match_points}</td>
+                        <td className="py-3 pr-3">{standing.played}</td>
+                        <td className="py-3 pr-3">{standing.wins}</td>
+                        <td className="py-3 pr-3">{standing.draws}</td>
+                        <td className="py-3 pr-3">{standing.losses}</td>
+                        <td className="py-3 pr-3 whitespace-nowrap">
+                          {formatStars(standing.third_points_for)}:{formatStars(standing.third_points_against)} ({thirdDiff >= 0 ? "+" : ""}
+                          {formatStars(thirdDiff)})
+                        </td>
                         <td className="py-3 pr-3">
                           <div className="flex flex-wrap items-center gap-1">
                             <Badge tone={standing.participant.kind === "cpu" ? "blue" : "green"}>{standing.participant.kind === "cpu" ? "CPU" : "Manager"}</Badge>
@@ -340,15 +363,6 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                             ) : null}
                           </div>
                         </td>
-                        <td className="py-3 pr-3">{standing.played}</td>
-                        <td className="py-3 pr-3">{standing.wins}</td>
-                        <td className="py-3 pr-3">{standing.draws}</td>
-                        <td className="py-3 pr-3">{standing.losses}</td>
-                        <td className="py-3 pr-3">
-                          {formatStars(standing.third_points_for)}:{formatStars(standing.third_points_against)} ({thirdDiff >= 0 ? "+" : ""}
-                          {formatStars(thirdDiff)})
-                        </td>
-                        <td className="py-3 pr-3 text-base font-bold text-zinc-50">{standing.match_points}</td>
                       </tr>
                     );
                   })}
@@ -364,7 +378,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
               <PanelTitle>Tabelle</PanelTitle>
               <PanelDescription>{season?.setup_error ?? "Managerwertung und Liga-Tabelle entstehen beim Start der Prematch-Phase."}</PanelDescription>
             </div>
-            <Trophy size={18} className={season?.setup_error ? "text-amber-200" : "text-[var(--club-color)]"} aria-hidden />
+            <Trophy size={18} className={season?.setup_error ? "text-amber-200" : "text-[var(--club-text)]"} aria-hidden />
           </PanelHeader>
         </Panel>
       )}

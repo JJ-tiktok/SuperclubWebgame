@@ -262,7 +262,7 @@ function OverviewTab({ demo, selectedClub }: { demo: DemoGame; selectedClub: Clu
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-4">
-        <Metric icon={Banknote} label="Aktuelles Budget" value={money(selectedClub.money)} detail={`Offseason netto ${money(finance.net)}`} />
+        <Metric icon={Banknote} label="Aktuelles Budget" value={money(selectedClub.money)} detail={`Saisonpause netto ${money(finance.net)}`} />
         <Metric icon={Sparkles} label="Stärkelevel" value={`${squadStars} Sterne`} detail="gesamter Kader" />
         <Metric icon={Crown} label="Positionierung" value={`#${selectedClub.seasonRank}`} detail={clubStatusLabels[selectedClub.status]} />
         <Metric icon={Shuffle} label="Am Zug" value={turnClub?.name ?? "-"} detail={currentPick ? `Draft Pick ${currentPick}` : "wartet"} />

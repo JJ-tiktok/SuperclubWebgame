@@ -755,8 +755,48 @@ export type ContinentalTournamentSnapshot = {
   setup_error?: string;
 };
 
+/** One own fixture, reduced to what task hints need. */
+export type OwnFixtureDigestEntry = {
+  id: string;
+  matchday: number;
+  side: "home" | "away";
+  opponent_name: string;
+  opponent_kind: "human" | "cpu";
+  opponent_club_id: string | null;
+  own_locked: boolean;
+  opponent_locked: boolean;
+  status: string;
+  match_state: "scheduled" | "in_progress" | "completed";
+  current_third: number;
+  own_ready: boolean;
+  opponent_ready: boolean;
+  own_score: number | null;
+  opponent_score: number | null;
+  own_third_points: number | null;
+  opponent_third_points: number | null;
+};
+
+/**
+ * Small, always loaded season summary for the current manager (every view while
+ * the season runs), so task hints do not depend on which view loaded fixtures.
+ */
+export type OwnFixtureDigest = {
+  season_number: number;
+  schedule_ready: boolean;
+  /** Lowest matchday that still has an unfinished fixture (any clubs). */
+  current_matchday: number | null;
+  /** Unfinished fixtures in the whole season, all clubs. */
+  open_fixtures: number;
+  /** Own next unfinished fixture. */
+  next: OwnFixtureDigestEntry | null;
+  /** Own most recent finished fixture. */
+  last: OwnFixtureDigestEntry | null;
+};
+
 export type LobbySnapshot = {
   game: LobbyGame;
+  /** Set while the season runs (season, prematch, match); see OwnFixtureDigest. */
+  own_fixture?: OwnFixtureDigest | null;
   clubs: LobbyClub[];
   members: LobbyMember[];
   draft: DraftRoundSnapshot | null;

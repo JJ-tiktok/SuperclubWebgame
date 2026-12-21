@@ -40,7 +40,7 @@ describe("Sponsoring sign rules", () => {
     });
     assert.equal(result.ok, false);
     if (!result.ok) {
-      assert.match(result.reason, /Off-Season/);
+      assert.match(result.reason, /Saisonpause/);
     }
   });
 

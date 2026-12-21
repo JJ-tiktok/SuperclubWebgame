@@ -31,7 +31,7 @@ function compareClubGameChangersByCreatedAt(a: ClubGameChangerSnapshot, b: ClubG
   return aTime - bTime;
 }
 
-/** Comeback-Bonus / Off-Season-Kartenauswahl vor anderen pending Choices. */
+/** Comeback-Bonus / Saisonpause-Kartenauswahl vor anderen pending Choices. */
 export function sortPendingGameChangerChoices(rows: ClubGameChangerSnapshot[]): ClubGameChangerSnapshot[] {
   return rows.slice().sort((a, b) => {
     const aOffseason = isOffseasonCardChoicePayload(a.choice_payload) ? 0 : 1;

@@ -70,7 +70,7 @@ export function DevAdminMenu({
   }
 
   return (
-    <Panel className="border-violet-900/60 bg-zinc-950/85">
+    <Panel className="border-violet-900/60">
       <PanelHeader>
         <div>
           <PanelTitle className="flex items-center gap-2 text-violet-100">

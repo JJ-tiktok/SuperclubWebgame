@@ -110,7 +110,7 @@ function BracketTeamRow({
         compact ? "text-[11px]" : "text-[10px]",
         isWinner && "text-emerald-400",
         !isWinner && score != null && "opacity-50",
-        isOwn && !isWinner && score == null && "text-[var(--club-color)]",
+        isOwn && !isWinner && score == null && "text-[var(--club-text)]",
       )}
     >
       <span className="min-w-0 truncate" title={tierLabel ? `${name} (${tierLabel})` : name}>
@@ -376,7 +376,7 @@ export function ContinentalBracket({
   const ownClubId = ownClub?.id;
 
   return (
-    <Panel className="border-zinc-800 bg-zinc-950/70" id="bracket">
+    <Panel className="bg-zinc-950/70" id="bracket">
       <PanelHeader>
         <div>
           <PanelTitle>Turnierbaum</PanelTitle>
@@ -384,7 +384,7 @@ export function ContinentalBracket({
             Kompakte Rundenansicht auf Mobilgeräten, voller symmetrischer Baum auf Desktop
           </PanelDescription>
         </div>
-        <Trophy size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Trophy size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       <MobileRoundBracket continental={continental} ownClubId={ownClubId} />

@@ -18,14 +18,14 @@ export function Metric({
   value: string;
 }) {
   return (
-    <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium uppercase text-zinc-500">{label}</p>
-          <p className="mt-2 text-xl font-semibold text-zinc-50">{value}</p>
-          <p className="mt-1 text-xs text-zinc-500">{detail}</p>
+    <div className="min-w-0 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3 sm:p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sc-muted)]">{label}</p>
+          <p className="sc-num mt-1 break-words text-lg font-bold text-zinc-50 sm:mt-2 sm:text-xl">{value}</p>
+          <p className="mt-0.5 text-xs text-[var(--sc-muted)] sm:mt-1">{detail}</p>
         </div>
-        <Icon size={16} className="text-[var(--club-color)]" aria-hidden />
+        <Icon size={16} className="hidden shrink-0 text-[var(--club-text)] sm:block" aria-hidden />
       </div>
     </div>
   );
@@ -44,9 +44,9 @@ export function SmallInfo({
   valueClassName?: string;
 }) {
   return (
-    <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-2">
-      <p className="font-medium uppercase text-zinc-500">{label}</p>
-      <p className={cn("mt-1 truncate text-zinc-200", valueClassName)}>{value}</p>
+    <div className="min-w-0 rounded-lg border border-[var(--sc-line)] bg-black/20 p-2">
+      <p className="text-xs font-medium uppercase text-[var(--sc-muted)]">{label}</p>
+      <p className={cn("sc-num mt-1 break-words text-sm text-zinc-100", valueClassName)}>{value}</p>
     </div>
   );
 }

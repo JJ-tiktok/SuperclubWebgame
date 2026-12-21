@@ -101,17 +101,17 @@ export function getPhaseLabel(phase: LobbyPhase): string {
   const labels: Record<LobbyPhase, string> = {
     lobby: "Lobby",
     draft: "Draft",
-    off_season: "Off-Season",
+    off_season: "Saisonpause",
     deadline_day: "Deadline Day",
     season: "Saison",
     season_end: "Saisonabschluss",
     champions_league: "Continental Cup",
     completed: "Abgeschlossen",
     // Legacy fallbacks
-    offseason_finance: "Off-Season",
-    offseason_training: "Off-Season",
-    offseason_scouting: "Off-Season",
-    offseason_investments: "Off-Season",
+    offseason_finance: "Saisonpause",
+    offseason_training: "Saisonpause",
+    offseason_scouting: "Saisonpause",
+    offseason_investments: "Saisonpause",
     prematch: "Saison",
     match: "Saison",
   };

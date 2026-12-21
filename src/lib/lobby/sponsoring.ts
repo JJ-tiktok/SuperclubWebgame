@@ -169,7 +169,7 @@ export type CanSignSponsorDealResult =
 
 export function canSignSponsorDeal(input: CanSignSponsorDealInput): CanSignSponsorDealResult {
   if (!isSponsorSigningPhase(input.phase)) {
-    return { ok: false, reason: "Nur in der Off-Season abschliessbar" };
+    return { ok: false, reason: "Nur in der Saisonpause abschließbar" };
   }
   if (getActiveSponsorContract(input.contracts)) {
     return { ok: false, reason: "Bereits ein aktiver Sponsorenvertrag" };
@@ -220,7 +220,7 @@ export function describeSponsorProgress(contract: SponsorContractSnapshot): stri
     case "min_budget_after_offseason":
       return p.offseason_budget_ok
         ? "Budget-Ziel erreicht"
-        : `Budget nach Off-Season: ${formatMoneyShort(p.offseason_budget ?? 0)} / ${formatMoneyShort(Number(cfg.min ?? 0))}`;
+        : `Budget nach Saisonpause: ${formatMoneyShort(p.offseason_budget ?? 0)} / ${formatMoneyShort(Number(cfg.min ?? 0))}`;
     case "min_end_budget":
       return `Saisonende-Budget: ${formatMoneyShort(p.end_budget ?? 0)} (Ziel ${formatMoneyShort(Number(cfg.min ?? 0))})`;
     case "consecutive_win_balance":

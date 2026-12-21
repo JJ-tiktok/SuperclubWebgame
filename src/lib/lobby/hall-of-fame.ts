@@ -17,7 +17,7 @@ const CATEGORY_LABELS: Record<HallOfFameCategoryId, string> = {
   tenure: "Vereinslegenden",
   training: "Trainingshelden",
   development: "Größte Entwicklung",
-  skill_max: "Vollendete Karriere",
+  skill_max: "Volles Potenzial erreicht",
 };
 
 export type HallOfFameTrainingTransaction = {
@@ -35,7 +35,8 @@ export type HallOfFameClubSquad = {
 type RankedCandidate = Omit<HallOfFameEntry, "rank">;
 
 function formatStars(value: number): string {
-  return `${Math.trunc(value)} Sterne`;
+  const stars = Math.trunc(value);
+  return `${stars} ${stars === 1 ? "Stern" : "Sterne"}`;
 }
 
 function normalizeStarsAtAcquisition(player: ClubPlayerSnapshot): number {
@@ -158,7 +159,7 @@ function buildTenureCandidates(clubSquads: HallOfFameClubSquad[]): RankedCandida
         player,
         club,
         seasons,
-        `${seasons} Saison${seasons === 1 ? "" : "en"}`,
+        `${seasons} ${seasons === 1 ? "Saison" : "Saisons"} im Verein`,
       );
     }),
   );
@@ -206,7 +207,7 @@ function buildSkillMaxCandidates(clubSquads: HallOfFameClubSquad[]): RankedCandi
       .filter(hasReachedSkillMax)
       .map((player) => {
         const skillMax = getPlayerSkillMax(player);
-        return buildEntry(player, club, skillMax, `${formatStars(skillMax)} erreicht`);
+        return buildEntry(player, club, skillMax, `Höchstwert ${formatStars(skillMax)} erreicht`);
       }),
   );
 }

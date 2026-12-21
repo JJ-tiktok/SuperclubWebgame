@@ -174,7 +174,7 @@ export function getPoachReasonLabel(reason: string) {
     empty_offer: "Gebot leer",
     insufficient_money: "Zu wenig Geld",
     invalid_target: "Ungültiges Ziel",
-    not_offseason: "Nur Offseason",
+    not_offseason: "Nur in der Saisonpause",
     not_open: "Anfrage nicht offen",
     not_poachable: "Spieler nicht abwerbbar",
     pair_request_exists: "Pro Saison nur ein Abwerbungsangebot pro Verein",

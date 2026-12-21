@@ -100,7 +100,7 @@ export const SPONSOR_DEALS: SponsorDealDefinition[] = [
     id: "dorfsparkasse_kreditprogramm",
     prestige_tier: "newly_promoted",
     display_name: "Dorfsparkasse Kreditprogramm",
-    task_description: "Spare nach Ablauf der Off-Season mindestens 40 Mio Budget",
+    task_description: "Spare nach Ablauf der Saisonpause mindestens 40 Mio Budget",
     flavor_text: "Die lokale Sparkasse ist beeindruckt von eurem Finanzwesen. Konkret: Die Oma eures linken Verteidigers zählt nach dem Spiel die Einnahmen.",
     objective_type: "min_budget_after_offseason",
     objective_config: { min: 40_000_000 },

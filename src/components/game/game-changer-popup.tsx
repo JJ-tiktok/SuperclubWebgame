@@ -11,12 +11,16 @@ import {
   formatNewsDate,
   getCategoryStyle,
   getLastSeenAt,
+  humanizeNewsDetail,
   isNewsShownInSession,
   markNewsIdsShown,
   parseGameChangerHeadline,
   resolveClubName,
   setLastSeenAt,
 } from "@/lib/game/game-changer-ui";
+
+/** Asks the news dock at the bottom to open. */
+export const OPEN_NEWS_EVENT = "superclub:open-news";
 
 const CATEGORY_ICONS = {
   good_news: Sparkles,
@@ -26,6 +30,7 @@ const CATEGORY_ICONS = {
 } as const;
 
 export function GameChangerPopup({
+  suspended = false,
   news,
   ownClubId,
   gameId,
@@ -39,6 +44,8 @@ export function GameChangerPopup({
   roomCode: string;
   clubs: LobbyClub[];
   pendingEffects: ClubPendingEffectSnapshot[];
+  /** A decision dialog is showing; reports wait until it is closed. */
+  suspended?: boolean;
 }) {
   const router = useRouter();
   const [queue, setQueue] = useState<MatchNewsSnapshot[]>([]);
@@ -63,12 +70,11 @@ export function GameChangerPopup({
         newItems.map((item) => item.id),
       );
       newItems.forEach((item) => queuedIds.current.add(item.id));
-      setQueue((prev) => [...prev, ...newItems].slice(0, 10));
+      setQueue((prev) => [...prev, ...newItems]);
     }
   }, [news, ownClubId, gameId]);
 
   const current = queue[0];
-  const queueIndex = queue.length > 0 ? 1 : 0;
   const queueTotal = queue.length;
 
   const dismiss = useCallback(() => {
@@ -103,21 +109,36 @@ export function GameChangerPopup({
     if (!current) return;
 
     function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" || event.key === "Enter") {
-        dismiss();
+      if (event.key === "Escape") {
+        if (queueTotal > 1) dismissAll();
+        else dismiss();
       }
     }
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [current, dismiss]);
+  }, [current, dismiss, dismissAll, queueTotal]);
 
   function goToActiveEffects() {
     dismiss();
     router.push(`/games/${roomCode}?view=grounds#game-changer`);
   }
 
-  if (!current) return null;
+  if (!current || suspended) return null;
+
+  if (queueTotal > 1) {
+    return (
+      <EventSummaryDialog
+        clubs={clubs}
+        items={queue}
+        onOpenNews={() => {
+          dismissAll();
+          window.dispatchEvent(new CustomEvent(OPEN_NEWS_EVENT));
+        }}
+        onReadAll={dismissAll}
+      />
+    );
+  }
 
   const style = getCategoryStyle(current.category);
   const Icon = CATEGORY_ICONS[current.category as keyof typeof CATEGORY_ICONS] ?? Sparkles;
@@ -126,51 +147,46 @@ export function GameChangerPopup({
   const linkedEffect = findPendingEffectForNews(current, pendingEffects);
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/60" onClick={dismiss} aria-hidden />
       <div
-        className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}
-        role="dialog"
-        aria-labelledby="gc-modal-title"
         aria-describedby="gc-modal-detail"
+        aria-labelledby="gc-modal-title"
+        aria-modal="true"
+        className={`relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border-2 shadow-2xl ${style.bg} ${style.border}`}
+        role="dialog"
       >
-        {queueTotal > 1 ? (
-          <p className="mb-3 text-center text-xs font-medium text-zinc-400">
-            Ereignis {queueIndex} von {queueTotal}
-          </p>
-        ) : null}
+        <div className="overflow-y-auto p-4 sm:p-6">
+          <div className="flex items-start gap-3">
+            <div className={`rounded-lg border p-2 ${style.border} bg-black/20`}>
+              <Icon className={`h-7 w-7 ${style.accent}`} aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{style.label}</p>
+              {clubName ? <p className="mt-0.5 text-xs text-zinc-400">{clubName}</p> : null}
+              <h2 id="gc-modal-title" className="mt-1 text-lg font-bold text-zinc-50">
+                {cardTitle}
+              </h2>
+              <p className="mt-0.5 text-xs text-zinc-400">{formatNewsDate(current.created_at)}</p>
+            </div>
+          </div>
 
-        <div className="flex items-start gap-3">
-          <div className={`rounded-lg border p-2 ${style.border} bg-black/20`}>
-            <Icon className={`h-7 w-7 ${style.accent}`} aria-hidden />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>{style.label}</p>
-            {clubName ? (
-              <p className="mt-0.5 text-xs text-zinc-400">{clubName}</p>
-            ) : null}
-            <p id="gc-modal-title" className="mt-1 text-lg font-bold text-zinc-50">
-              {cardTitle}
+          {current.detail ? (
+            <p id="gc-modal-detail" className="mt-4 whitespace-pre-line text-sm leading-relaxed text-zinc-200">
+              {humanizeNewsDetail(current.detail)}
             </p>
-            <p className="mt-0.5 text-xs text-zinc-500">{formatNewsDate(current.created_at)}</p>
-          </div>
+          ) : null}
+
+          {linkedEffect ? (
+            <div className="mt-4 rounded-md border border-amber-700/50 bg-amber-950/40 p-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">Aktiver Effekt</p>
+              <p className="mt-1 text-sm text-zinc-200">{describePendingEffect(linkedEffect)}</p>
+            </div>
+          ) : null}
         </div>
 
-        {current.detail ? (
-          <p id="gc-modal-detail" className="mt-4 whitespace-pre-line text-sm leading-relaxed text-zinc-300">
-            {current.detail}
-          </p>
-        ) : null}
-
-        {linkedEffect ? (
-          <div className="mt-4 rounded-md border border-amber-700/50 bg-amber-950/40 p-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-200">Aktiver Effekt</p>
-            <p className="mt-1 text-sm text-zinc-200">{describePendingEffect(linkedEffect)}</p>
-          </div>
-        ) : null}
-
-        <div className="mt-5 flex flex-col gap-2">
-          <Button className="w-full" onClick={dismiss} variant="secondary">
+        <div className="flex flex-col gap-2 border-t border-white/10 bg-black/20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+          <Button autoFocus className="w-full" onClick={dismiss} variant="secondary">
             Verstanden
           </Button>
           {linkedEffect ? (
@@ -179,17 +195,68 @@ export function GameChangerPopup({
             </Button>
           ) : null}
         </div>
+      </div>
+    </div>
+  );
+}
 
-        {queueTotal > 1 ? (
-          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-zinc-500">
-            <span>
-              Noch {queueTotal - 1} weitere{queueTotal - 1 === 1 ? "s" : ""} Ereignis{queueTotal - 1 === 1 ? "" : "se"}
-            </span>
-            <button className="rounded px-2 py-1 font-medium text-zinc-300 underline-offset-2 hover:text-zinc-50 hover:underline" onClick={dismissAll} type="button">
-              Alle gelesen
-            </button>
-          </div>
-        ) : null}
+/** Several reports at once: one compact list instead of a stack of dialogs. */
+function EventSummaryDialog({
+  clubs,
+  items,
+  onOpenNews,
+  onReadAll,
+}: {
+  clubs: LobbyClub[];
+  items: MatchNewsSnapshot[];
+  onOpenNews: () => void;
+  onReadAll: () => void;
+}) {
+  return (
+    <div className="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center sm:p-4">
+      <div className="absolute inset-0 bg-black/60" onClick={onReadAll} aria-hidden />
+      <div
+        aria-labelledby="gc-summary-title"
+        aria-modal="true"
+        className="relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[var(--sc-line-strong)] bg-[var(--sc-surface)] shadow-2xl"
+        role="dialog"
+      >
+        <div className="border-b border-[var(--sc-line)] px-4 py-3 sm:px-5">
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--sc-amber)]">Neuigkeiten</p>
+          <h2 id="gc-summary-title" className="text-lg font-bold text-zinc-50">
+            {items.length} neue Ereignisse für deinen Verein
+          </h2>
+          <p className="text-sm text-[var(--sc-muted)]">Nur zur Info. Entscheidungen findest du unter „Aufgaben“.</p>
+        </div>
+        <ul className="divide-y divide-[var(--sc-line)] overflow-y-auto px-4 sm:px-5">
+          {items.map((item) => {
+            const style = getCategoryStyle(item.category);
+            const clubName = resolveClubName(clubs, item.club_id);
+            return (
+              <li className="py-3" key={item.id}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${style.chipBg} ${style.chipBorder} ${style.chipText}`}>
+                    {style.label}
+                  </span>
+                  {clubName ? <span className="text-xs text-zinc-400">{clubName}</span> : null}
+                  <span className="ml-auto text-xs text-zinc-500">{formatNewsDate(item.created_at)}</span>
+                </div>
+                <p className="mt-1 font-semibold text-zinc-50">{parseGameChangerHeadline(item.headline)}</p>
+                {item.detail ? (
+                  <p className="mt-0.5 line-clamp-3 whitespace-pre-line text-sm text-zinc-300">{humanizeNewsDetail(item.detail)}</p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="grid gap-2 border-t border-[var(--sc-line)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-2 sm:p-4">
+          <Button autoFocus className="w-full" onClick={onReadAll}>
+            Alle gelesen
+          </Button>
+          <Button className="w-full" onClick={onOpenNews} variant="outline">
+            In Neuigkeiten ansehen
+          </Button>
+        </div>
       </div>
     </div>
   );

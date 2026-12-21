@@ -226,9 +226,9 @@ export function getScoutingActionLabel(reason: string) {
     capacity_used: "Alle Karten gezogen",
     draw_first: "Erst alle ziehen",
     insufficient_money: "Zu wenig Geld",
-    not_offseason: "Nur Offseason",
+    not_offseason: "Nur in der Saisonpause",
     sale_limit: "Verkaufslimit",
-    squad_over_capacity: "Kader zu gross",
+    squad_over_capacity: "Kader zu groß",
     squad_full: "Kader voll",
     transfers_blocked: "Transfers gesperrt",
   };

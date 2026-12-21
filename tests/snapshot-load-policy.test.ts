@@ -18,7 +18,9 @@ describe("off-season snapshot loading", () => {
   it("loads club overview on every view during consolidated off_season", () => {
     assert.equal(shouldLoadClubOverviewForView("off_season", "table"), true);
     assert.equal(shouldLoadClubOverviewForView("off_season", "settings"), true);
-    assert.equal(shouldLoadClubOverviewForView("season", "table"), false);
+    // The shared task list needs squad and open decisions in every view.
+    assert.equal(shouldLoadClubOverviewForView("season", "table"), true);
+    assert.equal(getClubOverviewLoadProfileForView("season", "table").loadStaff, false);
   });
 
   it("loads club overview and squad on dashboard across phases", () => {

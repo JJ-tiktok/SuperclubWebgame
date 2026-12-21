@@ -1,13 +1,39 @@
 @import "tailwindcss";
 
 :root {
-  --background: #07120d;
-  --foreground: #f4f4f5;
+  --club-text: #6ee7b7;
+  --background: #091310;
+  --foreground: #f4f8f5;
+
+  /* Superclub design values (docs/ux): one source for all views. */
+  --sc-bg: #091310;
+  --sc-surface: #12211d;
+  --sc-surface-2: #182b26;
+  --sc-line: #30443d;
+  --sc-line-strong: #49635a;
+  --sc-text: #f4f8f5;
+  --sc-muted: #b8c9c1;
+  --sc-lime: #c2f565;
+  --sc-lime-ink: #102000;
+  --sc-amber: #f5c26b;
+  --sc-danger: #f8717d;
+  --sc-focus: #ffcb74;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-sc-bg: var(--sc-bg);
+  --color-sc-surface: var(--sc-surface);
+  --color-sc-surface-2: var(--sc-surface-2);
+  --color-sc-line: var(--sc-line);
+  --color-sc-line-strong: var(--sc-line-strong);
+  --color-sc-text: var(--sc-text);
+  --color-sc-muted: var(--sc-muted);
+  --color-sc-lime: var(--sc-lime);
+  --color-sc-lime-ink: var(--sc-lime-ink);
+  --color-sc-amber: var(--sc-amber);
+  --color-sc-danger: var(--sc-danger);
   --font-sans: "Geist", "Geist Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono", "Geist Mono Fallback", ui-monospace, monospace;
 }
@@ -31,6 +57,30 @@ input,
 select,
 textarea {
   touch-action: manipulation;
+}
+
+:focus-visible {
+  outline: 3px solid var(--sc-focus);
+  outline-offset: 2px;
+}
+
+/* Money, scores and counters line up. */
+.tabular-nums,
+.sc-num {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 ::selection {

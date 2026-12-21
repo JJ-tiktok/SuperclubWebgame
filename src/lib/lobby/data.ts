@@ -94,6 +94,7 @@ import {
   sumPrestigeAwardPoints,
 } from "@/lib/lobby/prestige";
 import { isFinalSeason } from "@/lib/lobby/phases";
+import { buildOwnFixtureDigest } from "@/lib/lobby/own-fixture-digest";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import { getDb, type Queryable } from "@/db/client";
 import { embedOne, jsonbContains, pick } from "@/db/query-helpers";
@@ -207,7 +208,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
   // These snapshot slices are independent of each other, so load the ones the
   // current view needs in parallel instead of sequentially. Most views activate
   // only 1-3 of these, but parallelizing removes serial round-trip latency.
-  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige, chat] =
+  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige, chat, ownFixture] =
     await Promise.all([
       shouldLoadDraftSnapshot(game.phase, activeView) ? perf.time("draft", () => getDraftSnapshot(game, clubsWithStars)) : Promise.resolve(null),
       shouldLoadScoutingSnapshot(game.phase, activeView) ? perf.time("scouting", () => getScoutingSnapshot(game, clubsWithStars)) : Promise.resolve(null),
@@ -231,10 +232,14 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
         ? perf.time("prestige", () => getPrestigeSnapshot(game, clubsWithStars, ownClub?.id ?? null))
         : Promise.resolve(null),
       perf.time("chat", () => loadChatMessages(getDb(), game.id)),
+      ownClub && SEASON_RUNNING_PHASES.has(game.phase)
+        ? perf.time("own_fixture", () => getOwnFixtureDigest(game, ownClub.id))
+        : Promise.resolve(null),
     ]);
 
   const snapshot: LobbySnapshot = {
     game,
+    own_fixture: ownFixture,
     clubs: clubsWithStars,
     members,
     draft,
@@ -289,6 +294,36 @@ function createSnapshotPerfTimer(game: LobbyGame, view: string) {
       );
     },
   };
+}
+
+const SEASON_RUNNING_PHASES = new Set(["season", "prematch", "match"]);
+
+/** Own next/last fixture for task hints; small enough to load in every view. */
+async function getOwnFixtureDigest(game: LobbyGame, ownClubId: string) {
+  const db = getDb();
+  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
+  const [fixtureRows, participantRows] = await Promise.all([
+    db
+      .select(
+        pick(t.fixtures, [
+          "id", "matchday", "home_participant_id", "away_participant_id", "home_lineup_locked", "away_lineup_locked",
+          "status", "match_state", "current_third", "home_ready_for_next_third", "away_ready_for_next_third",
+          "home_score", "away_score", "home_third_points", "away_third_points",
+        ]),
+      )
+      .from(t.fixtures)
+      .where(and(eq(t.fixtures.game_id, game.id), eq(t.fixtures.season_number, seasonNumber))),
+    db
+      .select(pick(t.seasonParticipants, ["id", "kind", "club_id", "display_name"]))
+      .from(t.seasonParticipants)
+      .where(and(eq(t.seasonParticipants.game_id, game.id), eq(t.seasonParticipants.season_number, seasonNumber))),
+  ]);
+  return buildOwnFixtureDigest({
+    seasonNumber,
+    ownClubId,
+    fixtures: fixtureRows as never,
+    participants: participantRows as never,
+  });
 }
 
 function shouldLoadDraftSnapshot(phase: LobbyPhase, view: string) {

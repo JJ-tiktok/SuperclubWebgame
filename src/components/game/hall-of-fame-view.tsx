@@ -16,6 +16,20 @@ const CATEGORY_ICONS = {
 
 type HallOfFameTab = "own_club" | "league";
 
+const CATEGORY_HINTS = {
+  tenure: "Am längsten im Verein.",
+  training: "Die meisten Sterne durch Training.",
+  development: "Der größte Zuwachs seit der Verpflichtung.",
+  skill_max: "Spieler, die ihren Höchstwert erreicht haben.",
+} as const;
+
+const CATEGORY_EMPTY = {
+  tenure: "Noch kein Spieler hier. Die Liste füllt sich mit jeder Saison.",
+  training: "Noch kein Trainingserfolg. Trainiere in der Saisonpause, dann erscheinen hier deine Helden.",
+  development: "Noch kein Spieler hat sich seit der Verpflichtung verbessert.",
+  skill_max: "Noch kein Spieler hat seinen Höchstwert erreicht.",
+} as const;
+
 export function HallOfFameView({
   hallOfFame,
   roomCode,
@@ -28,7 +42,7 @@ export function HallOfFameView({
 
   return (
     <div className="space-y-4">
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Hall of Fame</PanelTitle>
@@ -36,7 +50,7 @@ export function HallOfFameView({
               Vereinslegenden, Trainingshelden und die größten Entwicklungen — inklusive eigener Spielernamen.
             </PanelDescription>
           </div>
-          <Award size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Award size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
 
         <div className="flex flex-wrap gap-2">
@@ -50,7 +64,7 @@ export function HallOfFameView({
       </Panel>
 
       {!hallOfFame ? (
-        <Panel className="border-zinc-800 bg-zinc-950/70">
+        <Panel className="bg-zinc-950/70">
           <p className="text-sm text-zinc-400">Hall-of-Fame-Daten werden geladen …</p>
         </Panel>
       ) : (
@@ -63,7 +77,7 @@ export function HallOfFameView({
 
       <p className="text-center text-xs text-zinc-600">
         <Link className="text-zinc-400 underline-offset-2 hover:text-zinc-200 hover:underline" href={`/games/${roomCode}?view=dashboard`}>
-          Zurück zum Dashboard
+          Zurück zum Start
         </Link>
       </p>
     </div>
@@ -73,8 +87,9 @@ export function HallOfFameView({
 function TabButton({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
   return (
     <button
-      className={`rounded-md px-3 py-1.5 text-sm font-medium transition ${
-        active ? "bg-[var(--club-color)] text-white" : "border border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:bg-zinc-900"
+      aria-pressed={active}
+      className={`min-h-11 rounded-lg px-4 text-sm font-semibold transition ${
+        active ? "bg-zinc-100 text-zinc-950" : "border border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5"
       }`}
       onClick={onClick}
       type="button"
@@ -94,17 +109,17 @@ function HallOfFameCategoryCard({
   const Icon = CATEGORY_ICONS[category.id];
 
   return (
-    <Panel className="border-zinc-800 bg-zinc-950/85">
+    <Panel>
       <PanelHeader>
         <div>
           <PanelTitle className="text-base">{category.label}</PanelTitle>
-          <PanelDescription>Top {category.entries.length || 0} Einträge</PanelDescription>
+          <PanelDescription>{CATEGORY_HINTS[category.id]}</PanelDescription>
         </div>
-        <Icon size={16} className="text-[var(--club-color)]" aria-hidden />
+        <Icon size={16} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       {category.entries.length === 0 ? (
-        <p className="text-sm text-zinc-500">Noch keine Einträge in dieser Kategorie.</p>
+        <p className="rounded-lg border border-dashed border-[var(--sc-line)] p-3 text-sm text-zinc-400">{CATEGORY_EMPTY[category.id]}</p>
       ) : (
         <ol className="space-y-2">
           {category.entries.map((entry) => (
@@ -146,7 +161,7 @@ function HallOfFameEntryRow({ entry, showClub }: { entry: HallOfFameEntry; showC
       </div>
       <div className="shrink-0 text-right">
         <p className="text-sm font-semibold tabular-nums text-zinc-200">{formatStars(entry.current_stars)}</p>
-        <p className="text-[10px] uppercase tracking-wide text-zinc-500">aktuell</p>
+        <p className="text-[10px] uppercase tracking-wide text-zinc-400">Sterne jetzt</p>
       </div>
     </li>
   );

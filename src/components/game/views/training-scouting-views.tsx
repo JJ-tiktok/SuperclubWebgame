@@ -83,13 +83,13 @@ export function TrainingView({
 
   if (!ownClub || !overview) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Training</PanelTitle>
             <PanelDescription>Clubdaten werden geladen.</PanelDescription>
           </div>
-          <Dumbbell size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Dumbbell size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
     );
@@ -107,7 +107,7 @@ export function TrainingView({
   return (
     <div className="space-y-4">
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="training" />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="center">
+      <Panel id="center">
         <PanelHeader>
           <div>
             <PanelTitle>Trainingszentrum</PanelTitle>
@@ -115,9 +115,9 @@ export function TrainingView({
               1W6 je Spieler: Bei Erfolg wird der Wurf zum neuen Sternwert (begrenzt durch max. Steigerung und Skill-Maximum).
             </PanelDescription>
           </div>
-          <Dumbbell size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Dumbbell size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
           <Metric detail="Vereinsgelände" icon={Building2} label="Training Level" value={`${status.training_level}/4`} />
           <Metric detail="Spieler pro Trainingsphase" icon={Users} label="Kapazität" value={`${status.attempts_used}/${status.capacity_players}`} />
           <Metric detail="Cap pro Spieler in dieser Phase" icon={Sparkles} label="Max Steigerung" value={`+${status.max_gain_per_player}`} />
@@ -134,7 +134,7 @@ export function TrainingView({
               {trainingEnabled ? "Training ist aktiv" : "Training ist in dieser Phase gesperrt"}
             </p>
             <p className="mt-1 text-xs text-zinc-500">
-              Regulär aktiv in der Off-Season. Host-Testmodus erlaubt Smoke-Tests im aktuellen Spielstand.
+              Regulär aktiv in der Saisonpause. Host-Testmodus erlaubt Smoke-Tests im aktuellen Spielstand.
             </p>
           </div>
           {isHost ? (
@@ -152,13 +152,13 @@ export function TrainingView({
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="squad">
+        <Panel id="squad">
           <PanelHeader>
             <div>
               <PanelTitle>Kadertraining</PanelTitle>
               <PanelDescription>Trainiere jeden Spieler höchstens einmal in dieser Trainingsphase.</PanelDescription>
             </div>
-            <Sparkles size={18} className="text-[var(--club-color)]" aria-hidden />
+            <Sparkles size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {overview.squad.length === 0 ? (
             <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">
@@ -231,13 +231,13 @@ export function TrainingView({
           )}
         </Panel>
 
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="log">
+        <Panel id="log">
           <PanelHeader>
             <div>
               <PanelTitle>Trainingslog</PanelTitle>
               <PanelDescription>Neueste Würfelproben in dieser Phase.</PanelDescription>
             </div>
-            <ListOrdered size={18} className="text-[var(--club-color)]" aria-hidden />
+            <ListOrdered size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           <div className="space-y-2">
             {latestEvents.length === 0 ? (
@@ -296,16 +296,16 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
   if (!ownClub || !overview || !scouting) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Scouting</PanelTitle>
             <PanelDescription>Scoutingdaten werden vorbereitet.</PanelDescription>
           </div>
-          <MapIcon size={18} className="text-[var(--club-color)]" aria-hidden />
+          <MapIcon size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">
-          Scouting ist aktiv in der Off-Season.
+          Scouting ist aktiv in der Saisonpause.
         </div>
       </Panel>
     );
@@ -354,17 +354,17 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         </div>
       ) : null}
 
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="network">
+      <Panel id="network">
         <PanelHeader>
           <div>
-            <PanelTitle>Scouting Network</PanelTitle>
+            <PanelTitle>Scouting</PanelTitle>
             <PanelDescription>Ziehe Karten, kaufe oder passe — alle Clubs spielen gleichzeitig.</PanelDescription>
           </div>
-          <MapIcon size={18} className="text-[var(--club-color)]" aria-hidden />
+          <MapIcon size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-5">
           <Metric detail="Clubs abgeschlossen" icon={ListOrdered} label="Fortschritt" value={`${finishedCount}/${totalCount}`} />
-          <Metric detail="Vereinsgelände" icon={Eye} label="Scouting Level" value={`${ownClub.scouting_level ?? 1}/4`} />
+          <Metric detail="Vereinsgelände" icon={Eye} label="Scouting-Stufe" value={`${ownClub.scouting_level ?? 1}/4`} />
           <Metric detail="eigene Ziehungen" icon={ClipboardList} label="Gezogen" value={`${ownStatus.draw_count}/${ownStatus.capacity}`} />
           <Metric detail="offene Entscheidungen" icon={ShoppingCart} label="Auslage" value={`${ownOpenDraws.length}`} />
           <Metric detail="im Transfermarkt" icon={UserMinus} label="Verkäufe" value={`${ownStatus.sales_count}/2`} />
@@ -372,10 +372,10 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
       </Panel>
 
       <div className="grid gap-4 xl:grid-cols-[1fr_360px]">
-        <Panel className="overflow-hidden border-[var(--club-border)] bg-zinc-950/85" id="draws">
+        <Panel className="overflow-hidden" id="draws">
           <PanelHeader>
             <div>
-              <PanelTitle>The World of Scouting</PanelTitle>
+              <PanelTitle>Karte ziehen</PanelTitle>
               <PanelDescription>
                 {ownFinished ? "Du hast alle Karten gezogen und entschieden." : allOwnCardsDrawn ? "Entscheide über deine Auslage." : "Wähle einen Stapel für die nächste Karte."}
               </PanelDescription>
@@ -394,7 +394,7 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                   <input name="pile_key" type="hidden" value={pile.key} />
                   <button
                     className={cn(
-                      "group relative h-36 w-full overflow-hidden rounded-lg border border-sky-800/70 bg-slate-950/80 p-4 text-left shadow-lg transition",
+                      "group relative min-h-24 w-full sm:h-36 overflow-hidden rounded-lg border border-sky-800/70 bg-slate-950/80 p-4 text-left shadow-lg transition",
                       canDraw ? "hover:-translate-y-0.5 hover:border-lime-300/80 hover:bg-slate-900" : "opacity-55",
                     )}
                     disabled={!canDraw}
@@ -404,11 +404,8 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                     <span className="absolute right-4 top-4 rounded-md border border-sky-700 bg-sky-950 px-2 py-1 text-xs font-semibold text-sky-100">
                       Stapel {index + 1}
                     </span>
-                    <span className="mt-12 block text-lg font-black text-zinc-50">{pile.label}</span>
-                    <span className="mt-1 block text-xs text-zinc-500">Random Player Base</span>
-                    <span className="absolute bottom-4 left-4 right-4 h-2 rounded-full bg-sky-950">
-                      <span className="block h-2 rounded-full bg-lime-300 transition group-hover:w-full" style={{ width: canDraw ? "58%" : "20%" }} />
-                    </span>
+                    <span className="mt-6 block text-lg font-black text-zinc-50 sm:mt-12">{pile.label}</span>
+                    <span className="mt-1 block text-xs text-zinc-400">{canDraw ? "Tippen, um eine Karte zu ziehen" : "Gerade nicht möglich"}</span>
                   </button>
                 </form>
               ))}
@@ -416,13 +413,13 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           </div>
         </Panel>
 
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="progress">
+        <Panel id="progress">
           <PanelHeader>
             <div>
               <PanelTitle>Fortschritt</PanelTitle>
               <PanelDescription>Erst ziehen, dann kaufen oder passen.</PanelDescription>
             </div>
-            <ListOrdered size={18} className="text-[var(--club-color)]" aria-hidden />
+            <ListOrdered size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           <div className="space-y-3">
             {snapshot.clubs.map((club) => {
@@ -432,9 +429,9 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
               return (
                 <div className={cn("rounded-md border p-3", isOwn ? "border-[var(--club-border)] bg-zinc-900/70" : "border-zinc-800 bg-zinc-900/40")} key={club.id}>
                   <div className="flex items-center justify-between gap-3">
-                    <p className={cn("text-sm font-semibold", isOwn ? "text-[var(--club-color)]" : "text-zinc-100")}>{club.club_name}</p>
+                    <p className={cn("text-sm font-semibold", isOwn ? "text-[var(--club-text)]" : "text-zinc-100")}>{club.club_name}</p>
                     <Badge tone={status?.finished ? "blue" : "neutral"}>
-                      {status?.finished ? "fertig" : "läuft"}
+                      {status?.finished ? "fertig" : "noch dabei"}
                     </Badge>
                   </div>
                   <p className="mt-1 text-xs text-zinc-500">
@@ -476,7 +473,7 @@ export function ScoutingDrawsPanel({
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="scroll-mt-24 space-y-4" id="auslagen">
       <div className="flex items-center justify-between">
         <div>
           <p className="text-sm font-semibold text-zinc-100">Scouting-Auslagen</p>
@@ -512,7 +509,7 @@ export function ScoutingDrawsPanel({
           >
             <PanelHeader>
               <div>
-                <PanelTitle className={isOwn ? "text-[var(--club-color)]" : undefined}>
+                <PanelTitle className={isOwn ? "text-[var(--club-text)]" : undefined}>
                   {club.club_name}
                   {isOwn ? " (Du)" : ""}
                 </PanelTitle>
@@ -521,7 +518,7 @@ export function ScoutingDrawsPanel({
                 </PanelDescription>
               </div>
               <Badge tone={clubStatus?.finished ? "blue" : "neutral"}>
-                {clubStatus?.finished ? "fertig" : "läuft"}
+                {clubStatus?.finished ? "fertig" : "noch dabei"}
               </Badge>
             </PanelHeader>
 
@@ -555,7 +552,7 @@ export function ScoutingDrawsPanel({
                   return (
                     <div className={cn("rounded-lg border border-zinc-800 bg-zinc-900/45 p-2", draw.status !== "drawn" ? "opacity-60" : "")} key={draw.id}>
                       <div className="mb-2">
-                        <Badge tone={draw.status === "bought" ? "green" : draw.status === "passed" ? "red" : "blue"}>{draw.status}</Badge>
+                        <Badge tone={draw.status === "bought" ? "green" : draw.status === "passed" ? "red" : "blue"}>{draw.status === "bought" ? "gekauft" : draw.status === "passed" ? "gepasst" : "offen"}</Badge>
                       </div>
                       <PlayerCard disabled={draw.status !== "drawn"} player={card} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
                       {isOwn && draw.status === "drawn" ? (

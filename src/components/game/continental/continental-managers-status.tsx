@@ -18,7 +18,7 @@ function LineupLockBadge({ locked, side }: { locked: boolean; side: "Heim" | "Au
       )}
     >
       {locked ? <Lock size={10} aria-hidden /> : <LockOpen size={10} aria-hidden />}
-      {side} {locked ? "gelockt" : "offen"}
+      {side} {locked ? "bestätigt" : "offen"}
     </span>
   );
 }
@@ -38,13 +38,13 @@ export function ContinentalManagersStatus({
   const sorted = sortManagersForDisplay(humanManagers, ownClub?.id);
 
   return (
-    <Panel className="border-zinc-800 bg-zinc-950/70">
+    <Panel className="bg-zinc-950/70">
       <PanelHeader>
         <div>
           <PanelTitle>Manager-Status</PanelTitle>
-          <PanelDescription>Aktuelle Runde, Gegner und Lock-Status aller Manager im Turnier</PanelDescription>
+          <PanelDescription>Aktuelle Runde, Gegner und Aufstellungsstatus aller Manager im Turnier</PanelDescription>
         </div>
-        <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Users size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       <div className="space-y-2">
@@ -64,7 +64,7 @@ export function ContinentalManagersStatus({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p
-                    className={cn("font-semibold", isOwn && "text-[var(--club-color)]")}
+                    className={cn("font-semibold", isOwn && "text-[var(--club-text)]")}
                     title={participant.display_name}
                   >
                     {participant.display_name}

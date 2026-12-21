@@ -271,7 +271,7 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "force_release_stars":
       return `Spieler im Wert von ${effect.stars} Sternen entlassen`;
     case "offseason_lock":
-      return `Offseason gesperrt: ${effect.blocks.join(", ")}`;
+      return `Saisonpause gesperrt: ${effect.blocks.join(", ")}`;
     case "match_zone_boost":
       return effect.choice === "zone"
         ? `+${effect.stars} auf ein beliebiges Drittel`
@@ -298,7 +298,7 @@ export function describeEffect(effect: GameChangerEffect): string {
 }
 
 function labelScope(scope: "current_offseason" | "next_offseason"): string {
-  return scope === "current_offseason" ? "diese Offseason" : "nächste Offseason";
+  return scope === "current_offseason" ? "diese Saisonpause" : "nächste Saisonpause";
 }
 
 export function describeGameChangerEffects(effects: GameChangerEffect[]): string {

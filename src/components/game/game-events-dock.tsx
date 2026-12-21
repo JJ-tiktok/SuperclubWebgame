@@ -9,10 +9,11 @@ import {
   formatNewsTime,
   getCategoryStyle,
   getLastSeenAt,
+  humanizeNewsDetail,
   parseGameChangerHeadline,
   resolveClubName,
 } from "@/lib/game/game-changer-ui";
-import { useDockHeightVariable } from "@/components/game/shared/bottom-stack";
+import { OPEN_NEWS_EVENT } from "@/components/game/game-changer-popup";
 import { cn } from "@/lib/utils";
 
 type FilterTab = "all" | "own";
@@ -36,8 +37,6 @@ export function GameEventsDock({
     () => false,
   );
   const chipRef = useRef<HTMLDivElement>(null);
-  const [dockElement, setDockElement] = useState<HTMLDivElement | null>(null);
-  useDockHeightVariable(news.length > 0 ? dockElement : null);
 
   const unreadCount = hydrated ? countUnreadOwnNews(news, ownClubId, gameId) : 0;
 
@@ -52,6 +51,13 @@ export function GameEventsDock({
 
   const tickerItems = sorted.slice(0, 3);
 
+  // "In Neuigkeiten ansehen" from the event summary.
+  useEffect(() => {
+    const open = () => setExpanded(true);
+    window.addEventListener(OPEN_NEWS_EVENT, open);
+    return () => window.removeEventListener(OPEN_NEWS_EVENT, open);
+  }, []);
+
   useEffect(() => {
     if (chipRef.current) {
       chipRef.current.scrollLeft = chipRef.current.scrollWidth;
@@ -61,7 +67,7 @@ export function GameEventsDock({
   if (news.length === 0) return null;
 
   return (
-    <div className="sticky bottom-0 z-30 w-full border-t border-zinc-800 bg-zinc-950/95 backdrop-blur" ref={setDockElement}>
+    <div className="w-full border-t border-[var(--sc-line)] bg-[var(--sc-bg)]/95 backdrop-blur">
       {expanded ? (
         <div className="max-h-[40vh] overflow-y-auto border-b border-zinc-800">
           <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-zinc-800 bg-zinc-950 px-3 py-2">
@@ -132,7 +138,7 @@ export function GameEventsDock({
                         <span className="text-xs font-medium text-zinc-300">{clubName}</span>
                       ) : null}
                       {isOwn ? (
-                        <span className="text-xs font-medium text-[var(--club-color)]">Dein Verein</span>
+                        <span className="text-xs font-medium text-[var(--club-text)]">Dein Verein</span>
                       ) : null}
                       {isUnread ? (
                         <span className="rounded bg-amber-900/60 px-1.5 py-0.5 text-xs text-amber-200">Neu</span>
@@ -143,7 +149,7 @@ export function GameEventsDock({
                       {parseGameChangerHeadline(item.headline)}
                     </p>
                     {item.detail ? (
-                      <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-zinc-400">{item.detail}</p>
+                      <p className="mt-0.5 whitespace-pre-line text-sm leading-relaxed text-zinc-400">{humanizeNewsDetail(item.detail)}</p>
                     ) : null}
                   </li>
                 );
@@ -156,10 +162,11 @@ export function GameEventsDock({
       <div className="flex items-center gap-2 px-3 py-1.5">
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
-          className="flex shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-zinc-400 hover:text-zinc-200"
+          className="flex min-h-9 shrink-0 items-center gap-1 text-xs font-semibold uppercase tracking-wide text-zinc-400 hover:text-zinc-200"
         >
-          News
+          Neuigkeiten
           {expanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
         </button>
         {unreadCount > 0 && !expanded ? (

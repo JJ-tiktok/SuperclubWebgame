@@ -185,9 +185,9 @@ function ContinentalFixtureHeroCard({
     ? "Du bist in dieser Runde aus dem Continental Cup ausgeschieden."
     : ownSide
       ? ownLocked
-        ? "Deine Aufstellung ist gelockt."
-        : "Locke deine Aufstellung für dieses K.o.-Spiel."
-      : "Du bist in diesem Fixture Zuschauer.";
+        ? "Deine Aufstellung ist bestätigt."
+        : "Bestätige deine Aufstellung für dieses K.-o.-Spiel."
+      : "Du siehst bei diesem Spiel zu.";
 
   const ownWon =
     fixture.status === "completed" &&
@@ -275,10 +275,10 @@ function ContinentalFixtureHeroCard({
             {ownSide ? (
               <div className="flex flex-wrap gap-2">
                 <Badge tone={fixture.home_lineup_locked ? "green" : "neutral"}>
-                  Heim {fixture.home_lineup_locked ? "gelockt" : "offen"}
+                  Heim {fixture.home_lineup_locked ? "bestätigt" : "offen"}
                 </Badge>
                 <Badge tone={fixture.away_lineup_locked ? "green" : "neutral"}>
-                  Auswärts {fixture.away_lineup_locked ? "gelockt" : "offen"}
+                  Auswärts {fixture.away_lineup_locked ? "bestätigt" : "offen"}
                 </Badge>
               </div>
             ) : null}

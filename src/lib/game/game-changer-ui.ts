@@ -59,8 +59,8 @@ export const GAME_CHANGER_CATEGORY_STYLES: Record<NewsCategory, CategoryStyle> =
 export const PENDING_SCOPE_LABELS: Record<ClubPendingEffectSnapshot["scope"], string> = {
   next_match: "Nächstes Spiel",
   next_transfer: "Nächster Transfer",
-  current_offseason: "Diese Offseason",
-  next_offseason: "Nächste Offseason",
+  current_offseason: "Diese Saisonpause",
+  next_offseason: "Nächste Saisonpause",
   this_season: "Diese Saison",
 };
 
@@ -124,6 +124,30 @@ export function formatGameChangerNewsDetail(
     return outcome;
   }
   return flavor || undefined;
+}
+
+const SCOPE_TEXT: Record<string, string> = {
+  next_match: "Wirkt im nächsten Spiel",
+  next_transfer: "Wirkt beim nächsten Transfer",
+  next_offseason: "Wirkt in der nächsten Saisonpause",
+  current_offseason: "Wirkt in dieser Saisonpause",
+  this_season: "Wirkt in dieser Saison",
+};
+
+/**
+ * Display text for an event detail. Older events contain technical markers such
+ * as "Pending: current_offseason"; they are translated here, stored data stays as is.
+ */
+export function humanizeNewsDetail(detail: string | null | undefined): string {
+  if (!detail) return "";
+  const translated = detail
+    .replace(/Pending: ([a-z_]+)/g, (match, scope: string) => SCOPE_TEXT[scope] ?? match)
+    .replace(/Offseason/g, "Saisonpause");
+  // "Wirkt …" twice in a row says nothing new.
+  return translated
+    .split("\n")
+    .map((line) => [...new Set(line.split(" · ").map((part) => part.trim()))].join(" · "))
+    .join("\n");
 }
 
 export function parseGameChangerHeadline(headline: string): string {

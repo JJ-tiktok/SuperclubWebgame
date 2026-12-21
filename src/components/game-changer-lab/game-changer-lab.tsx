@@ -400,7 +400,7 @@ function DryRunPanel({ card }: { card: GameChangerCatalogCard }) {
     .join(", ");
 
   return (
-    <Panel className="border-violet-900/60 bg-zinc-950/90">
+    <Panel className="border-violet-900/60">
       <PanelHeader>
         <div>
           <PanelTitle>Dry-Run (Engine-Pfad)</PanelTitle>
@@ -424,7 +424,7 @@ function DryRunPanel({ card }: { card: GameChangerCatalogCard }) {
 
 function LegendPanel() {
   return (
-    <Panel className="border-zinc-800 bg-zinc-950/70">
+    <Panel className="bg-zinc-950/70">
       <PanelHeader>
         <div>
           <PanelTitle>Legende</PanelTitle>

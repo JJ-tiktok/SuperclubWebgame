@@ -48,9 +48,9 @@ export function shouldLoadClubOverviewForView(phase: LobbyPhase, view: string): 
     return true;
   }
 
-  return ["grounds", "lineup", "squad", "training", "scouting", "transfer", "deadline", "matchday", "continental", "dashboard", "hall_of_fame"].includes(
-    view,
-  );
+  // Every view needs the own squad and open decisions for the shared task list
+  // ("Aufgaben (n)"); views outside this list get the light profile below.
+  return true;
 }
 
 export function shouldLoadHallOfFameSnapshot(view: string): boolean {
@@ -67,9 +67,8 @@ export function shouldLoadPrestigeSnapshot(view: string, settings?: { prestige_e
 export function getClubOverviewLoadProfileForView(phase: LobbyPhase, view: string): ClubOverviewLoadProfile {
   const offseasonDashboard = isOffseasonDashboardView(phase, view);
   const offSeasonChecklist = needsOffSeasonChecklistSnapshot(phase);
-  const loadSquad = ["grounds", "lineup", "squad", "training", "scouting", "transfer", "deadline", "matchday", "continental", "dashboard", "hall_of_fame"].includes(
-    view,
-  );
+  // The squad is a task input (lineup check), so it loads in every view.
+  const loadSquad = true;
   const loadStaff =
     offseasonDashboard ||
     offSeasonChecklist ||

@@ -83,16 +83,16 @@ export function SponsorPanel({
   const isCurrentTier = selectedTier === prestigeTier;
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="sponsoring">
+    <Panel id="sponsoring">
       <PanelHeader>
         <div>
           <PanelTitle>Sponsoring</PanelTitle>
           <PanelDescription>
             Deals nach Prestige-Stufe — auch niedrigere Stufen nachholen, solange noch nicht verbraucht. Aktuell:{" "}
-            {prestigeLabel}. Nur in der Off-Season abschliessbar, maximal ein aktiver Vertrag.
+            {prestigeLabel}. Nur in der Saisonpause abschließbar, maximal ein aktiver Vertrag.
           </PanelDescription>
         </div>
-        <Handshake size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Handshake size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       {sponsorError ? (
@@ -197,18 +197,18 @@ export function SponsorPanel({
                       className="mt-3 w-full"
                       disabled={!signingPhase}
                       onClick={() => setConfirmDealId(deal.id)}
-                      title={signingPhase ? "Deal abschliessen" : "Nur in der Off-Season"}
+                      title={signingPhase ? "Deal abschließen" : "Nur in der Saisonpause"}
                       type="button"
                       variant="secondary"
                     >
-                      {signingPhase ? "Deal wählen" : "Nur Off-Season"}
+                      {signingPhase ? "Deal wählen" : "Nur in der Saisonpause"}
                     </Button>
                   ) : (
                     <form action={signSponsorDealAction} className="mt-3 space-y-2">
                       <input name="game_id" type="hidden" value={snapshot.game.id} />
                       <input name="room_code" type="hidden" value={snapshot.game.room_code} />
                       <input name="deal_id" type="hidden" value={deal.id} />
-                      <p className="text-xs text-amber-200">Vertrag wirklich abschliessen? Die Stufe ist danach verbraucht.</p>
+                      <p className="text-xs text-amber-200">Vertrag wirklich abschließen? Die Stufe ist danach verbraucht.</p>
                       <div className="flex gap-2">
                         <Button className="flex-1" disabled={!signingPhase} type="submit">
                           Bestätigen

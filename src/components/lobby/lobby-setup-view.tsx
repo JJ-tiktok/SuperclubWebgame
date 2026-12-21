@@ -23,7 +23,7 @@ export function LobbySetupView({
 
   return (
     <div className="space-y-4">
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Lobby — Vorbereitung</PanelTitle>
@@ -32,7 +32,7 @@ export function LobbySetupView({
               Manager bereit sind und eine Philosophie gewählt haben.
             </PanelDescription>
           </div>
-          <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Users size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="flex flex-wrap gap-2">
           <Badge tone={readyCount === snapshot.clubs.length ? "green" : "neutral"}>

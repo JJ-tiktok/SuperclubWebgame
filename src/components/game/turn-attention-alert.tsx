@@ -1,7 +1,8 @@
 "use client";
 
 import { BottomStackItem } from "@/components/game/shared/bottom-stack";
-import { Bell, BellOff, X } from "lucide-react";
+import { ArrowRight, Bell, BellOff, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getTurnAttention } from "@/lib/lobby/turn-attention";
 import type { LobbySnapshot } from "@/lib/lobby/types";
@@ -64,7 +65,15 @@ function playTurnSound() {
  * Tells the player when it is their turn: a banner in the game, a blinking tab
  * title while the tab is in the background, and a short sound (can be muted).
  */
-export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId: string; snapshot: LobbySnapshot }) {
+export function TurnAttentionAlert({
+  currentUserId,
+  currentView,
+  snapshot,
+}: {
+  currentUserId: string;
+  currentView: string;
+  snapshot: LobbySnapshot;
+}) {
   const attention = getTurnAttention(snapshot, currentUserId);
   const attentionKey = attention?.key ?? null;
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
@@ -83,6 +92,9 @@ export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId:
     const previous = lastKeyRef.current;
     lastKeyRef.current = attentionKey;
     if (previous === undefined || !attentionKey || attentionKey === previous) return;
+    // Another game or club in this tab (e.g. test mode switch) is not a new task.
+    const owner = (key: string) => key.split(":").slice(0, 2).join(":");
+    if (previous && owner(previous) !== owner(attentionKey)) return;
     if (soundEnabled) playTurnSound();
   }, [attentionKey, soundEnabled]);
 
@@ -117,21 +129,37 @@ export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId:
     };
   }, [attentionKey]);
 
-  if (!attention || attention.key === dismissedKey) {
+  // Start and the target view show the task themselves; the banner is for everywhere else.
+  // Decisions have their own reminder from the decision dialog.
+  if (
+    !attention ||
+    attention.key === dismissedKey ||
+    attention.view === currentView ||
+    currentView === "dashboard" ||
+    attention.kind === "choice"
+  ) {
     return null;
   }
+
+  const href = `/games/${snapshot.game.room_code}?view=${attention.view}${attention.anchor ? `#${attention.anchor}` : ""}`;
 
   return (
     <BottomStackItem>
     <div
-      className="flex items-center gap-3 rounded-lg border border-lime-300/60 bg-zinc-950/95 px-4 py-3 text-sm text-zinc-100 shadow-xl shadow-black/40 backdrop-blur"
+      className="flex items-center gap-2 rounded-xl border border-[var(--sc-lime)]/60 bg-[var(--sc-surface)]/95 py-1.5 pl-4 pr-1.5 text-sm text-[var(--sc-text)] shadow-xl shadow-black/40 backdrop-blur"
       role="status"
     >
-      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-lime-300" aria-hidden />
-      <p className="min-w-0 flex-1 font-medium">{attention.message}</p>
+      <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[var(--sc-lime)] motion-reduce:animate-none" aria-hidden />
+      <Link className="flex min-h-11 min-w-0 flex-1 items-center gap-2 font-medium hover:underline" href={href}>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">{attention.title}</span>
+          <span className="block truncate text-xs font-normal text-[var(--sc-muted)]">{attention.reason}</span>
+        </span>
+        <ArrowRight className="h-4 w-4 shrink-0 text-[var(--sc-lime)]" aria-hidden />
+      </Link>
       <button
         aria-label={soundEnabled ? "Ton aus" : "Ton an"}
-        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
         onClick={() => writeSoundEnabled(!soundEnabled)}
         title={soundEnabled ? "Ton aus" : "Ton an"}
         type="button"
@@ -140,7 +168,7 @@ export function TurnAttentionAlert({ currentUserId, snapshot }: { currentUserId:
       </button>
       <button
         aria-label="Hinweis schließen"
-        className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
         onClick={() => setDismissedKey(attention.key)}
         type="button"
       >

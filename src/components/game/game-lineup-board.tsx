@@ -2,9 +2,10 @@
 
 import type { PointerEvent } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Undo2, X } from "lucide-react";
 import { saveLineupAction } from "@/app/games/actions/match";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
-import { Badge } from "@/components/ui/badge";
+import { BottomStackItem } from "@/components/game/shared/bottom-stack";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
@@ -136,6 +137,22 @@ export function GameLineupBoard({
   });
   const [drag, setDrag] = useState<DragState | null>(null);
   const [selected, setSelected] = useState<{ fromSlotId: string; playerId: string } | null>(null);
+  // Local undo for the draft lineup; nothing is sent until "Aufstellung speichern".
+  const [history, setHistory] = useState<Array<Record<string, string>>>([]);
+
+  function commit(next: Record<string, string>) {
+    if (next === assignments) return;
+    setHistory((stack) => [...stack.slice(-19), assignments]);
+    setAssignments(next);
+  }
+
+  function undo() {
+    const previous = history.at(-1);
+    if (!previous) return;
+    setHistory((stack) => stack.slice(0, -1));
+    setAssignments(previous);
+    setSelected(null);
+  }
 
   useEffect(() => {
     writeStoredFormation(roomCode, selectedFormation);
@@ -147,6 +164,7 @@ export function GameLineupBoard({
     const pool = ensureDefaultKeeper(cards);
     const byId = new Map(pool.map((card) => [card.id, card]));
     setAssignments((current) => ensureGoalkeeperAssigned(stripUnavailableAssignments(current, byId), pool, formationSlots));
+    if (syncedInputs?.cards !== cards) setHistory([]);
   }
   const assignedIds = new Set(Object.values(assignments));
   const benchCards = cardsWithDefaultKeeper.filter((card) => !assignedIds.has(card.id) && !card.lockedDefault);
@@ -160,6 +178,19 @@ export function GameLineupBoard({
     .reduce((best, e) => Math.max(best, e.factor ?? 1), 1);
   const counts = getFormationCounts(assignments, cardById, formationSlots);
   const lineupPayload = useMemo(() => getLineupPayload(assignments, cardById, formationSlots), [assignments, cardById, formationSlots]);
+  // Saved = what the server has (zones from the snapshot); compared by player and zone.
+  const savedKey = useMemo(
+    () =>
+      cardsWithDefaultKeeper
+        .filter((card) => isSavedLineupZone(card.sourceZone) && !card.lockedDefault)
+        .map((card) => `${card.id}:${card.sourceZone}`)
+        .sort()
+        .join("|"),
+    [cardsWithDefaultKeeper],
+  );
+  const draftKey = lineupPayload.map((item) => `${item.club_player_id}:${item.zone}`).sort().join("|");
+  const dirty = draftKey !== savedKey;
+  const selectedPlayer = selected ? cardById.get(selected.playerId) : undefined;
   const validBase =
     counts.DEF === requiredCounts.DEF &&
     counts.MID === requiredCounts.MID &&
@@ -181,7 +212,7 @@ export function GameLineupBoard({
     const remainingCards = pool.filter((card) => !assignedSet.has(card.id));
 
     setSelectedFormation(nextFormation);
-    setAssignments(rebuildLineupAssignments([...assignedCards, ...remainingCards], nextSlots, true));
+    commit(rebuildLineupAssignments([...assignedCards, ...remainingCards], nextSlots, true));
     setSelected(null);
     setDrag(null);
   }
@@ -190,7 +221,7 @@ export function GameLineupBoard({
     if (saveBlocked) {
       return;
     }
-    setAssignments(buildBestAssignments(ensureDefaultKeeper(cards), formationSlots));
+    commit(buildBestAssignments(ensureDefaultKeeper(cards), formationSlots));
     setSelected(null);
     setDrag(null);
   }
@@ -285,45 +316,46 @@ export function GameLineupBoard({
     if (!targetSlot || !player || !canPlacePlayer(player)) {
       return;
     }
-    setAssignments((current) => {
-      const fromSlot = slotById.get(fromSlotId);
-      const next = { ...current };
-      const displacedPlayerId = next[targetSlot.id];
-      const displacedPlayer = displacedPlayerId ? cardById.get(displacedPlayerId) : undefined;
+    const current = assignments;
+    const fromSlot = slotById.get(fromSlotId);
+    const next = { ...current };
+    const displacedPlayerId = next[targetSlot.id];
+    const displacedPlayer = displacedPlayerId ? cardById.get(displacedPlayerId) : undefined;
 
-      if (displacedPlayer?.lockedDefault) {
-        return current;
-      }
+    if (displacedPlayer?.lockedDefault) {
+      return;
+    }
 
-      if (fromSlot && displacedPlayer && !canPlacePlayer(displacedPlayer)) {
-        return current;
-      }
+    if (fromSlot && displacedPlayer && !canPlacePlayer(displacedPlayer)) {
+      return;
+    }
 
-      next[targetSlot.id] = playerId;
-      if (targetSlot.id !== fromSlotId) {
-        if (displacedPlayerId) {
-          if (fromSlot) {
-            next[fromSlotId] = displacedPlayerId;
-          }
-        } else {
-          delete next[fromSlotId];
+    next[targetSlot.id] = playerId;
+    if (targetSlot.id !== fromSlotId) {
+      if (displacedPlayerId) {
+        if (fromSlot) {
+          next[fromSlotId] = displacedPlayerId;
         }
+      } else {
+        delete next[fromSlotId];
       }
-      return next;
-    });
+    }
+    commit(next);
   }
 
   function benchPlayerFromSlot(slotId: string) {
-    setAssignments((current) => {
-      const next = { ...current };
-      delete next[slotId];
-      return next;
-    });
+    const next = { ...assignments };
+    delete next[slotId];
+    commit(next);
   }
 
   /** Tap to select, tap a second card or an empty slot to place or swap (works without dragging). */
   function handleTap(fromSlotId: string, playerId: string) {
     if (!selected) {
+      if (fromSlotId.startsWith("bench:")) {
+        selectFromBench(playerId);
+        return;
+      }
       setSelected({ fromSlotId, playerId });
       return;
     }
@@ -342,6 +374,12 @@ export function GameLineupBoard({
       return;
     }
     setSelected(null);
+  }
+
+  /** First tap on a bench player: select and bring the pitch into view. */
+  function selectFromBench(playerId: string) {
+    setSelected({ fromSlotId: `bench:${playerId}`, playerId });
+    boardRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
   function tapEmptySlot(slotId: string) {
@@ -376,8 +414,8 @@ export function GameLineupBoard({
 
   return (
     <div className="space-y-4" onPointerMove={moveDrag} onPointerUp={finishDrag}>
-      <section className="rounded-lg border border-[var(--club-border)] bg-zinc-950/85 p-4">
-        <div className="grid gap-3 md:grid-cols-4">
+      <section aria-label="Stärke der Aufstellung" className="rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-2 sm:p-4">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-3">
           <SummaryMetric label="Gesamt" value={summary.total} detail={`${summary.players}/11 Spieler`} />
           {(["DEF", "MID", "ATT"] as const).map((zone) => {
             const label = zone === "DEF" ? "Abwehr" : zone === "MID" ? "Mittelfeld" : "Angriff";
@@ -393,48 +431,77 @@ export function GameLineupBoard({
         </div>
       </section>
 
-      <section className="rounded-lg border border-[var(--club-border)] bg-zinc-950/85 p-4">
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-zinc-50">Aufstellung</h2>
-            <p className="mt-1 text-sm text-zinc-400">
+      <section className="rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-3 sm:p-4">
+        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-lg font-bold tracking-tight text-zinc-50">Aufstellung</h2>
+            <p
+              aria-live="polite"
+              className={cn(
+                "mt-0.5 text-sm font-semibold tabular-nums",
+                saveBlocked ? "text-[var(--sc-muted)]" : dirty || !validBase ? "text-[var(--sc-amber)]" : "text-[var(--sc-lime)]",
+              )}
+            >
               {saveBlocked
-                ? "Bearbeitung gesperrt – Karteneffekt blockiert Änderungen bis zum nächsten Spiel."
-                : "Wähle eine Formation und besetze maximal elf Slots."}
+                ? "Gesperrt bis zum nächsten Spiel"
+                : dirty
+                  ? `Entwurf · ${summary.players}/11 · Ungespeichert`
+                  : validBase
+                    ? `Aufstellung gespeichert · ${summary.players}/11`
+                    : `Gespeichert, aber unvollständig · ${summary.players}/11`}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
+            <Button disabled={saveBlocked || history.length === 0} onClick={undo} size="sm" title="Letzte Änderung zurücknehmen" type="button" variant="ghost">
+              <Undo2 className="h-4 w-4" aria-hidden />
+              Rückgängig
+            </Button>
             <Button disabled={saveBlocked} onClick={fillBestEleven} size="sm" title="Setzt die stärksten fitten Spieler in die Formation" type="button" variant="secondary">
               Beste Elf
             </Button>
-            <Badge tone={validBase ? "green" : "amber"}>{validBase ? "spielbereit" : "unvollständig"}</Badge>
-            <form action={saveLineupAction}>
+            <form action={saveLineupAction} className="ml-auto sm:ml-0">
               <input name="game_id" type="hidden" value={gameId} />
               <input name="room_code" type="hidden" value={roomCode} />
               <input name="lineup_payload" type="hidden" value={JSON.stringify(lineupPayload)} />
               <Button
-                disabled={!validBase || saveBlocked}
+                disabled={!validBase || saveBlocked || (!dirty && validBase)}
                 size="sm"
                 title={
                   saveBlocked
                     ? saveBlockedReason ?? "Aufstellung kann nicht gespeichert werden"
-                    : validBase
-                      ? "Aktuelle Aufstellung speichern"
-                      : "Besetze alle Slots der Formation"
+                    : !validBase
+                      ? "Besetze alle Plätze der Formation"
+                      : dirty
+                        ? "Entwurf speichern"
+                        : "Keine ungespeicherten Änderungen"
                 }
                 type="submit"
               >
-                Aufstellung speichern
+                {!dirty && validBase ? "Gespeichert" : "Aufstellung speichern"}
               </Button>
             </form>
           </div>
         </div>
 
-        <div className="mb-4 flex flex-wrap gap-2">
+        {selectedPlayer && !saveBlocked ? (
+          <BottomStackItem>
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--sc-lime)]/60 bg-[var(--sc-surface)]/95 py-1.5 pl-4 pr-1.5 text-sm shadow-xl shadow-black/40 backdrop-blur" role="status">
+              <p className="min-w-0 flex-1">
+                Wähle einen Platz für <strong>{selectedPlayer.name}</strong>
+              </p>
+              <Button onClick={() => setSelected(null)} size="sm" type="button" variant="outline">
+                <X className="h-4 w-4" aria-hidden />
+                Abbrechen
+              </Button>
+            </div>
+          </BottomStackItem>
+        ) : null}
+
+        <div className="mb-3 flex gap-1.5 overflow-x-auto sm:flex-wrap sm:gap-2">
           {formations.map((formation) => (
             <button
               className={cn(
-                "h-9 rounded-md border px-3 text-sm font-semibold transition",
+                "h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold tabular-nums transition",
                 selectedFormation === formation.id
                   ? "border-[var(--club-color)] bg-[var(--club-color)] text-white"
                   : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
@@ -451,10 +518,8 @@ export function GameLineupBoard({
         </div>
 
         <div className={cn(saveBlocked ? "pointer-events-none opacity-70" : "")}>
-        {archetypesEnabled ? <ArchetypeMatchupGuide className="mb-4" /> : null}
-
         <div
-          className="relative h-[580px] touch-none overflow-hidden rounded-md border border-emerald-800 bg-emerald-950/70"
+          className="relative h-[440px] touch-none overflow-hidden rounded-xl border border-emerald-800 bg-emerald-950/70 sm:h-[580px]"
           ref={boardRef}
         >
           <PitchMarkings />
@@ -479,7 +544,7 @@ export function GameLineupBoard({
             return (
               <div
                 className={cn(
-                  "absolute h-[112px] w-[92px] rounded-md border border-dashed bg-black/20 p-1",
+                  "absolute h-[72px] w-[56px] rounded-md border border-dashed bg-black/20 p-0.5 sm:h-[112px] sm:w-[92px] sm:p-1",
                   player && isOffPosition ? "border-rose-500/80" : slot.required ? "border-emerald-400/75" : "border-zinc-600/70",
                   !player ? "flex items-center justify-center text-[10px] font-black text-zinc-500" : "",
                   !player && selected ? "cursor-pointer border-lime-300 text-lime-200" : "",
@@ -502,13 +567,16 @@ export function GameLineupBoard({
                         C{captainBoost > 0 ? ` +${captainBoost}` : ""}
                       </span>
                     ) : null}
-                    <LineupPlayerCard
-                      offPosPenalty={isOffPosition ? offPosPenalty : 0}
-                      player={player}
-                      selected={player.lockedDefault}
-                      showArchetypes={archetypesEnabled}
-                      variant="lineup"
-                    />
+                    <CompactToken offPosPenalty={isOffPosition ? offPosPenalty : 0} player={player} />
+                    <div className="hidden sm:block">
+                      <LineupPlayerCard
+                        offPosPenalty={isOffPosition ? offPosPenalty : 0}
+                        player={player}
+                        selected={player.lockedDefault}
+                        showArchetypes={archetypesEnabled}
+                        variant="lineup"
+                      />
+                    </div>
                   </div>
                 ) : (
                   <span>{slot.label}</span>
@@ -521,19 +589,27 @@ export function GameLineupBoard({
         </div>
 
         <div className="mt-3 grid grid-cols-4 gap-2 text-xs">
-          <Requirement label="GK" met={counts.GK >= 1} value={`${counts.GK}/1`} />
-          <Requirement label="DEF" met={counts.DEF === requiredCounts.DEF} value={`${counts.DEF}/${requiredCounts.DEF}`} />
-          <Requirement label="MID" met={counts.MID === requiredCounts.MID} value={`${counts.MID}/${requiredCounts.MID}`} />
-          <Requirement label="ATT" met={counts.ATT === requiredCounts.ATT} value={`${counts.ATT}/${requiredCounts.ATT}`} />
+          <Requirement label="TW" met={counts.GK >= 1} value={`${counts.GK}/1`} />
+          <Requirement label="ABW" met={counts.DEF === requiredCounts.DEF} value={`${counts.DEF}/${requiredCounts.DEF}`} />
+          <Requirement label="MF" met={counts.MID === requiredCounts.MID} value={`${counts.MID}/${requiredCounts.MID}`} />
+          <Requirement label="ANG" met={counts.ATT === requiredCounts.ATT} value={`${counts.ATT}/${requiredCounts.ATT}`} />
         </div>
+        {archetypesEnabled ? (
+          <details className="group mt-3">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center text-sm font-semibold text-[var(--sc-muted)] hover:text-[var(--sc-text)] [&::-webkit-details-marker]:hidden">
+              Archetypen: wer schlägt wen?
+            </summary>
+            <ArchetypeMatchupGuide />
+          </details>
+        ) : null}
         </div>
       </section>
 
-      <section className={cn("rounded-lg border border-[var(--club-border)] bg-zinc-950/85 p-4", saveBlocked ? "opacity-70" : "")}>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-zinc-50">Bank</h2>
-          <p className="mt-1 text-sm text-zinc-400">
-            Nicht aufgestellte Spieler bleiben hier. Zum Wechseln ziehen oder antippen: erst einen Spieler, dann seinen Platz.
+      <section className={cn("rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-3 sm:p-4", saveBlocked ? "opacity-70" : "")}>
+        <div className="mb-3">
+          <h2 className="text-lg font-bold tracking-tight text-zinc-50">Bank ({benchCards.length})</h2>
+          <p className="mt-1 text-sm text-[var(--sc-muted)]">
+            Tippe einen Spieler an und dann seinen Platz. Ziehen geht auch.
           </p>
         </div>
         {benchCards.length === 0 ? (
@@ -541,7 +617,7 @@ export function GameLineupBoard({
             Ziehe Feldspieler aus der Aufstellung hierher oder neben einen Slot, um sie auf die Bank zu setzen.
           </div>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-5">
             {benchCards.map((player) => (
               <div
                 className={cn(
@@ -564,10 +640,40 @@ export function GameLineupBoard({
 
 function SummaryMetric({ detail, label, value }: { detail: string; label: string; value: number }) {
   return (
-    <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3">
-      <p className="text-xs font-medium uppercase text-zinc-500">{label}</p>
-      <p className="mt-1 text-2xl font-black text-zinc-50">{formatNumber(value)}</p>
-      <p className="mt-1 text-xs text-zinc-500">{detail}</p>
+    <div className="min-w-0 rounded-xl bg-black/20 px-2 py-1.5 text-center sm:p-3 sm:text-left" title={detail}>
+      <p className="truncate text-[10px] font-bold uppercase tracking-wide text-[var(--sc-muted)] sm:text-xs">{label}</p>
+      <p className="text-xl font-black tabular-nums text-zinc-50 sm:mt-1 sm:text-2xl">{formatNumber(value)}</p>
+      <p className="mt-1 hidden text-xs text-[var(--sc-muted)] sm:block">{detail}</p>
+    </div>
+  );
+}
+
+/** Phones: a jersey with strength and surname instead of the full card. */
+function CompactToken({ offPosPenalty, player }: { offPosPenalty: number; player: LineupCard }) {
+  const blocked = isLineupPlayerBlocked(player);
+  const surname = player.name.split(" ").at(-1) ?? player.name;
+  return (
+    <div
+      className={cn("flex h-[66px] w-full flex-col items-center justify-center gap-0.5 rounded sm:hidden", blocked && "opacity-55 grayscale")}
+      title={player.name}
+    >
+      <span
+        className="relative grid h-9 w-10 place-items-center text-sm font-black tabular-nums text-white shadow"
+        style={{
+          background: "var(--club-color, #3f6f5f)",
+          clipPath: "polygon(22% 0, 78% 0, 100% 18%, 88% 38%, 82% 30%, 82% 100%, 18% 100%, 18% 30%, 12% 38%, 0 18%)",
+        }}
+      >
+        {formatNumber(getTotalSkillValue(player))}
+      </span>
+      <span className="max-w-full truncate px-0.5 text-[10px] font-semibold leading-tight text-zinc-50">{surname}</span>
+      {player.injured ? <span className="rounded bg-rose-500 px-1 text-[8px] font-black uppercase text-white">Verletzt</span> : null}
+      {!player.injured && player.unavailable ? <span className="rounded bg-amber-500 px-1 text-[8px] font-black uppercase text-white">Gesperrt</span> : null}
+      {!blocked && offPosPenalty > 0 ? (
+        <span className="rounded bg-rose-600 px-1 text-[8px] font-black text-white">
+          {!isFinite(offPosPenalty) || offPosPenalty >= 10 ? "TW" : `-${offPosPenalty}★`}
+        </span>
+      ) : null}
     </div>
   );
 }

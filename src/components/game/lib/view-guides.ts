@@ -19,7 +19,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
     summary:
       "Dein zentraler Spielstand: Saisonfortschritt, Finanzen auf einen Blick und der nächste Schritt. Nach Saisonende siehst du hier auch die Auswertung.",
     tips: [
-      "Markiere dich als Fertig, wenn du deine Off-Season-Aufgaben erledigt hast.",
+      "Markiere dich als Fertig, wenn du deine Aufgaben der Saisonpause erledigt hast.",
       "Letztplatzierter der Managerwertung kann einen Comeback-Bonus wählen (Trainingslager, Finanzspritze oder Game-Changer).",
       "Der Host setzt die Phase fort, sobald alle Manager bereit sind.",
     ],
@@ -27,7 +27,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   grounds: {
     title: "Vereinsgelände",
     summary:
-      "Verwalte Finanzen, Investments, Sponsoring, Personal und Game-Changer. In der Off-Season kannst du hier bis zu zwei Investitionen tätigen.",
+      "Verwalte Finanzen, Investments, Sponsoring, Personal und Game-Changer. In der Saisonpause kannst du hier bis zu zwei Investitionen tätigen.",
     tips: [
       "Stadion- und Facility-Upgrades wirken auf Einnahmen und Endgame-Features.",
       "Sponsorenverträge sind prestigebasiert und laufen über mehrere Saisons.",
@@ -45,7 +45,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
     summary:
       "Sieh deinen eigenen Kader und die Teams der anderen Manager. Wechsle zwischen Clubs, um Stärken, Verletzungen und Transferoptionen zu vergleichen.",
     tips: [
-      "Manager-Angebote sind in der Off-Season möglich.",
+      "Manager-Angebote sind in der Saisonpause möglich.",
       "Archetypes werden weiter unten im Detail erklärt.",
     ],
     sections: [
@@ -71,21 +71,21 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   matchday: {
     title: "Spieltagsübersicht",
     summary:
-      "Alle Spiele des aktuellen Spieltags. Locke dein Lineup, löse CPU-Spiele selbst und warte bei PvP auf den Host oder den Gegner.",
+      "Dein Spiel steht oben: Aufstellung bestätigen, dann gegen CPU-Teams selbst simulieren oder gegen Manager jedes Drittel freigeben.",
     tips: [
-      "CPU-Spiele kannst du nach dem Locken sofort auflösen.",
-      "Geheimwaffen kannst du vor dem Match aktivieren.",
+      "Gegen CPU-Teams kannst du nach dem Bestätigen sofort simulieren.",
+      "Geheimwaffen setzt du in deiner Spielkarte vor dem Anpfiff ein.",
     ],
     sections: [
       { id: "overview", label: "Übersicht", description: "Spieltag und Status" },
-      { id: "fixtures", label: "Spiele", description: "Alle Begegnungen" },
+      { id: "fixtures", label: "Dein Spiel", description: "Aufstellung bestätigen und spielen" },
       { id: "secret-weapons", label: "Geheimwaffen", description: "Match-Boni einsetzen" },
     ],
   },
   transfer: {
     title: "Transfermarkt",
     summary:
-      "Kaufe Spieler aus dem Pool und verwalte Manager-zu-Manager-Angebote. Der Markt ist primär in der Off-Season aktiv.",
+      "Kaufe Spieler aus dem Pool und verwalte Manager-zu-Manager-Angebote. Der Markt ist primär in der Saisonpause aktiv.",
     tips: [
       "Eingehende Angebote kannst du annehmen, ablehnen oder kontern.",
       "Ausgehende Angebote laufen bis zur Annahme oder zum Saisonstart.",
@@ -107,7 +107,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
       "Liga- und Managerwertung: kosmetische Ligatabelle, Rang nach Siegpunkten (Manager-Spiele), Stufen aus Kader + Siegpunkte sowie Positionsboard.",
     tips: [
       "Manager-Rang bestimmt Prämien und Sponsoring-Optionen.",
-      "Letzter in der Managerwertung verliert 3 Prestige, darf aber einen Comeback-Bonus in der Off-Season wählen (ausser bei 2x in Folge Letzter).",
+      "Letzter in der Managerwertung verliert 3 Prestige, darf aber einen Comeback-Bonus in der Saisonpause wählen (außer bei 2x in Folge Letzter).",
       "Die Ligatabelle spiegelt Match-Ergebnisse der Saison wider.",
     ],
     sections: [
@@ -119,7 +119,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   training: {
     title: "Training",
     summary:
-      "Trainiere Spieler mit Würfeln in der Off-Season. Jeder Versuch kann Sterne erhöhen — begrenzt durch Trainingslevel und Kapazität.",
+      "Trainiere Spieler mit Würfeln in der Saisonpause. Jeder Versuch kann Sterne erhöhen — begrenzt durch Trainingslevel und Kapazität.",
     tips: [
       "Höhere Trainingsstufen erlauben mehr Versuche und stärkere Steigerungen.",
       "Verletzte Spieler können nicht trainiert werden.",
@@ -202,7 +202,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   prestige: {
     title: "Prestige",
     summary:
-      "Das Prestige-Rennen zum Spielziel: 100 Punkte oder 2. Continental-Cup-Sieg lösen die finale Saison aus. Unter „So sammelst du Prestige“ findest du alle Quellen.",
+      "Das Prestige-Rennen: Wer das Prestige-Ziel oder 2 Siege im Continental Cup erreicht, löst die finale Saison aus. Unter „So sammelst du Prestige“ findest du alle Quellen.",
     tips: [
       "Philosophien wählst du in der Lobby vor dem Draft.",
       "Im Prestige-Rennen kannst du pro Club die vergebenen Punkte aufklappen.",

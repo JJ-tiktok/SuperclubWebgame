@@ -105,7 +105,7 @@ export function getManagerTransferReasonLabel(reason: string) {
     buyer_departure_limit: "Käufer-Limit erreicht",
     empty_offer: "Angebot leer",
     insufficient_money: "Zu wenig Geld",
-    not_offseason: "Nur Offseason",
+    not_offseason: "Nur in der Saisonpause",
     own_player: "Eigener Spieler",
     seller_departure_limit: "Abgangslimit erreicht",
     squad_full: "Kader voll",

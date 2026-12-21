@@ -35,7 +35,7 @@ export function PhilosophySelectionPanel({
   }
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+    <Panel>
       <PanelHeader>
         <div>
           <PanelTitle>Vereinsphilosophie</PanelTitle>

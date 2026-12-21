@@ -20,8 +20,8 @@ import { clubGameChangers, clubPlayers, players } from "@/db/schema";
 const PENDING_SCOPE_LABEL: Record<string, string> = {
   next_match: "im nächsten Spiel",
   next_transfer: "beim nächsten Transfer",
-  next_offseason: "in der nächsten Offseason",
-  current_offseason: "in dieser Offseason",
+  next_offseason: "in der nächsten Saisonpause",
+  current_offseason: "in dieser Saisonpause",
   this_season: "in dieser Saison",
 };
 

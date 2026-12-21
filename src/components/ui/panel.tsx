@@ -2,7 +2,7 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <section className={cn("rounded-lg border border-zinc-800 bg-zinc-950/80 p-4 shadow-sm", className)} {...props} />;
+  return <section className={cn("min-w-0 scroll-mt-24 rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-4 shadow-sm sm:p-5", className)} {...props} />;
 }
 
 export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -10,9 +10,9 @@ export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivEleme
 }
 
 export function PanelTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {
-  return <h2 className={cn("text-base font-semibold text-zinc-50", className)} {...props} />;
+  return <h2 className={cn("text-lg font-bold tracking-tight text-zinc-50", className)} {...props} />;
 }
 
 export function PanelDescription({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
-  return <p className={cn("mt-1 text-sm text-zinc-400", className)} {...props} />;
+  return <p className={cn("mt-1 text-sm text-[var(--sc-muted)]", className)} {...props} />;
 }

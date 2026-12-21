@@ -73,7 +73,7 @@ export function PrestigeView({
   roomCode: string;
   snapshot: LobbySnapshot;
 }) {
-  const [expandedClubId, setExpandedClubId] = useState<string | null>(ownClubId ?? null);
+  const [expandedClubId, setExpandedClubId] = useState<string | null>(null);
 
   if (!prestige?.enabled) {
     return (
@@ -85,10 +85,37 @@ export function PrestigeView({
   }
 
   const ownClub = prestige.clubs.find((club) => club.club_id === ownClubId);
+  const ownRank = prestige.clubs.findIndex((club) => club.club_id === ownClubId) + 1;
+  const lastAward = prestige.own_awards[0];
+  const formatPoints = (value: number) => new Intl.NumberFormat("de-DE").format(value);
+  const ownPoints = ownClub?.prestige_points ?? 0;
+  const ownProgress = Math.max(0, Math.min(100, Math.round((ownPoints / Math.max(1, prestige.target)) * 100)));
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={roomCode} view="prestige" />
+      {ownClub ? (
+        <section className="rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)] p-4 sm:p-5" aria-labelledby="prestige-own">
+          <p className="text-xs font-bold uppercase tracking-wide text-[var(--sc-muted)]" id="prestige-own">
+            Dein Stand{ownRank > 0 ? ` · Platz ${ownRank} von ${prestige.clubs.length}` : ""}
+          </p>
+          <p className="sc-num mt-1 text-3xl font-bold text-zinc-50">
+            <span className={ownPoints < 0 ? "text-[var(--sc-danger)]" : undefined}>{formatPoints(ownPoints)}</span>
+            <span className="text-base font-semibold text-[var(--sc-muted)]"> von {formatPoints(prestige.target)} Prestige</span>
+          </p>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-black/40" aria-hidden>
+            <div className="h-full rounded-full bg-[var(--sc-lime)]" style={{ width: `${ownProgress}%` }} />
+          </div>
+          <p className="mt-3 text-sm text-zinc-300">
+            {lastAward
+              ? `Zuletzt ${formatPrestigeAwardPoints(lastAward.points)}: ${formatPrestigeAwardLabel(lastAward.category, lastAward.metadata)} (Saison ${lastAward.season_number}).`
+              : "Noch keine Prestige-Punkte vergeben."}
+          </p>
+          <p className="mt-1 text-xs text-[var(--sc-muted)]">
+            Das Spiel geht in die finale Saison, sobald ein Verein {formatPoints(prestige.target)} Prestige oder 2 Siege im Continental Cup hat.
+            {prestige.is_final_season ? " Die finale Saison läuft." : ""}
+          </p>
+        </section>
+      ) : null}
 
       {prestige.game_completed ? (
         <Panel className="border-amber-700/60 bg-amber-950/30">
@@ -108,18 +135,15 @@ export function PrestigeView({
         </Panel>
       ) : null}
 
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Prestige-Rennen</PanelTitle>
             <PanelDescription>
-              Ziel: {prestige.target} Prestige oder 2. Continental-Cup-Sieg löst die finale Saison aus.
-              {prestige.is_final_season ? " Aktuell läuft die finale Saison." : ""}
-              {" "}
-              Klicke auf einen Club, um die vergebenen Punkte zu sehen.
+              Tippe auf einen Verein, um seine Punkte zu sehen.
             </PanelDescription>
           </div>
-          <Target size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Target size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
 
         <div className="space-y-3">
@@ -143,7 +167,7 @@ export function PrestigeView({
                     {club.philosophy_fulfilled ? <Badge tone="green">Philosophie erfüllt</Badge> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge tone={club.prestige_points < 0 ? "red" : "amber"}>{club.prestige_points} Prestige</Badge>
+                    <Badge tone={club.prestige_points < 0 ? "red" : "amber"}>{formatPoints(club.prestige_points)} Prestige</Badge>
                     {club.continental_wins > 0 ? (
                       <Badge tone="blue">
                         <Trophy size={12} aria-hidden />
@@ -187,16 +211,24 @@ export function PrestigeView({
         </div>
       </Panel>
 
-      <PrestigeEarningGuide />
+      <details className="group rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-zinc-100 sm:px-5 [&::-webkit-details-marker]:hidden">
+          So sammelst du Prestige
+          <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden />
+        </summary>
+        <div className="[&>section]:border-0 [&>section]:bg-transparent">
+          <PrestigeEarningGuide />
+        </div>
+      </details>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+        <Panel>
           <PanelHeader>
             <div>
               <PanelTitle>Deine Philosophie</PanelTitle>
               <PanelDescription>Einmaliges Langzeitziel mit Prestige-Bonus.</PanelDescription>
             </div>
-            <Medal size={18} className="text-[var(--club-color)]" aria-hidden />
+            <Medal size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {ownClub?.philosophy_label ? (
             <div className="space-y-2">
@@ -220,7 +252,7 @@ export function PrestigeView({
           )}
         </Panel>
 
-        <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+        <Panel>
           <PanelHeader>
             <div>
               <PanelTitle>Deine Prestige-Historie</PanelTitle>
@@ -249,10 +281,11 @@ export function PrestigeView({
       </div>
 
       {snapshot.game.phase === "completed" ? null : (
-        <p className="text-xs text-zinc-600">
-          Final-Saison {prestige.final_season_number ? `#${prestige.final_season_number}` : "noch nicht ausgelöst"}.
+        <p className="text-xs text-zinc-400">
+          Finale Saison: {prestige.final_season_number ? `Saison ${prestige.final_season_number}` : "noch nicht ausgelöst"}.
         </p>
       )}
+      <ViewGuidePanel roomCode={roomCode} view="prestige" />
     </div>
   );
 }

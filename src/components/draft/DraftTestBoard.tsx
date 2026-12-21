@@ -159,7 +159,7 @@ export function DraftTestBoard() {
 
         <div className="grid gap-4 lg:grid-cols-[1fr_340px]">
           <section className="space-y-4">
-            <Panel className="border-emerald-900/70 bg-zinc-950/85">
+            <Panel className="border-emerald-900/70">
               <PanelHeader>
                 <div>
                   <PanelTitle>Draft Board</PanelTitle>
@@ -200,7 +200,7 @@ export function DraftTestBoard() {
           </section>
 
           <aside className="space-y-4">
-            <Panel className="border-emerald-900/70 bg-zinc-950/85">
+            <Panel className="border-emerald-900/70">
               <PanelHeader>
                 <div>
                   <PanelTitle>Manager</PanelTitle>
@@ -233,7 +233,7 @@ export function DraftTestBoard() {
               </div>
             </Panel>
 
-            <Panel className="border-emerald-900/70 bg-zinc-950/85">
+            <Panel className="border-emerald-900/70">
               <PanelHeader>
                 <div>
                   <PanelTitle>Pick-Historie</PanelTitle>

@@ -35,13 +35,13 @@ export function SettingsView({
   return (
     <div className="space-y-4">
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="settings" />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Settings</PanelTitle>
             <PanelDescription>Allgemeine Einstellungen für diesen Spielstand.</PanelDescription>
           </div>
-          <Settings size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Settings size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4">
@@ -59,13 +59,13 @@ export function SettingsView({
         </div>
       </Panel>
 
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Spielregeln</PanelTitle>
             <PanelDescription>Diese Optionen gelten direkt für den laufenden Spielstand.</PanelDescription>
           </div>
-          <Settings size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Settings size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <form action={updateGameSettingsAction} className="grid gap-3 md:grid-cols-3 xl:grid-cols-[1fr_1fr_1fr_auto] xl:items-end">
           <input name="game_id" type="hidden" value={snapshot.game.id} />
@@ -78,7 +78,7 @@ export function SettingsView({
             disabled={!isHost}
             label="Continental Cup"
             name="continental_cup_enabled"
-            text="Turnier nach geraden Saisons zwischen Saisonabschluss und Off-Season."
+            text="Turnier nach geraden Saisons zwischen Saisonabschluss und Saisonpause."
           />
           <FeatureToggle
             defaultChecked={sponsoringEnabled}

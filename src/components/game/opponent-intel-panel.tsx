@@ -67,7 +67,7 @@ function LineupTable({ lineup }: { lineup: LineupSnapshotSide }) {
             <p className="truncate font-medium text-zinc-100">{starter.display_name}</p>
             <p className="text-zinc-500">{starter.zone}</p>
           </div>
-          <p className="shrink-0 font-semibold text-[var(--club-color)]">{formatStars(starter.stars)}</p>
+          <p className="shrink-0 font-semibold text-[var(--club-text)]">{formatStars(starter.stars)}</p>
         </div>
       ))}
     </div>
@@ -93,15 +93,15 @@ export function OpponentIntelPanel({
   }
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="intel">
+    <Panel id="intel">
       <PanelHeader>
         <div>
           <PanelTitle>Analyse: {opponentName}</PanelTitle>
           <PanelDescription>
-            {showLive ? "Live-Spionage der gelockten Gegner-Aufstellung." : `Letzte Aufstellung (Spieltag ${lastMatch?.matchday ?? "–"}).`}
+            {showLive ? "Live-Einblick in die bestätigte Gegner-Aufstellung." : `Letzte Aufstellung (Spieltag ${lastMatch?.matchday ?? "–"}).`}
           </PanelDescription>
         </div>
-        <Eye size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Eye size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
       <div className="space-y-4 p-4 pt-0">
         {showLive ? (

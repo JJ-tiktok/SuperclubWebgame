@@ -27,13 +27,13 @@ export function PlayerHighlightsPanel({
   }
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="player-highlights">
+    <Panel id="player-highlights">
       <PanelHeader>
         <div>
           <PanelTitle>Kader-Highlights</PanelTitle>
           <PanelDescription>Deine prägenden Spieler — inklusive eigener Namen.</PanelDescription>
         </div>
-        <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Users size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -45,7 +45,7 @@ export function PlayerHighlightsPanel({
               key={entry.category}
             >
               <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
-                <Icon size={14} className="text-[var(--club-color)]" aria-hidden />
+                <Icon size={14} className="text-[var(--club-text)]" aria-hidden />
                 {entry.label}
               </div>
               <p className="text-base font-semibold text-zinc-50">{entry.displayName}</p>

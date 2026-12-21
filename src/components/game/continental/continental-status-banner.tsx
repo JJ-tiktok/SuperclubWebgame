@@ -125,7 +125,7 @@ export function ContinentalStatusBanner({
         <p className="mt-3 text-sm text-emerald-300">
           Turnier beendet.
           {isHost
-            ? " Nutze oben „Fortsetzen“, um in die Off-Season zu wechseln."
+            ? " Nutze oben „Fortsetzen“, um in die Saisonpause zu wechseln."
             : " Der Host kann oben „Fortsetzen“ wählen."}
         </p>
       ) : null}

@@ -26,15 +26,15 @@ export function ContinentalView({
     return (
       <div className="space-y-4">
         <ViewGuidePanel roomCode={snapshot.game.room_code} view="continental" />
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Continental Cup</PanelTitle>
             <PanelDescription>
-              Der Continental Cup startet nach geraden Saisons zwischen Saisonabschluss und Off-Season.
+              Der Continental Cup startet nach geraden Saisons zwischen Saisonabschluss und Saisonpause.
             </PanelDescription>
           </div>
-          <Trophy size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Trophy size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
       </div>

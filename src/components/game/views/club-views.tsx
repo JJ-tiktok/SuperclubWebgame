@@ -19,6 +19,7 @@ import {
   UserMinus,
   Users,
   X,
+  ChevronDown,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -111,13 +112,13 @@ export function ClubOverviewView({
 
   if (!ownClub || !overview) {
     return (
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>{focus === "squad" ? "Kaderübersicht" : "Vereinsgelände"}</PanelTitle>
             <PanelDescription>Clubdaten werden geladen.</PanelDescription>
           </div>
-          <Building2 size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Building2 size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
       </Panel>
     );
@@ -139,7 +140,7 @@ export function ClubOverviewView({
       {focus === "grounds" ? <FacilityUpgradePanel ownClub={ownClub} overview={overview} snapshot={snapshot} /> : null}
       {focus === "grounds" ? (
         snapshot.game.settings.sponsoring_enabled === false ? (
-          <Panel className="border-zinc-800 bg-zinc-950/85">
+          <Panel>
             <PanelHeader>
               <div>
                 <PanelTitle>Sponsoring</PanelTitle>
@@ -190,13 +191,13 @@ export function ClubFinancePanel({
     : `Manager-Rang #${managerRank} · letztes Saisonende`;
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="finance">
+    <Panel id="finance">
       <PanelHeader>
         <div>
           <PanelTitle>{ownClub.club_name}</PanelTitle>
           <PanelDescription>Finanzen und voraussichtliche Saisonabrechnung.</PanelDescription>
         </div>
-        <Banknote size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Banknote size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
@@ -249,7 +250,7 @@ export function ClubFinancePanel({
           <div className="flex items-center justify-between">
             <div>
               <p className="text-sm font-semibold text-zinc-200">Netto bei Saisonabschluss</p>
-              <p className="text-xs text-zinc-500">Abrechnung erfolgt am Saisonende. Rang und Status zum Zeitpunkt der Abrechnung massgeblich.</p>
+              <p className="text-xs text-zinc-500">Abrechnung erfolgt am Saisonende. Rang und Status zum Zeitpunkt der Abrechnung maßgeblich.</p>
             </div>
             <p className={cn("ml-4 shrink-0 text-xl font-black", net >= 0 ? "text-emerald-200" : "text-rose-200")}>
               {net >= 0 ? "+" : ""}{formatMoney(net)}
@@ -300,7 +301,7 @@ export function FacilityUpgradePanel({
     return (
       <div className="mt-3 space-y-2 rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs">
         <div>
-          <p className="font-semibold text-zinc-400">Aktuell (L{level})</p>
+          <p className="font-semibold text-zinc-400">Aktuell (Stufe {level})</p>
           <p className="mt-1 text-zinc-300">
             {cur.players} Spieler/Phase · max +{cur.maxStarsPerPlayer} Stern(e)/Spieler
             {cur.guaranteedStarForPlayers > 0 ? " · +1 Stern garantiert" : ""}
@@ -308,7 +309,7 @@ export function FacilityUpgradePanel({
         </div>
         {next ? (
           <div className="border-t border-zinc-800 pt-2">
-            <p className="font-semibold text-[var(--club-color)]">Stufe {level + 1}</p>
+            <p className="font-semibold text-[var(--club-text)]">Stufe {level + 1}</p>
             <p className="mt-1 text-zinc-400">
               {next.players} Spieler/Phase · max +{next.maxStarsPerPlayer} Stern(e)/Spieler
               {next.guaranteedStarForPlayers > 0 ? " · +1 Stern garantiert" : ""}
@@ -316,7 +317,7 @@ export function FacilityUpgradePanel({
           </div>
         ) : (
           <div className="border-t border-zinc-800 pt-2">
-            <p className="text-zinc-600">Maximalstufe erreicht.</p>
+            <p className="text-zinc-400">Höchste Stufe erreicht.</p>
           </div>
         )}
       </div>
@@ -329,17 +330,17 @@ export function FacilityUpgradePanel({
     return (
       <div className="mt-3 space-y-2 rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs">
         <div>
-          <p className="font-semibold text-zinc-400">Aktuell (L{level})</p>
+          <p className="font-semibold text-zinc-400">Aktuell (Stufe {level})</p>
           <p className="mt-1 text-zinc-300">{cur.players} Karte(n) pro Scouting-Phase</p>
         </div>
         {next ? (
           <div className="border-t border-zinc-800 pt-2">
-            <p className="font-semibold text-[var(--club-color)]">Stufe {level + 1}</p>
+            <p className="font-semibold text-[var(--club-text)]">Stufe {level + 1}</p>
             <p className="mt-1 text-zinc-400">{next.players} Karte(n) pro Scouting-Phase</p>
           </div>
         ) : (
           <div className="border-t border-zinc-800 pt-2">
-            <p className="text-zinc-600">Maximalstufe erreicht.</p>
+            <p className="text-zinc-400">Höchste Stufe erreicht.</p>
           </div>
         )}
       </div>
@@ -364,9 +365,9 @@ export function FacilityUpgradePanel({
                 onClick={() => setStadiumViewStatus(st)}
                 type="button"
                 className={cn(
-                  "rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors",
+                  "min-h-9 rounded-md px-2 text-xs font-semibold transition-colors",
                   isSelected
-                    ? "bg-[var(--club-color)] text-zinc-950"
+                    ? "bg-zinc-100 text-zinc-950"
                     : "bg-zinc-800 text-zinc-400 hover:bg-zinc-700 hover:text-zinc-200",
                   isOwn && !isSelected && "ring-1 ring-[var(--club-color)]/50",
                 )}
@@ -376,7 +377,7 @@ export function FacilityUpgradePanel({
             );
           })}
         </div>
-        <div className="grid grid-cols-4 gap-1">
+        <div className="sc-num grid grid-cols-2 gap-1.5">
           {LEVELS.map((lvl) => {
             const income = getStadiumIncome(lvl, stadiumViewStatus);
             const isCurrent = lvl === currentLevel;
@@ -384,16 +385,19 @@ export function FacilityUpgradePanel({
               <div
                 key={lvl}
                 className={cn(
-                  "rounded border px-1.5 py-1.5 text-center",
+                  "flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2",
                   isCurrent
                     ? "border-[var(--club-color)] bg-[var(--club-color)]/15"
                     : lvl < currentLevel
-                      ? "border-zinc-800 bg-zinc-900/30 opacity-40"
+                      ? "border-zinc-800 bg-zinc-900/30"
                       : "border-zinc-700 bg-zinc-900/50",
                 )}
               >
-                <p className={cn("font-semibold", isCurrent ? "text-[var(--club-color)]" : lvl > currentLevel ? "text-zinc-300" : "text-zinc-600")}>L{lvl}</p>
-                <p className={cn("mt-0.5", isCurrent ? "text-[var(--club-color)]" : lvl > currentLevel ? "text-zinc-400" : "text-zinc-700")}>{formatMoney(income)}</p>
+                <span className={cn("font-semibold", isCurrent ? "text-zinc-50" : lvl > currentLevel ? "text-zinc-300" : "text-zinc-400")}>
+                  Stufe {lvl}
+                  {isCurrent ? <span className="sr-only"> (aktuell)</span> : null}
+                </span>
+                <span className={cn("font-bold", isCurrent ? "text-[var(--club-text)]" : lvl > currentLevel ? "text-zinc-200" : "text-zinc-400")}>{formatMoney(income)}</span>
               </div>
             );
           })}
@@ -415,16 +419,16 @@ export function FacilityUpgradePanel({
   ];
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="facilities">
+    <Panel id="facilities">
       <PanelHeader>
         <div>
           <PanelTitle>Vereinsgelände</PanelTitle>
           <PanelDescription>
-            {overview.investments.length}/{actionLimit} Investment-Aktionen in Saison {overview.season_number} verwendet.
+            {overview.investments.length} von {actionLimit} Ausbau-Aktionen in Saison {overview.season_number} genutzt.
             {ownClub.construction_yard_built ? " · Bauhof: +2 Slots" : ""}
           </PanelDescription>
         </div>
-        <Building2 size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Building2 size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
       <div className="grid gap-3 lg:grid-cols-3 xl:grid-cols-4">
         {facilities.map((facility) => {
@@ -443,7 +447,7 @@ export function FacilityUpgradePanel({
           const disabledTitle = stadiumBlocked
             ? "Denkmalschutz-Sponsoring: Stadionausbau gesperrt"
             : !investmentPhaseActive
-              ? "Nur in der Investmentphase"
+              ? "Ausbau ist nur in der Saisonpause möglich"
               : check.ok
                 ? "Upgrade kaufen"
                 : getUpgradeReasonLabel(check.reason);
@@ -453,16 +457,16 @@ export function FacilityUpgradePanel({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-zinc-50">{facility.label}</p>
-                  <p className="mt-0.5 text-xs font-bold text-[var(--club-color)]">Level {facility.level}/4</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--club-text)]">Stufe {facility.level} von 4</p>
                 </div>
-                <Icon size={18} className="text-[var(--club-color)]" aria-hidden />
+                <Icon size={18} className="text-[var(--club-text)]" aria-hidden />
               </div>
 
               {facility.renderEffects(facility.level)}
 
-              <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                <span>Nächstes Upgrade</span>
-                <span className="font-semibold text-zinc-300">{facility.level >= 4 ? "Max erreicht" : formatMoney(cost)}</span>
+              <div className="mt-3 flex items-center justify-between text-sm text-zinc-400">
+                <span>Nächste Stufe kostet</span>
+                <span className="sc-num font-bold text-zinc-50">{facility.level >= 4 ? "Höchste Stufe erreicht" : formatMoney(cost)}</span>
               </div>
               <form action={upgradeInvestmentAction} className="mt-2">
                 <input name="game_id" type="hidden" value={snapshot.game.id} />
@@ -478,9 +482,9 @@ export function FacilityUpgradePanel({
                   {stadiumBlocked
                     ? "Stadionausbau gesperrt"
                     : !investmentPhaseActive
-                      ? "Investmentphase abwarten"
+                      ? "Nur in der Saisonpause"
                       : check.ok
-                        ? "Upgrade kaufen"
+                        ? `Ausbauen · ${formatMoney(cost)}`
                         : getUpgradeReasonLabel(check.reason)}
                 </Button>
               </form>
@@ -491,8 +495,8 @@ export function FacilityUpgradePanel({
         {(
           [
             { action: "medical" as EndgameFacilityAction, icon: HeartPulse, effects: ["1 manuelle Heilung/Saison", "2 manuelle Heilungen/Saison", "Alle Verletzungen sofort geheilt"] },
-            { action: "analytics" as EndgameFacilityAction, icon: LineChart, effects: ["Letzte Gegner-Aufstellung", "Live-Spionage bei Lock", "Deadline-Day Insider"] },
-            { action: "youth_academy" as EndgameFacilityAction, icon: GraduationCap, effects: ["1 NLZ-Talent/Off-Season", "Archetyp-Umschmiede 1x/Saison", "2 Talente + Trainingsgarantie"] },
+            { action: "analytics" as EndgameFacilityAction, icon: LineChart, effects: ["Letzte Gegner-Aufstellung", "Live-Einblick nach Bestätigung", "Deadline-Day Insider"] },
+            { action: "youth_academy" as EndgameFacilityAction, icon: GraduationCap, effects: ["1 NLZ-Talent je Saisonpause", "Archetyp-Umschmiede 1x/Saison", "2 Talente + Trainingsgarantie"] },
             { action: "construction_yard" as EndgameFacilityAction, icon: Hammer, effects: ["+2 Investment-Aktionen dauerhaft"] },
           ] as const
         ).map((facility) => {
@@ -535,20 +539,20 @@ export function FacilityUpgradePanel({
               ) : null}
               <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs text-zinc-300">
                 {facility.action === "construction_yard" ? (
-                  <p>Einmaliger Kauf — dauerhaft +2 Bauprojekte pro Off-Season.</p>
+                  <p>Einmaliger Kauf — dauerhaft +2 Bauprojekte pro Saisonpause.</p>
                 ) : (
                   <ul className="space-y-1">
                     {facility.effects.map((effect, index) => (
-                      <li className={cn(index + 1 === level ? "font-semibold text-violet-200" : index + 1 < level ? "text-zinc-600 line-through" : "")} key={effect}>
+                      <li className={cn(index + 1 === level ? "font-semibold text-violet-200" : index + 1 < level ? "text-zinc-400 line-through" : "")} key={effect}>
                         Stufe {index + 1}: {effect}
                       </li>
                     ))}
                   </ul>
                 )}
               </div>
-              <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                <span>{facility.action === "construction_yard" && level >= 1 ? "Status" : "Nächstes Upgrade"}</span>
-                <span className="font-semibold text-zinc-300">
+              <div className="mt-3 flex items-center justify-between text-sm text-zinc-400">
+                <span>{facility.action === "construction_yard" && level >= 1 ? "Status" : "Nächste Stufe kostet"}</span>
+                <span className="sc-num font-bold text-zinc-50">
                   {level >= maxLevel ? "Max erreicht" : formatMoney(cost)}
                 </span>
               </div>
@@ -562,7 +566,7 @@ export function FacilityUpgradePanel({
                   disabled={upgradeDisabled}
                   title={
                     !investmentPhaseActive
-                      ? "Nur in der Investmentphase"
+                      ? "Ausbau ist nur in der Saisonpause möglich"
                       : check.ok
                         ? "Upgrade kaufen"
                         : getEndgameUpgradeReasonLabel(check.reason)
@@ -570,11 +574,11 @@ export function FacilityUpgradePanel({
                   type="submit"
                 >
                   {!investmentPhaseActive
-                    ? "Investmentphase abwarten"
+                    ? "Nur in der Saisonpause"
                     : check.ok
                       ? facility.action === "construction_yard" && level >= 1
                         ? "Bereits gebaut"
-                        : "Upgrade kaufen"
+                        : `Ausbauen · ${formatMoney(cost)}`
                       : getEndgameUpgradeReasonLabel(check.reason)}
                 </Button>
               </form>
@@ -617,9 +621,9 @@ export function FacilityUpgradePanel({
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-zinc-50">Mitarbeiter</p>
-                  <p className="mt-0.5 text-xs font-bold text-[var(--club-color)]">{overview.staff.length}/3 angeheuert</p>
+                  <p className="mt-0.5 text-xs font-bold text-[var(--club-text)]">{overview.staff.length}/3 angeheuert</p>
                 </div>
-                <UserCheck size={18} className="text-[var(--club-color)]" aria-hidden />
+                <UserCheck size={18} className="text-[var(--club-text)]" aria-hidden />
               </div>
               <div className="mt-3 rounded-md border border-zinc-800 bg-zinc-950/50 p-3 text-xs">
                 <p className="font-semibold text-zinc-400">Wie es funktioniert</p>
@@ -641,7 +645,7 @@ export function FacilityUpgradePanel({
                   disabled={staffDisabled}
                   title={
                     !investmentPhaseActive
-                      ? "Nur in der Investmentphase"
+                      ? "Ausbau ist nur in der Saisonpause möglich"
                       : staffCheckOk
                         ? hasFreeStaffOffer
                           ? "Gratis Staff-Draw (Game Changer)"
@@ -651,7 +655,7 @@ export function FacilityUpgradePanel({
                   type="submit"
                 >
                   {!investmentPhaseActive
-                    ? "Investmentphase abwarten"
+                    ? "Nur in der Saisonpause"
                     : staffCheckOk
                       ? hasFreeStaffOffer
                         ? "Gratis Mitarbeiter ziehen"
@@ -710,13 +714,13 @@ export function SquadHubPanel({
 
   return (
     <div className="space-y-4">
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="hub">
+      <Panel id="hub">
         <PanelHeader>
           <div>
             <PanelTitle>Kaderübersicht</PanelTitle>
-            <PanelDescription>Eigene und fremde Manager-Kader im direkten Vergleich.</PanelDescription>
+            <PanelDescription>Wähle einen Verein. Dein eigener Kader ist vorausgewählt.</PanelDescription>
           </div>
-          <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Users size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="overflow-x-auto pb-1">
           <div className="flex min-w-max gap-2">
@@ -726,7 +730,7 @@ export function SquadHubPanel({
               return (
                 <Link
                   className={cn(
-                    "inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition",
+                    "inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition",
                     active
                       ? "border-[var(--club-color)] bg-[rgba(var(--club-rgb),0.22)] text-zinc-50"
                       : "border-zinc-800 bg-zinc-950/65 text-zinc-400 hover:border-zinc-700 hover:text-zinc-100",
@@ -743,17 +747,23 @@ export function SquadHubPanel({
         </div>
       </Panel>
 
-      {archetypesEnabled ? (
-        <div id="archetypes">
-          <ArchetypeMatchupGuide />
-        </div>
-      ) : null}
-
       {ownSelected ? (
         <SquadPanel archetypesEnabled={archetypesEnabled} ownClub={ownClub} overview={overview} snapshot={snapshot} title={ownClub.club_name} />
       ) : (
         <OtherClubSquadPanel archetypesEnabled={archetypesEnabled} overview={overview} selectedSquad={selectedSquad} snapshot={snapshot} />
       )}
+
+      {archetypesEnabled ? (
+        <details className="group rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90" id="archetypes">
+          <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-semibold text-zinc-100 [&::-webkit-details-marker]:hidden">
+            Archetypen: wer schlägt wen?
+            <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="px-4 pb-4">
+            <ArchetypeMatchupGuide />
+          </div>
+        </details>
+      ) : null}
     </div>
   );
 }
@@ -789,16 +799,16 @@ export function OtherClubSquadPanel({
       ? "Manager-Transfers sind durch einen Game-Changer gesperrt."
       : isOffseason
         ? "Manager-Angebote sind in dieser Phase möglich."
-        : "Angebote sind erst in der Offseason möglich.";
+        : "Angebote sind erst in der Saisonpause möglich.";
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="roster">
+    <Panel id="roster">
       <PanelHeader>
         <div>
           <PanelTitle>{selectedSquad.club.club_name}</PanelTitle>
           <PanelDescription>{selectedSquad.club.manager_name} - {selectedSquad.player_count} von maximal {MAX_SQUAD_SIZE} Spielern im Kader.</PanelDescription>
         </div>
-        <Eye size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Eye size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
       <div className="grid gap-3 sm:grid-cols-3">
         <Metric detail={`max. ${MAX_SQUAD_SIZE} Spieler`} icon={Users} label="Kadergröße" value={`${selectedSquad.player_count} / ${MAX_SQUAD_SIZE}`} />
@@ -981,6 +991,41 @@ export function TransferOfferModal({
   );
 }
 
+const SQUAD_POSITION_FILTERS = [
+  { key: "all", label: "Alle" },
+  { key: "GK", label: "TW" },
+  { key: "DEF", label: "ABW" },
+  { key: "MID", label: "MF" },
+  { key: "ATT", label: "ANG" },
+] as const;
+type SquadPositionFilter = (typeof SQUAD_POSITION_FILTERS)[number]["key"];
+
+const SQUAD_STATUS_FILTERS = [
+  { key: "all", label: "Alle" },
+  { key: "lineup", label: "Aufgestellt" },
+  { key: "bench", label: "Bank" },
+  { key: "out", label: "Fehlt" },
+] as const;
+type SquadStatusFilter = (typeof SQUAD_STATUS_FILTERS)[number]["key"];
+
+const ZONE_LABELS: Record<string, string> = { GK: "Tor", DEF: "Abwehr", MID: "Mittelfeld", ATT: "Angriff", bench: "Bank" };
+
+function FilterChip({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
+  return (
+    <button
+      aria-pressed={active}
+      className={cn(
+        "h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold transition",
+        active ? "border-zinc-100 bg-zinc-100 text-zinc-950" : "border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5",
+      )}
+      onClick={onClick}
+      type="button"
+    >
+      {label}
+    </button>
+  );
+}
+
 export function SquadPanel({
   archetypesEnabled,
   overview,
@@ -995,7 +1040,11 @@ export function SquadPanel({
   title: string;
 }) {
   const [renameTarget, setRenameTarget] = useState<ClubPlayerSnapshot | null>(null);
+  const [positionFilter, setPositionFilter] = useState<SquadPositionFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<SquadStatusFilter>("all");
+  const [strongestFirst, setStrongestFirst] = useState(false);
   const totalStars = overview.finance.squad_stars;
+  const seasonForFilter = Number(snapshot?.game.settings?.seasonNumber ?? 1);
   const sortedSquad = [...overview.squad].sort((a, b) => {
     const posDiff = getPositionRank(a.player) - getPositionRank(b.player);
     if (posDiff !== 0) return posDiff;
@@ -1004,6 +1053,20 @@ export function SquadPanel({
     return getClubPlayerDisplayName(a).localeCompare(getClubPlayerDisplayName(b), "de");
   });
   const playerCount = overview.squad.length;
+  const visibleSquad = sortedSquad
+    .filter((owned) => {
+      if (positionFilter === "all") return true;
+      const positions = owned.player.eligible_positions?.length ? owned.player.eligible_positions : [owned.player.position];
+      return positions.includes(positionFilter);
+    })
+    .filter((owned) => {
+      if (statusFilter === "all") return true;
+      const out = owned.injured || isPlayerUnavailableForSeason(seasonForFilter, owned.unavailable_until_season);
+      if (statusFilter === "out") return out;
+      if (out) return false;
+      return statusFilter === "bench" ? owned.current_zone === "bench" : owned.current_zone !== "bench";
+    })
+    .sort((a, b) => (strongestFirst ? Number(b.current_stars) - Number(a.current_stars) : 0));
 
   const miraHealCharges = overview.staff_heals_remaining ?? 0;
   const medicalHealsRemaining = overview.medical_heals_remaining ?? 0;
@@ -1012,38 +1075,18 @@ export function SquadPanel({
   const nlzRespecAvailable = overview.nlz_archetype_respec_available ?? false;
 
   return (
-    <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="roster">
+    <Panel id="roster">
       <PanelHeader>
         <div>
           <PanelTitle>{title}</PanelTitle>
-          <PanelDescription>{playerCount} von maximal {MAX_SQUAD_SIZE} Spielern im Kader.</PanelDescription>
+          <PanelDescription>{playerCount} von maximal {MAX_SQUAD_SIZE} Spielern</PanelDescription>
         </div>
-        <Users size={18} className="text-[var(--club-color)]" aria-hidden />
+        <Users size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric
-          detail={`max. ${MAX_SQUAD_SIZE} Spieler`}
-          icon={Users}
-          label="Kadergrösse"
-          value={`${playerCount} / ${MAX_SQUAD_SIZE}`}
-        />
-        <Metric
-          detail={`${MAX_SQUAD_SIZE - playerCount} Plätze frei`}
-          icon={Sparkles}
-          label="Kadersterne gesamt"
-          value={formatStars(totalStars)}
-        />
-        <Metric
-          detail="Durchschnitt pro Spieler"
-          icon={Sparkles}
-          label="Ø Sterne"
-          value={playerCount > 0 ? formatStars(totalStars / playerCount) : "–"}
-        />
-      </div>
-      {overview.squad.length > 0 ? <SquadPositionBreakdown className="mt-3" squad={overview.squad} /> : null}
-      {archetypesEnabled ? (
-        <SquadArchetypeOverview className="mt-3" clubName={title} showMatchupGuide={false} squad={overview.squad} />
-      ) : null}
+      <p className="sc-num -mt-2 mb-3 text-sm text-zinc-300">
+        {formatStars(totalStars)} Kadersterne · Ø {playerCount > 0 ? formatStars(totalStars / playerCount) : "–"} pro Spieler ·{" "}
+        {MAX_SQUAD_SIZE - playerCount} Plätze frei
+      </p>
       {miraHealCharges > 0 && (
         <div className="rounded-md border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-300">
           <p className="font-semibold">Mira Cleure aktiv — noch {miraHealCharges} Heilung(en) bis zum nächsten Spieltag</p>
@@ -1062,32 +1105,57 @@ export function SquadPanel({
           Noch keine Spieler im Kader. Nach dem Draft erscheinen sie hier.
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {sortedSquad.map((owned) => {
+        <>
+        <div className="mb-3 space-y-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Nach Position filtern">
+            {SQUAD_POSITION_FILTERS.map((filter) => (
+              <FilterChip active={positionFilter === filter.key} key={filter.key} label={filter.label} onClick={() => setPositionFilter(filter.key)} />
+            ))}
+          </div>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Nach Einsatz filtern">
+            {SQUAD_STATUS_FILTERS.map((filter) => (
+              <FilterChip active={statusFilter === filter.key} key={filter.key} label={filter.label} onClick={() => setStatusFilter(filter.key)} />
+            ))}
+            <FilterChip active={strongestFirst} label="Stärkste zuerst" onClick={() => setStrongestFirst((value) => !value)} />
+          </div>
+          <p className="text-xs text-[var(--sc-muted)]" aria-live="polite">
+            {visibleSquad.length} von {playerCount} Spielern
+          </p>
+        </div>
+        {visibleSquad.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-[var(--sc-line)] p-3 text-sm text-zinc-400">Kein Spieler passt zu diesem Filter.</p>
+        ) : null}
+        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+          {visibleSquad.map((owned) => {
             const card = mapOwnedPlayerToCardData(owned);
             const seasonNumber = Number(snapshot?.game.settings?.seasonNumber ?? 1);
             const isUnavailable = isPlayerUnavailableForSeason(seasonNumber, owned.unavailable_until_season);
 
             return (
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/45 p-2" key={owned.id}>
+              <div className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900/45 p-1 sm:p-2" key={owned.id}>
                 <PlayerCard disabled={owned.injured || isUnavailable} player={card} showArchetypes={archetypesEnabled} variant="draft" />
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-zinc-400">
-                  <SmallInfo
-                    label="Status"
-                    value={
-                      isUnavailable
-                        ? "Gesperrt (Saison)"
-                        : owned.injured
-                          ? "Verletzt"
-                          : owned.current_zone === "bench"
-                            ? "Nicht aufgestellt"
-                            : "Aufgestellt"
-                    }
-                  />
-                  <SmallInfo label="Zone" value={owned.current_zone} />
-                </div>
+                {/* Full name: the narrow card may cut it off on phones. */}
+                <p className="mt-1.5 break-words px-1 text-xs font-semibold text-zinc-100 sm:hidden">{getClubPlayerDisplayName(owned)}</p>
+                <p
+                  className={cn(
+                    "mt-1.5 rounded-md px-2 py-1 text-center text-xs font-semibold",
+                    isUnavailable || owned.injured
+                      ? "bg-rose-950/60 text-rose-200"
+                      : owned.current_zone === "bench"
+                        ? "bg-zinc-800 text-zinc-300"
+                        : "bg-emerald-950/60 text-emerald-200",
+                  )}
+                >
+                  {isUnavailable
+                    ? "Gesperrt diese Saison"
+                    : owned.injured
+                      ? "Verletzt"
+                      : owned.current_zone === "bench"
+                        ? "Bank"
+                        : `Aufgestellt · ${ZONE_LABELS[owned.current_zone] ?? owned.current_zone}`}
+                </p>
                 {ownClub && snapshot ? (
-                  <Button className="mt-2 h-7 w-full text-xs" onClick={() => setRenameTarget(owned)} type="button" variant="outline">
+                  <Button className="mt-2 w-full text-xs" onClick={() => setRenameTarget(owned)} size="sm" type="button" variant="outline">
                     <Pencil size={13} aria-hidden />
                     Umbenennen
                   </Button>
@@ -1145,7 +1213,22 @@ export function SquadPanel({
             );
           })}
         </div>
+        </>
       )}
+      {overview.squad.length > 0 ? (
+        <details className="group mt-4 rounded-xl border border-[var(--sc-line)] bg-black/20">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between px-3 text-sm font-semibold text-zinc-100 [&::-webkit-details-marker]:hidden">
+            Kaderstatistik: Positionen{archetypesEnabled ? " und Archetypen" : ""}
+            <ChevronDown className="h-4 w-4 transition group-open:rotate-180" aria-hidden />
+          </summary>
+          <div className="px-3 pb-3">
+            <SquadPositionBreakdown squad={overview.squad} />
+            {archetypesEnabled ? (
+              <SquadArchetypeOverview className="mt-3" clubName={title} showMatchupGuide={false} squad={overview.squad} />
+            ) : null}
+          </div>
+        </details>
+      ) : null}
       {renameTarget && ownClub && snapshot ? (
         <RenameClubPlayerModal
           onClose={() => setRenameTarget(null)}
@@ -1237,13 +1320,13 @@ export function ClubCardsPanel({
 }) {
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85">
+      <Panel>
         <PanelHeader>
           <div>
             <PanelTitle>Mitarbeiter ({overview.staff.length}/3)</PanelTitle>
             <PanelDescription>Aktive Staff-Karten des Clubs.</PanelDescription>
           </div>
-          <Crown size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Crown size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         {overview.staff.length === 0 ? (
           <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">Noch keine Mitarbeiter.</div>
@@ -1278,13 +1361,13 @@ export function ClubCardsPanel({
           </div>
         )}
       </Panel>
-      <Panel className="border-[var(--club-border)] bg-zinc-950/85" id="game-changer">
+      <Panel id="game-changer">
         <PanelHeader>
           <div>
             <PanelTitle>Game-Changer &amp; Effekte</PanelTitle>
             <PanelDescription>Offene Effekte, Verlauf und Geheimwaffen.</PanelDescription>
           </div>
-          <Sparkles size={18} className="text-[var(--club-color)]" aria-hidden />
+          <Sparkles size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <PendingEffectsList
           currentSeasonNumber={overview.season_number}
@@ -1326,13 +1409,13 @@ export function StaffMarketView({
   snapshot: LobbySnapshot;
 }) {
   return (
-    <Panel className="border-[var(--club-color)] bg-zinc-950/85" id="staff">
+    <Panel className="border-[var(--club-color)]" id="staff">
       <PanelHeader>
         <div>
           <PanelTitle>Mitarbeitermarkt</PanelTitle>
           <PanelDescription>Wähle einen Mitarbeiter zur Rekrutierung oder lehne beide ab.</PanelDescription>
         </div>
-        <UserCheck size={18} className="text-[var(--club-color)]" aria-hidden />
+        <UserCheck size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
       <div className="grid gap-4 sm:grid-cols-2">
         {offer.offered_cards.map((card) => {

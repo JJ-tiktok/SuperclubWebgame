@@ -347,6 +347,8 @@ export type ClubFinanceSnapshot = {
   wages: number;
   stadium_income: number;
   placement_reward: number;
+  /** Manager rank the placement reward is based on. */
+  placement_rank?: number;
   projected_income: number;
   projected_net: number;
   /** Status after Game Changer override (Fanmarsch / Pressekonferenz). */

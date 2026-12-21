@@ -57,7 +57,7 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   lineup: {
     title: "Aufstellung",
     summary:
-      "Stelle dein Team per Drag & Drop auf, wähle einen Captain und prüfe Gegner-Infos. Vor dem Spieltag musst du dein Lineup locken.",
+      "Stelle dein Team per Drag & Drop auf, wähle einen Captain und prüfe Gegner-Infos. Vor dem Spieltag musst du deine Aufstellung bestätigen.",
     tips: [
       "Ohne eigenen Torwart wird automatisch Given (1 Stern) eingesetzt.",
       "Captain-Boost gilt nur für die Zone des gewählten Spielers.",
@@ -175,14 +175,14 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
   continental: {
     title: "Continental Cup",
     summary:
-      "Das 32er-K.-o.-Turnier in geraden Saisons. Locke dein Lineup, spiele deine Runde und verfolge den Bracket — Prämien ab dem Halbfinale.",
+      "Das 32er-K.-o.-Turnier in geraden Saisons. Bestätige deine Aufstellung, spiele deine Runde und verfolge den Bracket — Prämien ab dem Halbfinale.",
     tips: [
       "Nur qualifizierte Clubs (min. Mittlerer Tabellenplatz) nehmen teil.",
       "CPU-Spiele werden automatisch simuliert, sobald deine Runde abgeschlossen ist.",
     ],
     sections: [
       { id: "status", label: "Status", description: "Runde und Prämien" },
-      { id: "match", label: "Dein Spiel", description: "Lineup locken & spielen" },
+      { id: "match", label: "Dein Spiel", description: "Aufstellung bestätigen & spielen" },
       { id: "bracket", label: "Turnierbaum", description: "Alle Paarungen" },
     ],
   },

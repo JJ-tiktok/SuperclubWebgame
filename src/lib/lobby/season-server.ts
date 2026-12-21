@@ -76,7 +76,7 @@ export async function areSeasonFixturesComplete(db: Queryable, gameId: string, s
 }
 
 /** Human managers ranked by season score (manager duels), then squad stars, then name. */
-async function getManagerScoreRows(db: Queryable, gameId: string, seasonNumber: number) {
+export async function getManagerScoreRows(db: Queryable, gameId: string, seasonNumber: number) {
   const [standings, squadRows] = await Promise.all([
     db
       .select({

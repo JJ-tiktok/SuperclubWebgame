@@ -57,7 +57,14 @@ export function normalizeView(value: string | undefined, phase?: string): GameVi
   return GAME_VIEWS.includes(value as GameView) ? (value as GameView) : "dashboard";
 }
 
+/**
+ * From one million up always in "Mio. €" with at most one decimal, so 1.040 Mio.
+ * does not collapse to "1 Mrd." and hide what a manager can really spend.
+ */
 export function formatMoney(value: number): string {
+  if (Math.abs(value) >= 1_000_000) {
+    return `${new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1 }).format(value / 1_000_000)}\u00a0Mio.\u00a0€`;
+  }
   return new Intl.NumberFormat("de-DE", {
     currency: "EUR",
     maximumFractionDigits: 0,

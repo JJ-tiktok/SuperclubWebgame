@@ -281,7 +281,7 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "captain_reassign":
       return "Captain neu zuweisen (Boost auf anderen Spieler)";
     case "lineup_reopen":
-      return "Aufstellung erneut öffnen und neu locken";
+      return "Aufstellung erneut öffnen und neu bestätigen";
     case "injure_opponent":
       return effect.duration === "season"
         ? "Gegner-Spieler verletzen (Rest der Saison)"

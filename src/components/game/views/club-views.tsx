@@ -72,7 +72,7 @@ import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/u
 import { ARCHETYPE_META } from "@/lib/lobby/archetypes";
 import { canUpgradeFacility, getStaffRecruitBlockReason, getStaffRecruitHint, getStaffRecruitReasonLabel, getUpgradeCost, getUpgradeReasonLabel, type UpgradeAction } from "@/lib/lobby/investments";
 import { isOffseasonPendingScopeActive } from "@/lib/lobby/offseason-pending-effects";
-import { isInvestmentPhase } from "@/lib/lobby/phases";
+import { isInvestmentPhase, isSeasonPhase } from "@/lib/lobby/phases";
 import { isClubStatusOverrideActive, resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import { getScoutingCapacity, getStadiumIncome, getTrainingCapacity, MAX_SQUAD_SIZE } from "@/lib/game/rules";
 import {
@@ -179,16 +179,19 @@ export function ClubFinancePanel({
 
   const managerStanding = season?.manager_standings.find((s) => s.club_id === ownClub.id);
   const hasActiveSeason = Boolean(season && !season.setup_error);
-  const managerRank = managerStanding?.rank ?? ownClub.season_rank ?? 1;
+  const managerRank = managerStanding?.rank ?? finance.placement_rank ?? ownClub.season_rank ?? 1;
   const placementReward = finance.placement_reward;
   const stadiumIncome = finance.stadium_income;
   const totalIncome = finance.projected_income;
   const wages = finance.wages;
   const net = finance.projected_net;
 
-  const rankLabel = hasActiveSeason
-    ? `Manager-Rang #${managerRank} · Spieltag ${season?.current_matchday ?? "–"}`
-    : `Manager-Rang #${managerRank} · letztes Saisonende`;
+  const seasonRunning = isSeasonPhase(snapshot.game.phase);
+  const currentMatchday = season?.current_matchday ?? snapshot.own_fixture?.current_matchday;
+  const rankLabel =
+    hasActiveSeason || seasonRunning
+      ? `Platz ${managerRank} der Manager, Stand Spieltag ${currentMatchday ?? "–"}`
+      : `Platz ${managerRank} der Manager, letztes Saisonende`;
 
   return (
     <Panel id="finance">
@@ -202,7 +205,7 @@ export function ClubFinancePanel({
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Metric detail="aktueller Kontostand" icon={Banknote} label="Geld" value={formatMoney(finance.money)} />
-        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne · 1M pro Stern`} icon={Users} label="Gehälter" value={formatMoney(wages)} />
+        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne · 1 Mio. € pro Stern`} icon={Users} label="Gehälter" value={formatMoney(wages)} />
       </div>
 
       <div className="rounded-md border border-zinc-800 bg-zinc-900/70 overflow-hidden">
@@ -240,7 +243,7 @@ export function ClubFinancePanel({
           <div className="flex items-center justify-between px-4 py-2.5">
             <div>
               <p className="text-sm text-zinc-200">Gehälter</p>
-              <p className="text-xs text-zinc-500">{formatStars(finance.squad_stars)} Sterne × 1M</p>
+              <p className="text-xs text-zinc-500">{formatStars(finance.squad_stars)} Sterne × 1 Mio. €</p>
             </div>
             <p className="text-sm font-semibold text-rose-300">−{formatMoney(wages)}</p>
           </div>

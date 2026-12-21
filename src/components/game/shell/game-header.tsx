@@ -1,17 +1,18 @@
 "use client";
 
 import { UserButton } from "@clerk/nextjs";
-import { ArrowLeft, Copy, MoreVertical, Settings } from "lucide-react";
+import { ArrowLeft, Banknote, Copy, MoreVertical, Settings } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ActiveEffectsChip } from "@/components/game/active-effects-chip";
 import { ClubBadge } from "@/components/game/club-badge";
-import { formatSavedLine, getEffectiveClubStatusLabel } from "@/components/game/lib/dashboard-helpers";
+import { formatMoney, formatSavedLine, getEffectiveClubStatusLabel } from "@/components/game/lib/dashboard-helpers";
 import { TaskSheetButton } from "@/components/game/tasks/task-ui";
 import { isClubStatusOverrideActive } from "@/lib/lobby/club-status";
 import type { ManagerTasks } from "@/lib/lobby/manager-tasks";
 import { getPhaseLabel, isFinalSeason } from "@/lib/lobby/phases";
 import type { LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
+import { cn } from "@/lib/utils";
 
 /** "Saison 11 · Spieltag 3" during the season, else "Saison 11 · Saisonpause". */
 export function getGameContextLine(snapshot: LobbySnapshot) {
@@ -36,6 +37,8 @@ export function GameHeader({
 }) {
   const season = Number(snapshot.game.settings?.seasonNumber ?? 1);
   const finalSeason = isFinalSeason(snapshot.game.settings) && snapshot.game.phase !== "completed";
+  const showBalance = ownClub !== undefined && snapshot.game.phase !== "lobby";
+  const financeHref = `/games/${snapshot.game.room_code}?view=grounds#finance`;
   const statusOverride = ownClub && isClubStatusOverrideActive(ownClub, season);
 
   return (
@@ -49,7 +52,23 @@ export function GameHeader({
             {ownClub?.club_name ?? "Spielstand"}
           </h1>
           <p className="truncate text-xs text-[var(--sc-muted)] sm:text-sm">
-            {getGameContextLine(snapshot)}
+            {showBalance ? (
+              <Link
+                aria-label={`Kontostand ${formatMoney(ownClub.money)}, Finanzen öffnen`}
+                className={cn("sc-num font-bold sm:hidden", ownClub.money < 0 ? "text-[var(--sc-danger)]" : "text-[var(--sc-lime)]")}
+                href={financeHref}
+              >
+                {formatMoney(ownClub.money)}
+              </Link>
+            ) : null}
+            {showBalance ? (
+              <>
+                <span className="sm:hidden"> · {getGameContextLine(snapshot).replace("Saison ", "S").replace("Spieltag ", "ST ")}</span>
+                <span className="hidden sm:inline">{getGameContextLine(snapshot)}</span>
+              </>
+            ) : (
+              getGameContextLine(snapshot)
+            )}
             {finalSeason ? <span className="ml-2 font-semibold text-[var(--sc-amber)]">Finale Saison</span> : null}
           </p>
         </div>
@@ -61,6 +80,21 @@ export function GameHeader({
             </span>
           ) : null}
         </div>
+        {showBalance ? (
+          <Link
+            className="hidden min-h-11 items-center gap-2 rounded-lg border border-[var(--sc-line-strong)] px-3 hover:bg-white/5 sm:inline-flex"
+            href={financeHref}
+            title="Finanzen öffnen"
+          >
+            <Banknote className="h-4 w-4 text-[var(--sc-muted)]" aria-hidden />
+            <span className="leading-tight">
+              <span className="block text-[11px] text-[var(--sc-muted)]">Kontostand</span>
+              <span className={cn("sc-num block whitespace-nowrap text-sm font-bold", ownClub.money < 0 ? "text-[var(--sc-danger)]" : "text-[var(--sc-text)]")}>
+                {formatMoney(ownClub.money)}
+              </span>
+            </span>
+          </Link>
+        ) : null}
         {tasks.state !== "spectator" ? <TaskSheetButton snapshot={snapshot} tasks={tasks} /> : null}
         <GameMenu snapshot={snapshot} />
       </div>

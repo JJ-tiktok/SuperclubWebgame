@@ -93,7 +93,8 @@ import {
   resolvePrestigeWinner,
   sumPrestigeAwardPoints,
 } from "@/lib/lobby/prestige";
-import { isFinalSeason } from "@/lib/lobby/phases";
+import { getManagerScoreRows } from "@/lib/lobby/season-server";
+import { isFinalSeason, isSeasonPhase } from "@/lib/lobby/phases";
 import { buildOwnFixtureDigest } from "@/lib/lobby/own-fixture-digest";
 import { and, asc, desc, eq, inArray, isNull, lt, ne, or, type SQL } from "drizzle-orm";
 import { getDb, type Queryable } from "@/db/client";
@@ -1715,7 +1716,14 @@ async function getClubOverviewSnapshot(
     : (club.stadium_level ?? 1);
 
   const stadiumIncome = getStadiumIncome(stadiumLevelEffective, effectiveStatus);
-  const placementReward = getPlacementReward(club.season_rank ?? 1, clubCount);
+  // While a season runs, club.season_rank is the live league rank including CPU teams.
+  // The payout uses the manager rank, so the forecast has to use it as well.
+  const managerRank =
+    isSeasonPhase(game.phase) && profile.loadInvestments
+      ? (await getManagerScoreRows(db, game.id, seasonNumber)).find((row) => row.club_id === clubId)?.rank
+      : undefined;
+  const placementRank = managerRank ?? club.season_rank ?? 1;
+  const placementReward = getPlacementReward(placementRank, clubCount);
   const wages = squadStars * 1_000_000;
 
   const allGameChangers = gameChangerRowsFinal;
@@ -1772,6 +1780,7 @@ async function getClubOverviewSnapshot(
       wages,
       stadium_income: stadiumIncome,
       placement_reward: placementReward,
+      placement_rank: placementRank,
       projected_income: stadiumIncome + placementReward,
       projected_net: stadiumIncome + placementReward - wages,
       effective_status: effectiveStatus,

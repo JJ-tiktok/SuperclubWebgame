@@ -292,7 +292,7 @@ function ContinentalFixtureHeroCard({
                 <input name="fixture_id" type="hidden" value={fixture.id} />
                 <Button className="w-full gap-2" type="submit" variant="primary">
                   <Lock size={14} aria-hidden />
-                  Aufstellung locken
+                  Aufstellung bestätigen
                 </Button>
               </form>
             ) : null}

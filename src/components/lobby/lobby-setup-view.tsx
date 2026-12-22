@@ -8,6 +8,7 @@ import { PrestigeEarningGuide } from "@/components/game/prestige-earning-guide";
 import { GameLengthPanel } from "@/components/lobby/game-length-panel";
 import { PhilosophySelectionPanel } from "@/components/lobby/philosophy-selection-panel";
 import { isPrestigeEnabled } from "@/lib/lobby/prestige";
+import { getRulesetLabel } from "@/lib/lobby/ruleset";
 import type { ActionResult, LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
 
 export function LobbySetupView({
@@ -38,6 +39,8 @@ export function LobbySetupView({
           <Users size={18} className="text-[var(--club-text)]" aria-hidden />
         </PanelHeader>
         <div className="flex flex-wrap gap-2">
+          <Badge tone="blue">{getRulesetLabel(snapshot.game.settings)}</Badge>
+          {snapshot.game.settings.season_mode === "double_round_robin" ? <Badge>Hin- und Rückspiel</Badge> : null}
           <Badge tone={readyCount === snapshot.clubs.length ? "green" : "neutral"}>
             {readyCount}/{snapshot.clubs.length} bereit
           </Badge>

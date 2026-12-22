@@ -37,6 +37,7 @@ export function GameLengthPanel({ game, isHost }: { game: LobbyGame; isHost: boo
             hideLegend
             key={`${target}-${cap}`}
             prestigeEnabled={isPrestigeEnabled(game.settings)}
+            ruleset={game.settings?.ruleset}
           />
           {state ? (
             <p className={state.ok ? "text-sm text-emerald-300" : "text-sm text-red-300"} role="status">

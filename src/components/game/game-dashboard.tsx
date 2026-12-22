@@ -19,6 +19,9 @@ import { PlayerHighlightsPanel } from "@/components/game/player-highlights-panel
 import { HallOfFameView } from "@/components/game/hall-of-fame-view";
 import { PrestigeView } from "@/components/game/prestige-view";
 import { PrestigeSeasonAwardsSummary } from "@/components/game/prestige-awards-summary";
+import { MoodBanner } from "@/components/game/art/game-art";
+import { ChronicleView, SeasonPaper } from "@/components/game/chronicle-view";
+import { OfficeView } from "@/components/game/office/office-view";
 import { FinalSeasonBanner } from "@/components/game/final-season-banner";
 import { GameEndView } from "@/components/game/game-end-view";
 import { LobbySetupView } from "@/components/lobby/lobby-setup-view";
@@ -36,6 +39,7 @@ import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/u
 import { getPhaseLabel } from "@/lib/lobby/phases";
 import { buildSeasonEndSummaryModel } from "@/lib/lobby/season-end-summary";
 import { getManagerTasks, type ManagerTasks } from "@/lib/lobby/manager-tasks";
+import { getCategoryStyle } from "@/lib/game/game-changer-ui";
 import { getClubTheme } from "@/lib/lobby/theme";
 import type { LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
@@ -145,7 +149,7 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
             sidebarCollapsed ? "lg:grid-cols-[76px_minmax(0,1fr)]" : "lg:grid-cols-[248px_minmax(0,1fr)]",
           )}
         >
-          <aside className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto">
+          <aside className="hidden lg:sticky lg:top-6 lg:block lg:max-h-[calc(100dvh-3rem)] lg:self-start lg:overflow-y-auto sc-scroll">
             <GameSidebar
               activeView={view}
               collapsed={sidebarCollapsed}
@@ -266,7 +270,7 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
             <input type="hidden" name="bonus_type" value="game_changer" />
             <Button className="h-auto w-full flex-col items-start gap-1 py-3" type="submit" variant="secondary">
               <span className="font-semibold">Neue Impulse</span>
-              <span className="text-xs font-normal text-zinc-400">2 Karten ziehen, 1 wählen (Good News & Geheimwaffen)</span>
+              <span className="text-xs font-normal text-zinc-400">2 Karten ziehen, 1 wählen (gute Nachrichten und Geheimwaffen)</span>
             </Button>
           </form>
         </div>
@@ -278,7 +282,7 @@ function LastPlaceBonusPanel({ snapshot }: { ownClub: LobbyClub; snapshot: Lobby
 function getComebackBonusErrorMessage(code: string | null): string | null {
   switch (code) {
     case "no_cards":
-      return "Keine passenden Game-Changer-Karten in der Datenbank gefunden (Good News / Geheimwaffen). Bitte prüfen, ob die Karten-Seeds geladen sind.";
+      return "Keine passenden Game-Changer-Karten in der Datenbank gefunden (gute Nachrichten / Geheimwaffen). Bitte prüfen, ob die Karten-Seeds geladen sind.";
     case "choice_open":
       return "Deine Kartenauswahl ist bereits offen — nutze den Dialog oben auf der Seite.";
     case "not_eligible":
@@ -302,6 +306,10 @@ function DashboardView(props: ViewProps) {
     <div className="space-y-4 sm:space-y-5">
       <StatusGrid {...props} />
       <FinalSeasonBanner game={snapshot.game} />
+      {snapshot.game.phase === "season_end" ? (
+        <MoodBanner mood="season-end" text="Zeit für den Rückblick. Danach beginnt die Planung für die nächste Saison." title={`Saison ${seasonNumber} ist vorbei`} />
+      ) : null}
+      {snapshot.game.phase === "season_end" && snapshot.history?.papers[0]?.season_number === seasonNumber ? <SeasonPaper paper={snapshot.history.papers[0]} /> : null}
       {snapshot.game.phase === "season_end" ? <SeasonEndSummary isHost={isHost} ownClub={ownClub} snapshot={snapshot} /> : null}
       {snapshot.game.phase === "off_season" && ownClub ? <LastPlaceBonusPanel ownClub={ownClub} snapshot={snapshot} /> : null}
 
@@ -527,7 +535,7 @@ function SeasonEndSummary({
                 <div className="rounded-md border border-zinc-800 bg-zinc-950/50 p-3" key={news.id}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium text-zinc-100">{news.headline}</p>
-                    <Badge tone={news.category === "injury" ? "red" : "blue"}>{news.category}</Badge>
+                    <Badge tone={news.category === "injury" ? "red" : "blue"}>{getCategoryStyle(news.category).label}</Badge>
                   </div>
                   {news.detail ? <p className="mt-1 text-sm text-zinc-400">{news.detail}</p> : null}
                   <p className="mt-2 text-xs text-zinc-600">{formatSavedAt(news.created_at)}</p>
@@ -622,6 +630,14 @@ function renderView(
         snapshot={props.snapshot}
       />
     );
+  }
+
+  if (view === "office") {
+    return <OfficeView ownClub={props.ownClub} snapshot={props.snapshot} />;
+  }
+
+  if (view === "chronicle") {
+    return <ChronicleView ownClub={props.ownClub} snapshot={props.snapshot} />;
   }
 
   if (view === "game_end") {

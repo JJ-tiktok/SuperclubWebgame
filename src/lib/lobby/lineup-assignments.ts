@@ -1,5 +1,6 @@
-import type { PlayerCardData, PlayerCardPosition } from "@/types/player-card";
+import { getTotalSkillValue, type PlayerCardData, type PlayerCardPosition } from "@/types/player-card";
 import type { LineupPowerPlayer } from "@/lib/lobby/lineup-power";
+import { applyPositionPenalty, getPositionPenalty } from "@/lib/lobby/position-penalty";
 
 export const DEFAULT_GIVEN_KEEPER_ID = "default-given-gk";
 
@@ -292,12 +293,37 @@ export function getFormationCounts(
   );
 }
 
+/** Same key = same players in the same order per zone. Expects the players in slot order. */
+export function getLineupOrderKey(players: Array<{ id: string; zone: string }>) {
+  return ["GK", "DEF", "MID", "ATT"]
+    .map((zone) => players.filter((player) => player.zone === zone).map((player) => player.id).join(","))
+    .join("|");
+}
+
+export type LineupBonuses = {
+  captainId?: string | null;
+  /** Extra stars the captain brings when in the lineup. */
+  captainBoost?: number;
+  /** Stars per chemistry link (staff can raise it). */
+  chemistryMultiplier?: number;
+};
+
 /**
- * Fills the formation with the strongest fit players: first everyone on their
- * main position, then players who can also play there, then anyone left.
+ * The strongest lineup for this formation, counted like the match does: stars minus
+ * position penalty, plus chemistry links and the captain boost. Staff zone bonuses
+ * are the same for every lineup and therefore left out.
  */
-export function buildBestAssignments(cards: LineupAssignmentCard[], formationSlots: FormationSlot[]) {
+export function buildBestAssignments(
+  cards: LineupAssignmentCard[],
+  formationSlots: FormationSlot[],
+  bonuses: LineupBonuses = {},
+) {
   const pool = ensureDefaultKeeper(cards);
+  return improveAssignments(buildStrongestFirstAssignments(pool, formationSlots), pool, formationSlots, bonuses);
+}
+
+/** Start for the search: main positions first, then secondary ones, then anyone left. */
+function buildStrongestFirstAssignments(pool: LineupAssignmentCard[], formationSlots: FormationSlot[]) {
   const assignments: Record<string, string> = {};
   const used = new Set<string>();
   const slotIdsByZone = getSlotIdsByZone(formationSlots);
@@ -331,4 +357,134 @@ export function buildBestAssignments(cards: LineupAssignmentCard[], formationSlo
   }
 
   return ensureGoalkeeperAssigned(assignments, pool, formationSlots);
+}
+
+const RANDOM_STARTS = 12;
+
+/**
+ * Local search: swaps one or two players at a time (slot with slot or bench) until the
+ * lineup gets no stronger. Links need two matching neighbours, so single swaps are not
+ * enough. A few shuffled starts avoid dead ends; the shuffle is seeded, so the same
+ * squad always gives the same lineup.
+ */
+function improveAssignments(
+  start: Record<string, string>,
+  pool: LineupAssignmentCard[],
+  formationSlots: FormationSlot[],
+  bonuses: LineupBonuses,
+) {
+  const cards = pool.filter((card) => isLineupPlayerAssignable(card));
+  const indexById = new Map(cards.map((card, index) => [card.id, index]));
+  const zones = (["ATT", "MID", "DEF"] as const).map((zone) =>
+    formationSlots.filter((slot) => slot.zone === zone).sort((a, b) => a.x - b.x),
+  );
+  const keeperSlot = formationSlots.find((slot) => slot.zone === "GK");
+  const slots = [...zones.flat(), ...(keeperSlot ? [keeperSlot] : [])];
+  const slotIndex = new Map(slots.map((slot, index) => [slot.id, index]));
+
+  // Neighbours that can link: [left slot, right slot].
+  const linkPairs: Array<[number, number]> = zones.flatMap((row) =>
+    row.slice(1).map((slot, index): [number, number] => [slotIndex.get(row[index].id)!, slotIndex.get(slot.id)!]),
+  );
+  if (keeperSlot) {
+    const defenders = zones[2];
+    const nearest = (side: FormationSlot[]) => side.sort((a, b) => Math.abs(a.x - keeperSlot.x) - Math.abs(b.x - keeperSlot.x))[0];
+    const left = nearest(defenders.filter((slot) => slot.x < keeperSlot.x));
+    const right = nearest(defenders.filter((slot) => slot.x > keeperSlot.x));
+    if (left) linkPairs.push([slotIndex.get(left.id)!, slotIndex.get(keeperSlot.id)!]);
+    if (right) linkPairs.push([slotIndex.get(keeperSlot.id)!, slotIndex.get(right.id)!]);
+  }
+
+  const values = slots.map((slot) =>
+    cards.map((card) => {
+      const isKeeper = card.positions.includes("GK");
+      if (slot.zone === "GK" ? !isKeeper : isKeeper && !card.positions.includes(slot.zone)) return -Infinity;
+      const penalty = getPositionPenalty(card.positions.length ? card.positions : ["MID"], slot.zone);
+      const captain = card.id === bonuses.captainId ? Math.trunc(Number(bonuses.captainBoost ?? 0)) : 0;
+      return applyPositionPenalty(getTotalSkillValue(card), penalty) + captain;
+    }),
+  );
+  const linkValue = bonuses.chemistryMultiplier ?? 1;
+  // `order` holds the slots first, then the bench; -1 is an empty slot.
+  const score = (order: number[]) => {
+    let total = 0;
+    for (let index = 0; index < slots.length; index += 1) {
+      if (order[index] >= 0) total += values[index][order[index]];
+    }
+    for (const [left, right] of linkPairs) {
+      if (order[left] >= 0 && order[right] >= 0 && cards[order[left]].chemistry.right && cards[order[right]].chemistry.left) {
+        total += linkValue;
+      }
+    }
+    return total;
+  };
+  const swap = (order: number[], a: number, b: number) => {
+    [order[a], order[b]] = [order[b], order[a]];
+  };
+
+  const climb = (order: number[]) => {
+    let best = score(order);
+    const improveOnce = () => {
+      for (let a = 0; a < slots.length; a += 1) {
+        for (let b = a + 1; b < order.length; b += 1) {
+          swap(order, a, b);
+          const next = score(order);
+          if (next > best) {
+            best = next;
+            return true;
+          }
+          swap(order, a, b);
+        }
+      }
+      for (let a = 0; a < slots.length; a += 1) {
+        for (let b = a + 1; b < order.length; b += 1) {
+          if (values[a][order[b]] === -Infinity) continue;
+          swap(order, a, b);
+          for (let c = a + 1; c < slots.length; c += 1) {
+            for (let d = c + 1; d < order.length; d += 1) {
+              swap(order, c, d);
+              const next = score(order);
+              if (next > best) {
+                best = next;
+                return true;
+              }
+              swap(order, c, d);
+            }
+          }
+          swap(order, a, b);
+        }
+      }
+      return false;
+    };
+    while (improveOnce());
+    return best;
+  };
+
+  const startOrder = slots.map((slot) => indexById.get(start[slot.id] ?? "") ?? -1);
+  const placed = new Set(startOrder);
+  startOrder.push(...cards.map((_, index) => index).filter((index) => !placed.has(index)));
+
+  let bestOrder = [...startOrder];
+  let bestScore = climb(bestOrder);
+  let seed = 1;
+  const random = (limit: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return seed % limit;
+  };
+  for (let attempt = 0; attempt < RANDOM_STARTS; attempt += 1) {
+    const order = [...startOrder];
+    for (let step = 0; step < 12; step += 1) {
+      const a = random(slots.length);
+      const b = random(order.length);
+      swap(order, a, b);
+      if (score(order) === -Infinity) swap(order, a, b);
+    }
+    const result = climb(order);
+    if (result > bestScore) {
+      bestScore = result;
+      bestOrder = order;
+    }
+  }
+
+  return Object.fromEntries(slots.flatMap((slot, index) => (bestOrder[index] >= 0 ? [[slot.id, cards[bestOrder[index]].id]] : [])));
 }

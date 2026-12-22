@@ -52,17 +52,23 @@ export function rollYouthPlayerChemistry(random = Math.random) {
   };
 }
 
-export function buildYouthPlayerSeed(random = Math.random) {
+/** Classic talents start with one star and can reach six; Superclub 2.0 passes its own profile. */
+export function buildYouthPlayerSeed(
+  random = Math.random,
+  profile: { position?: (typeof YOUTH_POSITIONS)[number]; baseStars?: number; maxStars?: number } = {},
+) {
+  const baseStars = profile.baseStars ?? 1;
+  const maxStars = profile.maxStars ?? 6;
   const first = pickRandom(YOUTH_FIRST_NAMES, random);
   const last = pickRandom(YOUTH_LAST_NAMES, random);
-  const position = pickRandom(YOUTH_POSITIONS, random);
+  const position = profile.position ?? pickRandom(YOUTH_POSITIONS, random);
   const archetype = pickRandom(ARCHETYPES, random);
   const contentKey = `nlz-${Date.now()}-${Math.floor(random() * 1_000_000)}`;
 
   const market = computeCatalogPlayerMarketValues({
-    base_stars: 1,
-    potential_stars: 5,
-    skill_max: 6,
+    base_stars: baseStars,
+    potential_stars: maxStars - baseStars,
+    skill_max: maxStars,
   });
   const chemistry = rollYouthPlayerChemistry(random);
 
@@ -70,7 +76,7 @@ export function buildYouthPlayerSeed(random = Math.random) {
     age: 17,
     age_group: "talent" as const,
     attacker_archetype: position === "ATT" || position === "MID" ? archetype : "beta",
-    base_stars: 1,
+    base_stars: baseStars,
     chemistry_left: chemistry.chemistry_left,
     chemistry_right: chemistry.chemistry_right,
     chemistry_symbol: "star" as const,
@@ -82,10 +88,10 @@ export function buildYouthPlayerSeed(random = Math.random) {
     minimum_bid: market.minimumBid,
     nationality: "NLZ",
     position,
-    potential_stars: 5,
+    potential_stars: maxStars - baseStars,
     region: "academy",
     scouting_price: market.scoutingPrice,
-    skill_max: 6,
+    skill_max: maxStars,
     visibility: "private" as const,
   };
 }

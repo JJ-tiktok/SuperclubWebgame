@@ -35,6 +35,8 @@ export function buildLastPlaceBonusSnapshot(
   prestigeState: unknown,
   seasonNumber: number,
   pendingOffseasonChoice: boolean,
+  /** Superclub 2.0: also after several last places in a row. */
+  everySeason = false,
 ): LastPlaceBonusSnapshot {
   const state = normalizePrestigeState(prestigeState);
   const consecutive = state.consecutive_last_manager_seasons ?? 0;
@@ -44,7 +46,7 @@ export function buildLastPlaceBonusSnapshot(
     eligible,
     consecutive_last_seasons: consecutive,
     blocked_reason:
-      !eligible && consecutive >= 2 && !isLastPlaceBonusEligible(state, seasonNumber)
+      !everySeason && !eligible && consecutive >= 2 && !isLastPlaceBonusEligible(state, seasonNumber)
         ? "consecutive_last"
         : null,
     pending_game_changer_choice: pendingOffseasonChoice,

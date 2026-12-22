@@ -28,6 +28,8 @@ export type GameView =
   | "continental"
   | "hall_of_fame"
   | "prestige"
+  | "office"
+  | "chronicle"
   | "game_end";
 
 export const GAME_VIEWS: GameView[] = [
@@ -40,6 +42,8 @@ export const GAME_VIEWS: GameView[] = [
   "table",
   "hall_of_fame",
   "prestige",
+  "office",
+  "chronicle",
   "game_end",
   "settings",
   "draft",

@@ -24,6 +24,33 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
       "Der Host setzt die Phase fort, sobald alle Manager bereit sind.",
     ],
   },
+  office: {
+    title: "Büro",
+    summary:
+      "Hier triffst du die Entscheidungen der Saisonpause: Vorstandsziel, Verträge deiner Stars, Talente und Saisonsponsor. Offene Pflichtaufgaben stehen auch in deiner Aufgabenliste.",
+    tips: [
+      "Spieler ab 4 Sternen haben Verträge über drei Saisons. Schwächere Spieler verlängern von selbst.",
+      "Verlängern kostet 20, 40 oder 70 Mio. € (4, 5 oder 6 Sterne). Die zweite in derselben Pause kostet das Doppelte, die dritte das Dreifache.",
+      "Lässt du einen Star ziehen, bieten alle anderen Manager verdeckt. Du bekommst die Hälfte des Höchstgebots.",
+      "Das Vorstandsziel kannst du ändern, bis die Saisonpause endet.",
+    ],
+    sections: [
+      { id: "board", label: "Vorstandsziel", description: "Ziel für die kommende Saison" },
+      { id: "contracts", label: "Verträge", description: "Verlängern oder ziehen lassen" },
+      { id: "poker", label: "Vertragspoker", description: "Verdeckte Gebote auf freie Stars" },
+      { id: "talents", label: "Talente", description: "Auswahl aus dem Nachwuchszentrum" },
+      { id: "season-sponsor", label: "Saisonsponsor", description: "Geld für eine Saison" },
+    ],
+  },
+  chronicle: {
+    title: "Chronik",
+    summary:
+      "Alle Titel dieser Runde und, in Superclub 2.0, die Zeitungen der gespielten Saisons.",
+    sections: [
+      { id: "trophies", label: "Trophäenschrank", description: "Titel aller Manager" },
+      { id: "papers", label: "Superclub Zeitung", description: "Rückblick auf jede Saison" },
+    ],
+  },
   grounds: {
     title: "Vereinsgelände",
     summary:

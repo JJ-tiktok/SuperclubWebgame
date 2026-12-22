@@ -13,6 +13,7 @@ import {
   ensureDefaultKeeper,
   ensureGoalkeeperAssigned,
   getFormationCounts,
+  getLineupOrderKey,
   isLineupPlayerActive,
   isLineupPlayerAssignable,
   isLineupPlayerBlocked,
@@ -178,17 +179,18 @@ export function GameLineupBoard({
     .reduce((best, e) => Math.max(best, e.factor ?? 1), 1);
   const counts = getFormationCounts(assignments, cardById, formationSlots);
   const lineupPayload = useMemo(() => getLineupPayload(assignments, cardById, formationSlots), [assignments, cardById, formationSlots]);
-  // Saved = what the server has (zones from the snapshot); compared by player and zone.
+  // Saved = what the server has. The order within a zone counts: it decides the links.
   const savedKey = useMemo(
     () =>
-      cardsWithDefaultKeeper
-        .filter((card) => isSavedLineupZone(card.sourceZone) && !card.lockedDefault)
-        .map((card) => `${card.id}:${card.sourceZone}`)
-        .sort()
-        .join("|"),
+      getLineupOrderKey(
+        cardsWithDefaultKeeper
+          .filter((card) => isSavedLineupZone(card.sourceZone) && !card.lockedDefault)
+          .sort((a, b) => Number(a.lineupSlot ?? 999) - Number(b.lineupSlot ?? 999))
+          .map((card) => ({ id: card.id, zone: String(card.sourceZone) })),
+      ),
     [cardsWithDefaultKeeper],
   );
-  const draftKey = lineupPayload.map((item) => `${item.club_player_id}:${item.zone}`).sort().join("|");
+  const draftKey = getLineupOrderKey(lineupPayload.map((item) => ({ id: item.club_player_id, zone: item.zone })));
   const dirty = draftKey !== savedKey;
   const selectedPlayer = selected ? cardById.get(selected.playerId) : undefined;
   const validBase =
@@ -221,7 +223,7 @@ export function GameLineupBoard({
     if (saveBlocked) {
       return;
     }
-    commit(buildBestAssignments(ensureDefaultKeeper(cards), formationSlots));
+    commit(buildBestAssignments(cards, formationSlots, { captainId, captainBoost, chemistryMultiplier }));
     setSelected(null);
     setDrag(null);
   }
@@ -456,7 +458,7 @@ export function GameLineupBoard({
               <Undo2 className="h-4 w-4" aria-hidden />
               Rückgängig
             </Button>
-            <Button disabled={saveBlocked} onClick={fillBestEleven} size="sm" title="Setzt die stärksten fitten Spieler in die Formation" type="button" variant="secondary">
+            <Button disabled={saveBlocked} onClick={fillBestEleven} size="sm" title="Stärkste Elf für diese Formation, mit Links und Kapitän" type="button" variant="secondary">
               Beste Elf
             </Button>
             <form action={saveLineupAction} className="ml-auto sm:ml-0">

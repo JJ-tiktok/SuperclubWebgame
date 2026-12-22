@@ -15,13 +15,10 @@ import {
   transactions,
 } from "@/db/schema";
 import {
-  applyStatusTierUp,
   calculateManagerStageScore,
   calculateManagerStandingScore,
   getManagerScoreBand,
-  getPlacementReward,
   getScoutingCapacity,
-  getStadiumIncome,
   getTrainingCapacity,
 } from "@/lib/game/rules";
 import { cleanupGameHistory } from "./cleanup-history";
@@ -42,6 +39,10 @@ import {
   processPrestigeAtSeasonEnd,
   snapshotSeasonStartSquadStars,
 } from "./prestige-server";
+import { isSuperclub2 } from "./ruleset";
+import { getRules2OffseasonBlockers, processRules2SeasonEnd, signOpenStarContracts, startRules2Offseason } from "./rules2-server";
+import { getSeasonMode } from "./season";
+import { calculateSeasonFinance } from "./season-finance";
 import { isSponsoringEnabled } from "./sponsoring";
 import { onSponsorOffseasonBudgetCheck, processSponsorContractsAtSeasonEnd } from "./sponsoring-server";
 import { syncClubSquadCache } from "./squad-cache";
@@ -78,7 +79,8 @@ export async function areSeasonFixturesComplete(db: Queryable, gameId: string, s
 
 /** Human managers ranked by season score (manager duels), then squad stars, then name. */
 export async function getManagerScoreRows(db: Queryable, gameId: string, seasonNumber: number) {
-  const [standings, squadRows] = await Promise.all([
+  const [[gameRow], standings, squadRows] = await Promise.all([
+    db.select({ settings: games.settings }).from(games).where(eq(games.id, gameId)),
     db
       .select({
         match_points: seasonStandings.match_points,
@@ -108,7 +110,9 @@ export async function getManagerScoreRows(db: Queryable, gameId: string, seasonN
       const clubId = standing.club_id as string;
       const squadStars = starsByClub.get(clubId) ?? 0;
       const matchPoints = Number(standing.manager_match_points ?? standing.match_points ?? 0);
-      const stageScore = calculateManagerStageScore(squadStars, matchPoints);
+      // Two legs bring twice the points; the club status is measured on one round.
+      const legs = getSeasonMode(gameRow?.settings as Settings) === "double_round_robin" ? 2 : 1;
+      const stageScore = calculateManagerStageScore(squadStars, matchPoints / legs);
       const band = getManagerScoreBand(stageScore);
       return {
         attractiveness_stars: band.attractivenessStars,
@@ -186,12 +190,7 @@ async function bookSeasonFinance(db: Queryable, gameId: string, seasonNumber: nu
 
     const sum = (type: string, key: string) =>
       staffEffects.filter((effect) => effect.type === type).reduce((total, effect) => total + Number(effect[key] ?? 0), 0);
-    const tierUp = sum("status_tier_up", "tiers");
-    const staffIncomeBonus = sum("season_income_bonus", "amount");
     const staffAttrBonus = sum("attractiveness_bonus", "stars");
-    const wageMultiplier = staffEffects
-      .filter((effect) => effect.type === "wage_multiplier")
-      .reduce((min, effect) => Math.min(min, Number(effect.factor ?? 1)), 1);
 
     // Game changers: status override (Fanmarsch / Pressekonferenz) and stadium cap (Sicherheitsluecke).
     const statusOverrideActive =
@@ -199,16 +198,20 @@ async function bookSeasonFinance(db: Queryable, gameId: string, seasonNumber: nu
     const stadiumCapActive =
       club.stadium_level_cap != null && (club.stadium_level_cap_until_season == null || club.stadium_level_cap_until_season >= seasonNumber);
     const baseStatus = ((statusOverrideActive ? club.status_override : row.status) ?? row.status) as ClubStatusKey;
-    const effectiveStatus = applyStatusTierUp(baseStatus, tierUp);
     const stadiumLevel = stadiumCapActive
       ? Math.min(Number(club.stadium_level ?? 1), Number(club.stadium_level_cap ?? 1))
       : Number(club.stadium_level ?? 1);
 
     const incomeFactor = sponsorIncomeEffects.reduce((max, effect) => Math.max(max, Number((effect.payload as { factor?: number } | null)?.factor ?? 1)), 1);
-    const stadiumIncome = Math.round(getStadiumIncome(stadiumLevel, effectiveStatus) * incomeFactor);
-    const placementReward = getPlacementReward(row.rank, rows.length);
-    const wages = Math.round(row.squad_stars * 1_000_000 * wageMultiplier);
-    const net = stadiumIncome + placementReward + staffIncomeBonus - wages;
+    const { net, placementReward, stadiumIncome, staffIncomeBonus, wages } = calculateSeasonFinance({
+      managerCount: rows.length,
+      rank: row.rank,
+      sponsorIncomeFactor: incomeFactor,
+      squadStars: row.squad_stars,
+      staffEffects,
+      stadiumLevel,
+      status: baseStatus,
+    });
     const attractivenessStars = Math.min(6, row.attractiveness_stars + staffAttrBonus);
 
     // Final off-season snapshot; the captain boost for next season follows the placement.
@@ -269,7 +272,7 @@ async function insertNlzTalentForClub(db: Queryable, clubId: string) {
 }
 
 /** Off-season start: scouting/training capacities, season counters reset, youth talents. */
-async function snapshotOffseasonCapacities(db: Queryable, gameId: string) {
+async function snapshotOffseasonCapacities(db: Queryable, gameId: string, settings: Settings) {
   const gameClubs = await db
     .select({ id: clubs.id, scouting_level: clubs.scouting_level, training_level: clubs.training_level, youth_academy_level: clubs.youth_academy_level })
     .from(clubs)
@@ -289,6 +292,8 @@ async function snapshotOffseasonCapacities(db: Queryable, gameId: string) {
       })
       .where(eq(clubs.id, club.id));
 
+    // Superclub 2.0 offers talents to choose from instead (see startRules2Offseason).
+    if (isSuperclub2(settings)) continue;
     for (let index = 0; index < getNlzTalentCountPerOffseason(club.youth_academy_level ?? 0); index += 1) {
       await insertNlzTalentForClub(db, club.id);
     }
@@ -316,7 +321,7 @@ export async function setPhaseDone(db: Database, params: { gameId: string; userI
 
 export type AdvancePhaseResult =
   | { ok: true; previousPhase: LobbyPhase; nextPhase: LobbyPhase }
-  | { ok: false; view?: "deadline" | "matchday" | "continental" };
+  | { ok: false; view?: "deadline" | "matchday" | "continental" | "office" };
 
 /** Host: moves the game to the next phase once every manager is done. */
 export async function advancePhase(db: Database, params: { gameId: string; userId: string }): Promise<AdvancePhaseResult> {
@@ -337,6 +342,11 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
       return { ok: false, view: "matchday" };
     }
 
+    const superclub2 = isSuperclub2(game.settings);
+    if (superclub2 && game.phase === "off_season" && (await getRules2OffseasonBlockers(tx, gameId, seasonNumber)).length > 0) {
+      return { ok: false, view: "office" };
+    }
+
     let nextPhase = getNextLobbyPhase(game.phase, game.settings);
     if (game.phase === "season_end" && nextPhase === "champions_league" && !(await hasContinentalQualifiers(tx, gameId, seasonNumber, game.settings))) {
       nextPhase = isFinalSeason(game.settings) ? "completed" : "off_season";
@@ -350,6 +360,9 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
     const entersSeason = nextPhase === "season" || nextPhase === "prematch";
 
     if (entersSeason) {
+      if (superclub2) {
+        await signOpenStarContracts(tx, gameId, Number(nextSettings.seasonNumber ?? 1));
+      }
       await ensureSeasonSchedule(tx, gameId, nextSettings);
     }
 
@@ -358,7 +371,10 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
         await processSponsorContractsAtSeasonEnd(tx, gameId, seasonNumber);
       }
       await finalizeSeasonEnd(tx, gameId, seasonNumber);
-      await processLastPlaceManagerAtSeasonEnd(tx, gameId, seasonNumber);
+      await processLastPlaceManagerAtSeasonEnd(tx, gameId, seasonNumber, { everySeason: superclub2 });
+      if (superclub2) {
+        await processRules2SeasonEnd(tx, gameId, seasonNumber, game.settings);
+      }
       if (isPrestigeEnabled(game.settings)) {
         await processPrestigeAtSeasonEnd(tx, gameId, seasonNumber, game.settings);
       }
@@ -393,7 +409,10 @@ export async function advancePhase(db: Database, params: { gameId: string; userI
     }
     if (shouldPromoteOffseasonEffectsOnPhaseAdvance(game.phase, nextPhase)) {
       await transitionPendingEffectsToOffseason(tx, gameId);
-      await snapshotOffseasonCapacities(tx, gameId);
+      await snapshotOffseasonCapacities(tx, gameId, nextSettings);
+      if (isSuperclub2(nextSettings)) {
+        await startRules2Offseason(tx, gameId, Number(nextSettings.seasonNumber ?? 1));
+      }
     }
     if (game.phase === "off_season" && nextPhase !== "off_season") {
       if (isSponsoringEnabled(game.settings)) {

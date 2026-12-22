@@ -20,6 +20,7 @@ import {
   getAuctionBadgeTone,
   getAuctionStatusLabel,
 } from "@/components/game/lib/dashboard-helpers";
+import { MoodBanner } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { SmallInfo } from "@/components/game/shared/metric";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
@@ -103,6 +104,9 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         </p>
       </Panel>
 
+      {deadline.auctions.length === 0 ? (
+        <MoodBanner mood="deadline-day" text="Die letzten Transfers vor dem Saisonstart. Gleich klingeln die Telefone." title="Deadline Day" />
+      ) : null}
       {deadline.auctions.length === 0 ? (
         <Panel>
           <PanelHeader>

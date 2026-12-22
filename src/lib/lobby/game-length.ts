@@ -19,6 +19,21 @@ export const GAME_LENGTH_PRESETS: Array<{ id: GameLengthPresetId; label: string;
 ];
 export const DEFAULT_GAME_LENGTH = GAME_LENGTH_PRESETS[1];
 
+/** Superclub 2.0 hands out more prestige (board goals, derbys, more titles), so its targets are higher. */
+const SUPERCLUB2_GAME_LENGTH_PRESETS: typeof GAME_LENGTH_PRESETS = [
+  { id: "short", label: "Kurz", prestigeTarget: 50, seasonCap: 6 },
+  { id: "normal", label: "Normal", prestigeTarget: 75, seasonCap: 10 },
+  { id: "long", label: "Lang", prestigeTarget: 120, seasonCap: 15 },
+];
+
+export function getGameLengthPresets(ruleset?: LobbySettings["ruleset"]) {
+  return ruleset === "superclub_2" ? SUPERCLUB2_GAME_LENGTH_PRESETS : GAME_LENGTH_PRESETS;
+}
+
+export function getDefaultGameLength(ruleset?: LobbySettings["ruleset"]) {
+  return getGameLengthPresets(ruleset)[1];
+}
+
 type FinalSeasonSettings = Pick<LobbySettings, "seasonNumber" | "season_cap" | "final_season_number">;
 
 function toSeason(value: unknown): number | null {

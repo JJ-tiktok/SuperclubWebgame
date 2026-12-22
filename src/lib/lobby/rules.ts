@@ -1,5 +1,6 @@
 import { dedupeCpuTeamIds } from "./cpu-teams";
-import { DEFAULT_GAME_LENGTH, parsePrestigeTarget, parseSeasonCap } from "./game-length";
+import { DEFAULT_GAME_LENGTH, getDefaultGameLength, parsePrestigeTarget, parseSeasonCap } from "./game-length";
+import { parseRuleset } from "./ruleset";
 import type { LobbyClub, LobbyGame, LobbySettings } from "./types";
 
 const ROOM_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -118,7 +119,7 @@ export function parseLobbySettings(input: Partial<Record<string, FormDataEntryVa
     input.prestige_enabled,
     DEFAULT_LOBBY_SETTINGS.prestige_enabled ?? true,
   );
-  const prestigeTarget = parsePrestigeTarget(input.prestige_target, DEFAULT_GAME_LENGTH.prestigeTarget);
+  const prestigeTarget = parsePrestigeTarget(input.prestige_target, getDefaultGameLength(parseRuleset(input.ruleset)).prestigeTarget);
   // Not sent at all: default cap. Sent empty or 0: the host chose no cap.
   const seasonCap = input.season_cap === undefined ? DEFAULT_LOBBY_SETTINGS.season_cap : parseSeasonCap(input.season_cap);
   const cpuTeamIdsRaw = input.cpu_team_ids;
@@ -144,6 +145,8 @@ export function parseLobbySettings(input: Partial<Record<string, FormDataEntryVa
     prestige_enabled: prestigeEnabled,
     prestige_target: prestigeTarget,
     continental_format: DEFAULT_LOBBY_SETTINGS.continental_format,
+    ruleset: parseRuleset(input.ruleset),
+    ...(parseBooleanSetting(input.double_round_robin, false) ? { season_mode: "double_round_robin" as const } : {}),
     ...(seasonCap ? { season_cap: seasonCap } : {}),
   } satisfies LobbySettings;
 

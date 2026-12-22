@@ -35,7 +35,6 @@ export function SettingsView({
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="settings" />
       <Panel>
         <PanelHeader>
           <div>
@@ -140,6 +139,7 @@ export function SettingsView({
           )}
         </Panel>
       ) : null}
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="settings" />
     </div>
   );
 }

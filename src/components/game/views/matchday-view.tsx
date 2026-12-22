@@ -15,6 +15,9 @@ import {
 } from "@/app/games/actions/match";
 import { resolveDisplayZoneBoosts, type ZoneModifier } from "@/lib/game/game-changer-effects";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
+import { MatchScene, toScenePowers } from "@/components/game/match-scene";
+import { isSuperclub2 } from "@/lib/lobby/ruleset";
+import { TEAM_TALKS } from "@/lib/lobby/superclub2";
 import { MatchdaySummaryPanel } from "@/components/game/matchday-summary-panel";
 import { OpponentIntelPanel } from "@/components/game/opponent-intel-panel";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
@@ -135,7 +138,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
       <div className="grid gap-4" id="fixtures">
         {ownFixtures.map((fixture) => (
-          <FixtureCard fixture={fixture} isHost={isHost} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />
+          <FixtureCard animateScene fixture={fixture} isHost={isHost} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />
         ))}
         {ownFixtures.length === 0 ? (
           <Panel>
@@ -183,7 +186,7 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
         </PanelHeader>
         <div className="grid gap-3 md:grid-cols-3">
           <Metric detail="aktueller Spieltag" icon={CalendarDays} label="Spieltag" value={String(season.current_matchday)} />
-          <Metric detail="Saisonmodus" icon={ListOrdered} label="Format" value={snapshot.game.settings.season_mode === "double_round_robin" ? "Hin/Rück" : "5 Spiele"} />
+          <Metric detail="Saisonmodus" icon={ListOrdered} label="Format" value={snapshot.game.settings.season_mode === "double_round_robin" ? "Hin/Rück" : `${lastMatchday} Spiele`} />
           <Metric detail="Tabellenpunkte" icon={Trophy} label="Punkte" value={snapshot.game.settings.match_points_mode === "classic_6_2_0" ? "6/2/0" : "3/1/0"} />
         </div>
 
@@ -221,11 +224,14 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 }
 
 export function FixtureCard({
+  animateScene = false,
   fixture,
   isHost,
   ownClub,
   snapshot,
 }: {
+  /** Reveal new thirds one after the other. */
+  animateScene?: boolean;
   fixture: SeasonFixtureSnapshot;
   isHost: boolean;
   ownClub: LobbyClub | undefined;
@@ -332,6 +338,25 @@ export function FixtureCard({
   }
 
   const third = Math.min(3, Math.max(1, fixture.current_third ?? 1));
+  const talkOpen = isPvP && matchState === "in_progress" && isSuperclub2(snapshot.game.settings);
+  const isDerby = Boolean(snapshot.rules2?.rival && ownSide && opponentClubId === snapshot.rules2.rival.club_id);
+  const ownPowers = ownPowerSummary
+    ? { ATT: ownPowerSummary.ATT.total, MID: ownPowerSummary.MID.total, DEF: ownPowerSummary.DEF.total }
+    : null;
+  const withBoosts = (powers: typeof ownPowers, boosts: typeof homeDisplayZoneBoosts) =>
+    powers ? { ATT: powers.ATT + (boosts.ATT ?? 0), MID: powers.MID + (boosts.MID ?? 0), DEF: powers.DEF + (boosts.DEF ?? 0) } : null;
+  const sceneHome = {
+    name: home.display_name,
+    color: homeClubColor,
+    own: ownSide === "home",
+    powers: toScenePowers(fixture.home_cpu_lineup ?? homePvpLineup, homeDisplayZoneBoosts) ?? (ownSide === "home" ? withBoosts(ownPowers, homeDisplayZoneBoosts) : null),
+  };
+  const sceneAway = {
+    name: away.display_name,
+    color: awayClubColor,
+    own: ownSide === "away",
+    powers: toScenePowers(fixture.away_cpu_lineup ?? awayPvpLineup, awayDisplayZoneBoosts) ?? (ownSide === "away" ? withBoosts(ownPowers, awayDisplayZoneBoosts) : null),
+  };
   const releaseLabel = matchState === "scheduled" ? "Anpfiff freigeben" : `${third}. Drittel freigeben`;
 
   return (
@@ -348,6 +373,9 @@ export function FixtureCard({
       </div>
       <div className="grid gap-4 xl:grid-cols-[1fr_240px]">
         <div>
+          {ownSide ? (
+            <MatchScene animate={animateScene} away={sceneAway} derby={isDerby} fixture={fixture} home={sceneHome} thirds={result?.thirds ?? partialThirds} />
+          ) : (
           <div className="grid gap-3 md:grid-cols-2">
             <FixtureSideCard
               locked={fixture.home_lineup_locked}
@@ -370,21 +398,29 @@ export function FixtureCard({
               zoneBoosts={awayDisplayZoneBoosts}
             />
           </div>
+          )}
 
           {isPvP && snapshot.game.settings.archetypes_enabled !== false ? (
             <ArchetypeScoutPanel away={away} home={home} snapshot={snapshot} />
           ) : null}
 
           {(home.kind === "human" || away.kind === "human") && (result ?? partialThirds.length > 0) ? (
-            <MatchResultDetail
-              animateReveal={isPvP && fixture.status === "completed"}
-              away={away}
-              events={result?.events ?? []}
-              fixture={fixture}
-              home={home}
-              snapshot={snapshot}
-              thirds={result?.thirds ?? partialThirds}
-            />
+            <details className="group mt-3 rounded-xl border border-[var(--sc-line)] bg-black/20" open={!ownSide || undefined}>
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                Spielbericht mit allen Werten
+                <span className="font-normal text-[var(--sc-muted)] group-open:hidden">anzeigen</span>
+              </summary>
+              <div className="px-3 pb-3">
+                <MatchResultDetail
+                  away={away}
+                  events={result?.events ?? []}
+                  fixture={fixture}
+                  home={home}
+                  snapshot={snapshot}
+                  thirds={result?.thirds ?? partialThirds}
+                />
+              </div>
+            </details>
           ) : null}
         </div>
 
@@ -470,7 +506,9 @@ export function FixtureCard({
             {isPvP && bothHumanLineupsLocked && matchState !== "completed" && ownSide ? (
               <div className="space-y-2">
                 <p className="text-xs text-zinc-400">
-                  Beide Aufstellungen sind bestätigt. Setze optional eine Geheimwaffe ein und gib dann das Spiel frei.
+                  {talkOpen
+                    ? "Zwei Drittel sind gespielt."
+                    : "Beide Aufstellungen sind bestätigt. Setze optional eine Geheimwaffe ein und gib dann das Spiel frei."}
                 </p>
                 <MatchCardsPanel
                   gameId={snapshot.game.id}
@@ -490,7 +528,21 @@ export function FixtureCard({
                   squad={ownSquad}
                   playedWindows={playedWindowsForFixture}
                 />
-                {!ownReady ? (
+                {!ownReady && talkOpen ? (
+                  <form action={markReadyForNextThirdAction} className="space-y-2">
+                    <input name="game_id" type="hidden" value={snapshot.game.id} />
+                    <input name="room_code" type="hidden" value={snapshot.game.room_code} />
+                    <input name="fixture_id" type="hidden" value={fixture.id} />
+                    <p className="font-semibold text-zinc-50">Deine Ansprache vor dem letzten Drittel</p>
+                    <p className="text-xs text-[var(--sc-muted)]">{opponentName} sieht deine Wahl erst nach dem Spiel.</p>
+                    {TEAM_TALKS.map((talk) => (
+                      <Button className="h-auto w-full flex-col items-start gap-0.5 py-2.5 text-left" key={talk.id} name="talk" type="submit" value={talk.id} variant="secondary">
+                        <span>{talk.label}</span>
+                        <span className="text-xs font-normal text-zinc-300">{talk.description}</span>
+                      </Button>
+                    ))}
+                  </form>
+                ) : !ownReady ? (
                   <form action={markReadyForNextThirdAction}>
                     <input name="game_id" type="hidden" value={snapshot.game.id} />
                     <input name="room_code" type="hidden" value={snapshot.game.room_code} />

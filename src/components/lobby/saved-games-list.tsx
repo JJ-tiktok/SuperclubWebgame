@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Clock, FolderOpen } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
+import { getPhaseLabel } from "@/lib/lobby/phases";
 import type { SavedGameSummary } from "@/lib/lobby/types";
 
 type SavedGamesListProps = {
@@ -37,7 +38,8 @@ export function SavedGamesList({ games }: SavedGamesListProps) {
           <article key={game.id} className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={game.is_host ? "amber" : "neutral"}>{game.is_host ? "Host" : "Mitspieler"}</Badge>
-              <Badge>{game.phase}</Badge>
+              <Badge tone={game.ruleset_label === "Superclub 2.0" ? "green" : "neutral"}>{game.ruleset_label}</Badge>
+              <Badge>{getPhaseLabel(game.phase)}</Badge>
               <Badge>v{game.save_version}</Badge>
             </div>
             <h2 className="mt-3 truncate text-base font-semibold text-zinc-50">{game.save_name}</h2>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SponsorArt } from "@/components/game/art/game-art";
 import { Handshake, Trophy } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -106,7 +107,8 @@ export function SponsorPanel({
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-amber-400/90">Aktiver Vertrag</p>
-              <p className="mt-1 text-lg font-bold text-zinc-50">{activeContract.display_name}</p>
+              <SponsorArt className="mt-2 h-14 w-28" name={activeContract.display_name} />
+              <p className="mt-2 text-lg font-bold text-zinc-50">{activeContract.display_name}</p>
               <p className="mt-1 text-sm text-zinc-300">{activeContract.task_description}</p>
             </div>
             <Badge tone={sponsorStatusTone(activeContract.status)}>{sponsorStatusLabel(activeContract.status)}</Badge>
@@ -185,6 +187,7 @@ export function SponsorPanel({
               const isConfirming = confirmDealId === deal.id;
               return (
                 <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4" key={deal.id}>
+                  <SponsorArt className="mb-3 h-14 w-28" name={deal.display_name} />
                   <p className="font-semibold text-zinc-50">{deal.display_name}</p>
                   <p className="mt-1 text-xs text-zinc-400">{deal.task_description}</p>
                   <p className="mt-2 text-xs text-emerald-300">Belohnung: {deal.reward_description}</p>

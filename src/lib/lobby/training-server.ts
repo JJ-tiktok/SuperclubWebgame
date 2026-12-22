@@ -12,6 +12,7 @@ import {
 import { getActivePendingEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
 import { resolvePlayerPotentialCeiling, resolvePlayerSkillDisplayMax } from "./player-market";
 import { ownedSkillMax } from "@/lib/lobby/owned-skill-max";
+import { isSuperclub2 } from "./ruleset";
 import { isSponsoringEnabled } from "./sponsoring";
 import { hasActiveTrainingLock, onSponsorPlayerGrowth, onSponsorTrainingUsed } from "./sponsoring-server";
 import { syncClubSquadCache } from "./squad-cache";
@@ -142,7 +143,24 @@ export async function trainPlayer(
       return { ok: false };
     }
 
+    // Superclub 2.0: the academy guarantees each talent only one star.
+    const guaranteeUsedUp =
+      isSuperclub2(game.settings) &&
+      (
+        await tx
+          .select({ id: transactions.id })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.game_id, gameId),
+              eq(transactions.reason, "training"),
+              jsonbContains(transactions.metadata, { club_player_id: owned.id, nlz_guaranteed_used: true }),
+            ),
+          )
+          .limit(1)
+      ).length > 0;
     const nlzGuaranteed =
+      !guaranteeUsedUp &&
       (owned.youth_academy_level ?? 0) >= 3 &&
       isNlzOriginPlayer(owned.metadata as Record<string, unknown> | null) &&
       currentStars < resolvePlayerPotentialCeiling(playerStars);

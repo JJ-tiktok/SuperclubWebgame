@@ -3,12 +3,13 @@
 import { useState } from "react";
 import {
   DEFAULT_GAME_LENGTH,
-  GAME_LENGTH_PRESETS,
   MAX_PRESTIGE_TARGET,
   MAX_SEASON_CAP,
   MIN_PRESTIGE_TARGET,
   MIN_SEASON_CAP,
+  getGameLengthPresets,
 } from "@/lib/lobby/game-length";
+import type { Ruleset } from "@/lib/lobby/ruleset";
 import { cn } from "@/lib/utils";
 
 const INPUT_CLASS =
@@ -20,12 +21,15 @@ export function GameLengthFields({
   defaultSeasonCap,
   hideLegend = false,
   prestigeEnabled = true,
+  ruleset,
 }: {
   defaultPrestigeTarget: number;
   defaultSeasonCap: number | null;
   /** When the surrounding panel already has the title. */
   hideLegend?: boolean;
   prestigeEnabled?: boolean;
+  /** Decides which presets are offered. */
+  ruleset?: Ruleset;
 }) {
   const [target, setTarget] = useState(String(defaultPrestigeTarget));
   const [cap, setCap] = useState(String(defaultSeasonCap ?? DEFAULT_GAME_LENGTH.seasonCap));
@@ -35,7 +39,7 @@ export function GameLengthFields({
     <fieldset className="space-y-3">
       <legend className={hideLegend ? "sr-only" : "text-sm font-medium text-zinc-300"}>Spiellänge</legend>
       <div className="grid grid-cols-3 gap-2">
-        {GAME_LENGTH_PRESETS.map((preset) => {
+        {getGameLengthPresets(ruleset).map((preset) => {
           const active = capped && Number(target) === preset.prestigeTarget && Number(cap) === preset.seasonCap;
           return (
             <button

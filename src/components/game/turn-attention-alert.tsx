@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getTurnAttention } from "@/lib/lobby/turn-attention";
 import type { LobbySnapshot } from "@/lib/lobby/types";
+import { cn } from "@/lib/utils";
 
 const SOUND_KEY = "superclub:turn-sound";
 const soundListeners = new Set<() => void>();
@@ -77,6 +78,7 @@ export function TurnAttentionAlert({
   const attention = getTurnAttention(snapshot, currentUserId);
   const attentionKey = attention?.key ?? null;
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
+  const [collapsedKey, setCollapsedKey] = useState<string | null>(null);
   const soundEnabled = useSyncExternalStore(subscribeSound, readSoundEnabled, () => true);
   const lastKeyRef = useRef<string | null | undefined>(undefined);
 
@@ -129,6 +131,13 @@ export function TurnAttentionAlert({
     };
   }, [attentionKey]);
 
+  // On phones the banner shrinks to a small button after a few seconds.
+  useEffect(() => {
+    if (!attentionKey) return;
+    const timer = window.setTimeout(() => setCollapsedKey(attentionKey), 6000);
+    return () => window.clearTimeout(timer);
+  }, [attentionKey, currentView]);
+
   // Start and the target view show the task themselves; the banner is for everywhere else.
   // Decisions have their own reminder from the decision dialog.
   if (
@@ -143,10 +152,23 @@ export function TurnAttentionAlert({
 
   const href = `/games/${snapshot.game.room_code}?view=${attention.view}${attention.anchor ? `#${attention.anchor}` : ""}`;
 
+  const collapsed = collapsedKey === attention.key;
+
   return (
     <BottomStackItem>
+    {collapsed ? (
+      <Link
+        aria-label={`Du bist dran: ${attention.title}`}
+        className="flex min-h-11 w-fit items-center gap-2 rounded-full border border-[var(--sc-lime)]/60 bg-[var(--sc-surface)]/95 px-4 text-sm font-semibold shadow-xl shadow-black/40 sm:hidden"
+        href={href}
+      >
+        <span className="h-2.5 w-2.5 rounded-full bg-[var(--sc-lime)]" aria-hidden />
+        Du bist dran
+        <ArrowRight className="h-4 w-4 text-[var(--sc-lime)]" aria-hidden />
+      </Link>
+    ) : null}
     <div
-      className="flex items-center gap-2 rounded-xl border border-[var(--sc-lime)]/60 bg-[var(--sc-surface)]/95 py-1.5 pl-4 pr-1.5 text-sm text-[var(--sc-text)] shadow-xl shadow-black/40 backdrop-blur"
+      className={cn("items-center gap-2 rounded-xl border border-[var(--sc-lime)]/60 bg-[var(--sc-surface)]/95 py-1.5 pl-4 pr-1.5 text-sm text-[var(--sc-text)] shadow-xl shadow-black/40 backdrop-blur", collapsed ? "hidden sm:flex" : "flex")}
       role="status"
     >
       <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[var(--sc-lime)] motion-reduce:animate-none" aria-hidden />

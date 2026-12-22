@@ -1,0 +1,1 @@
+Hier liegen die Grafiken des Spiels. Dateinamen, Größen und Prompts stehen in docs/grafik-assets.md.

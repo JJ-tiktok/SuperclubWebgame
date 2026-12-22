@@ -261,6 +261,9 @@ export const fixtures = pgTable("fixtures", {
 	retro_win_result: jsonb(),
 	created_at: timestamptz().default(sql`now()`).notNull(),
 	completed_at: timestamptz(),
+	/** Superclub 2.0: hidden team talks before the last third. */
+	home_talk: text(),
+	away_talk: text(),
 }, (table) => [
 	index("fixtures_game_season_matchday_idx").using("btree", table.game_id.asc().nullsLast(), table.season_number.asc().nullsLast(), table.matchday.asc().nullsLast()),
 	foreignKey({
@@ -364,6 +367,8 @@ export const clubPlayers = pgTable("club_players", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	purchase_price: bigint({ mode: "number" }),
 	skill_max_bonus: numeric({ precision: 3, scale: 1, mode: "number" }).default(0).notNull(),
+	/** Superclub 2.0: last season covered by the contract (4+ stars only). */
+	contract_ends_season: integer(),
 }, (table): PgTableExtraConfigValue[] => [
 	index("club_players_club_acquired_at_idx").using("btree", table.club_id.asc().nullsLast(), table.acquired_at.asc().nullsLast()),
 	index("club_players_club_zone_slot_idx").using("btree", table.club_id.asc().nullsLast(), table.current_zone.asc().nullsLast(), table.lineup_slot.asc().nullsLast()),
@@ -1190,4 +1195,90 @@ export const seasonStandings = pgTable("season_standings", {
 			name: "season_standings_participant_id_fkey"
 		}).onDelete("cascade"),
 	primaryKey({ columns: [table.game_id, table.season_number, table.participant_id], name: "season_standings_pkey"}),
+]);
+
+/** Superclub 2.0: board goal and season sponsor a club picked for a season. */
+export const clubSeasonGoals = pgTable("club_season_goals", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	game_id: uuid().notNull().references(() => games.id, { onDelete: "cascade" }),
+	club_id: uuid().notNull().references(() => clubs.id, { onDelete: "cascade" }),
+	season_number: integer().notNull(),
+	kind: text().notNull(),
+	option_id: text().notNull(),
+	/** Highest league rank that still fulfils the goal; null: nothing to fulfil. */
+	target_rank: integer(),
+	status: text().default('open').notNull(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+	resolved_at: timestamptz(),
+}, (table) => [
+	unique("club_season_goals_club_season_kind_key").on(table.club_id, table.season_number, table.kind),
+	index("club_season_goals_game_season_idx").on(table.game_id, table.season_number),
+	check("club_season_goals_kind_check", sql`kind = ANY (ARRAY['board'::text, 'sponsor'::text])`),
+	check("club_season_goals_status_check", sql`status = ANY (ARRAY['open'::text, 'met'::text, 'failed'::text])`),
+]);
+
+/** Superclub 2.0: a star whose contract was not renewed, up for sealed bids. */
+export const contractListings = pgTable("contract_listings", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	game_id: uuid().notNull().references(() => games.id, { onDelete: "cascade" }),
+	season_number: integer().notNull(),
+	player_id: uuid().notNull().references(() => players.id, { onDelete: "restrict" }),
+	from_club_id: uuid().references(() => clubs.id, { onDelete: "set null" }),
+	/** Current stars, own name and bonus of the player when released. */
+	player_state: jsonb().default({}).notNull(),
+	minimum_bid: bigint({ mode: "number" }).notNull(),
+	status: text().default('open').notNull(),
+	winning_club_id: uuid().references(() => clubs.id, { onDelete: "set null" }),
+	price: bigint({ mode: "number" }),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+	resolved_at: timestamptz(),
+}, (table) => [
+	unique("contract_listings_game_season_player_key").on(table.game_id, table.season_number, table.player_id),
+	check("contract_listings_status_check", sql`status = ANY (ARRAY['open'::text, 'sold'::text, 'unsold'::text])`),
+]);
+
+/** Superclub 2.0: sealed bids; amount 0 means the club passed. Never sent to other managers before the reveal. */
+export const contractBids = pgTable("contract_bids", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	listing_id: uuid().notNull().references(() => contractListings.id, { onDelete: "cascade" }),
+	club_id: uuid().notNull().references(() => clubs.id, { onDelete: "cascade" }),
+	amount: bigint({ mode: "number" }).notNull(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+}, (table) => [
+	unique("contract_bids_listing_club_key").on(table.listing_id, table.club_id),
+	check("contract_bids_amount_check", sql`amount >= 0`),
+]);
+
+/** Superclub 2.0: "pick one of three" for academy talents and scouting orders. */
+export const playerChoiceOffers = pgTable("player_choice_offers", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	game_id: uuid().notNull().references(() => games.id, { onDelete: "cascade" }),
+	club_id: uuid().notNull().references(() => clubs.id, { onDelete: "cascade" }),
+	season_number: integer().notNull(),
+	kind: text().notNull(),
+	offer_index: integer().notNull(),
+	/** nlz: seeds of not yet created players. scouting_order: catalogue players. */
+	candidates: jsonb().default([]).notNull(),
+	criteria: jsonb().default({}).notNull(),
+	cost: bigint({ mode: "number" }).default(0).notNull(),
+	status: text().default('open').notNull(),
+	chosen_index: integer(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+	resolved_at: timestamptz(),
+}, (table) => [
+	unique("player_choice_offers_club_season_kind_index_key").on(table.club_id, table.season_number, table.kind, table.offer_index),
+	index("player_choice_offers_game_status_idx").on(table.game_id, table.status),
+	check("player_choice_offers_kind_check", sql`kind = ANY (ARRAY['nlz'::text, 'scouting_order'::text])`),
+	check("player_choice_offers_status_check", sql`status = ANY (ARRAY['open'::text, 'chosen'::text, 'declined'::text])`),
+]);
+
+/** Superclub 2.0: the "Superclub Zeitung" of a finished season. */
+export const seasonChronicles = pgTable("season_chronicles", {
+	id: uuid().defaultRandom().primaryKey().notNull(),
+	game_id: uuid().notNull().references(() => games.id, { onDelete: "cascade" }),
+	season_number: integer().notNull(),
+	content: jsonb().notNull(),
+	created_at: timestamptz().default(sql`now()`).notNull(),
+}, (table) => [
+	unique("season_chronicles_game_season_key").on(table.game_id, table.season_number),
 ]);

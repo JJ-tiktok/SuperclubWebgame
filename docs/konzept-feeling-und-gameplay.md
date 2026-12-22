@@ -14,6 +14,46 @@ Stand: 21.12.2026. Alles hier ist ein Vorschlag, nichts davon ist umgesetzt, au�
 - Beträge ab 1 Mrd. werden nicht mehr gerundet: „1.015 Mio. €“ statt „1 Mrd. €“.
 - Die Saisonprognose rechnete während der Saison mit dem Ligaplatz inklusive CPU-Teams statt mit dem Manager-Platz. In KSA-77 zeigte sie −6 Mio. €, richtig sind +84 Mio. €. Falsch war nur die Anzeige, gebucht wurde immer richtig.
 
+## Umgesetzt: Superclub 2.0 (Dezember 2026)
+
+Beim Erstellen einer Runde wählt der Host „Klassische Regeln“ (Voreinstellung) oder „Superclub 2.0“. Die Wahl gilt für die ganze Runde. Bestehende Spielstände bleiben klassisch. Die Abschnitte weiter unten sind der Stand der Analyse davor.
+
+**Nur in Superclub 2.0**
+
+- **CPU-Liga** wächst mit den Kadern der Manager. Der Favorit orientiert sich am besten Manager.
+- **Vorstandsziele:** sicher +2, ehrgeizig +4, riskant +7 (verfehlt −2).
+- **Saisonsponsoren:** nach den vier Sponsorenstufen gibt es jede Saison ein Angebot, nur Geld.
+- **Vertragspoker:** Spieler ab 4 Sternen haben Verträge über drei Saisons. Verlängern kostet 20 / 40 / 70 Mio. € für 4 / 5 / 6 Sterne. In derselben Pause kostet die zweite Verlängerung das Doppelte, die dritte das Dreifache. Wer nicht verlängert, gibt den Star frei: Alle anderen bieten verdeckt, der alte Verein bekommt die Hälfte.
+- **Nachwuchszentrum:** Auswahl aus drei Talenten statt fertiger Stars.
+- **Scouting-Auftrag:** Position und Qualität vorgeben, für 30 / 60 / 90 Mio. €.
+- **Comeback-Bonus** auch bei mehreren letzten Plätzen in Folge.
+- **Derbys:** Sieg gegen den Rivalen bringt +2 Prestige.
+- **Ansprache** vor dem letzten Drittel, verdeckt, nur in Spielen zwischen Managern.
+- **Superclub Zeitung** nach jeder Saison.
+
+**In beiden Regelwerken**
+
+- Hin- und Rückspiel als Option (Voreinstellung aus), Trophäenschrank, Kontoauszug, vollständige Finanzprognose, Spieltag als Spielszene, wichtigste Meldungen zuerst, Ligatabelle oben, Hilfe am Seitenende.
+
+**Gemessen im Simulator** (Endfassung, vier Spiele mit vier Bots über sieben Saisons):
+
+| | Klassisch | Superclub 2.0 |
+|---|---|---|
+| Geld im Schnitt nach Saison 7 | 463 Mio. € | 190 Mio. € |
+| Manager wird Ligameister | 6 von 27 Saisons | 11 von 28 Saisons |
+| Letzter bleibt Letzter | 11 von 24 | 10 von 24 |
+| Prestige 50 erreicht nach Saison | 7 bis 8 | 3 bis 4 |
+| Prestige 75 erreicht nach Saison | – | 6 bis 7 |
+
+- Der niedrigste Kontostand lag bei −9 Mio. €, niemand blieb dauerhaft im Minus.
+- Bots verlängern fast immer und lassen selten Stars ziehen. Wie oft gepokert wird, zeigt erst eine echte Runde.
+- Der Führende blieb in 18 von 24 Fällen vorn. Der Letzte holt kaum häufiger auf als vorher.
+- Prestigeziele in 2.0: Kurz 50 / 6 Saisons, Normal 75 / 10, Lang 120 / 15. Nach Erreichen folgt noch eine letzte Saison.
+
+**Gestrichen:** Spielerform, Karriereende, Interviews, zweiter Pokal.
+
+**Grafiken:** Alle Plätze sind vorbereitet, siehe `grafik-assets.md`.
+
 ## Umgesetzt: Spielbogen (Dezember 2026)
 
 Gilt nur für neue Spiele. Laufende Spielstände behalten 32er-Cup, alte Punkte und ihr Prestigeziel.
@@ -22,6 +62,28 @@ Gilt nur für neue Spiele. Laufende Spielstände behalten 32er-Cup, alte Punkte 
 - **Letzte Saison einleiten** (Host, Einstellungen): Die nächste noch nicht angepfiffene Saison wird die letzte.
 - **Continental Cup** mit 16 Teams: alle Manager dabei, Setzliste nach Ligaplatz, CPU-Stärke nach Kadern und Saison, Prestige 2 / 4 / 7 / 12 für die höchste Runde.
 - **Transfermarkt:** Kader sortierbar nach Position, Marktwert, Verkaufserlös, Gewinn und Stärke.
+
+## Prüfung vom 22.12.2026: Was jetzt noch klemmt
+
+Grundlage: drei Simulatorspiele mit vier Bots (27 Saisons) und 6.000 gerechnete Ligasaisons je Stärke, mit vier etwa gleich starken Managern und zwei CPU-Teams, ohne Archetypen und Captain. Bots nutzen kein Sponsoring und kaufen wenig, die Zahlen zeigen nur die Richtung.
+
+1. **Meisterschaft (+10) früh kaum erreichbar.** Die CPU-Teams haben feste Werte (rund 12, 15 oder 19 je Zone) und wachsen nicht mit. Im Simulator, mit einem schwachen und einem mittleren CPU-Team, wurde ein Manager in 6 von 27 Saisons Meister, in Saison 1 bis 3 in 1 von 9.
+
+| Stärke des besten Managers je Zone | CPU mittel + schwach | CPU stark + mittel | CPU stark + stark (Voreinstellung) |
+|---|---|---|---|
+| 13 | 11 % | 0 % | 0 % |
+| 15 | 54 % | 1 % | 0 % |
+| 17 | 93 % | 12 % | 3 % |
+| 19 | 100 % | 55 % | 35 % |
+| 21 | 100 % | 93 % | 88 % |
+
+   (Chance, dass irgendein Manager Meister wird. In der Lobby sind alle CPU-Teams vorausgewählt, die starken kommen zuerst: Bei vier Managern spielen beide starken mit.) Vorschlag: CPU-Stärke wächst wie im Cup mit Saison und Kadern.
+2. **Aufholen gelingt selten.** Der Letzte blieb in 11 von 24 Fällen Letzter, nur 3-mal kam er in die obere Hälfte. Nach Saison 7 lag der Erste im Schnitt 40 Prestige vor dem Zweiten. Vorschlag: Saisonziele des Vorstands (4.1).
+3. **Geld verliert seinen Wert.** Im Schnitt 65 Mio. € nach Saison 1, 463 nach Saison 7, 750 nach Saison 10. Vorschlag: 3.3.
+4. **Sponsoring läuft leer.** Jede der vier Stufen ist pro Spiel nur einmal nutzbar, danach gibt es keinen Vertrag mehr.
+5. **Finanzprognose unvollständig.** Sie lässt Personal-Effekte weg (Gehälter halbiert, bis 50 Mio. € Zusatzeinnahmen). Gebucht wird richtig.
+
+Reihenfolge: CPU-Liga, Saisonziele, Gehälter, Sponsoring, danach Ansprache und Derbys.
 
 ## 1. UI und UX
 

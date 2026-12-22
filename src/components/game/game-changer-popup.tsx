@@ -200,6 +200,8 @@ export function GameChangerPopup({
   );
 }
 
+const SUMMARY_LIMIT = 3;
+
 /** Several reports at once: one compact list instead of a stack of dialogs. */
 function EventSummaryDialog({
   clubs,
@@ -212,6 +214,14 @@ function EventSummaryDialog({
   onOpenNews: () => void;
   onReadAll: () => void;
 }) {
+  // After a longer absence: the three most important, the rest on request.
+  const [showAll, setShowAll] = useState(false);
+  const importance: Record<string, number> = { injury: 0, bad_news: 1, good_news: 2 };
+  const ranked = [...items].sort(
+    (a, b) => (importance[a.category] ?? 3) - (importance[b.category] ?? 3) || new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+  );
+  const shown = showAll ? ranked : ranked.slice(0, SUMMARY_LIMIT);
+  const hidden = ranked.length - shown.length;
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center sm:p-4">
       <div className="absolute inset-0 bg-black/60" onClick={onReadAll} aria-hidden />
@@ -229,7 +239,7 @@ function EventSummaryDialog({
           <p className="text-sm text-[var(--sc-muted)]">Nur zur Info. Entscheidungen findest du unter „Aufgaben“.</p>
         </div>
         <ul className="divide-y divide-[var(--sc-line)] overflow-y-auto px-4 sm:px-5">
-          {items.map((item) => {
+          {shown.map((item) => {
             const style = getCategoryStyle(item.category);
             const clubName = resolveClubName(clubs, item.club_id);
             return (
@@ -248,6 +258,13 @@ function EventSummaryDialog({
               </li>
             );
           })}
+          {hidden > 0 ? (
+            <li>
+              <button className="min-h-11 w-full text-sm font-semibold text-sky-200 hover:underline" onClick={() => setShowAll(true)} type="button">
+                {hidden === 1 ? "Eine weitere Nachricht anzeigen" : `${hidden} weitere Nachrichten anzeigen`}
+              </button>
+            </li>
+          ) : null}
         </ul>
         <div className="grid gap-2 border-t border-[var(--sc-line)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:grid-cols-2 sm:p-4">
           <Button autoFocus className="w-full" onClick={onReadAll}>

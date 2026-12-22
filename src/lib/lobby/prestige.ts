@@ -1,3 +1,5 @@
+import { isSuperclub2 } from "./ruleset";
+import { BOARD_GOAL_REWARDS, DERBY_WIN_PRESTIGE } from "./superclub2";
 import type { ClubStatus } from "@/lib/game/types";
 import { getClubPlayerDisplayName } from "@/lib/lobby/player-names";
 import { SPONSOR_PRESTIGE_LABELS } from "@/lib/lobby/sponsor-deals";
@@ -103,6 +105,8 @@ export const PRESTIGE_CATEGORY = {
   facility_max: "facility_max",
   youth_max: "youth_max",
   philosophy: "philosophy",
+  board_goal: "board_goal",
+  derby_win: "derby_win",
 } as const;
 
 export type PrestigeCategory = (typeof PRESTIGE_CATEGORY)[keyof typeof PRESTIGE_CATEGORY];
@@ -232,7 +236,27 @@ const MANAGER_CUP_EARNING_RULES: PrestigeEarningRule[] = [
 ];
 
 /** The earning rules that apply in this game: the cup part depends on its format. */
-export function getPrestigeEarningRules(settings?: Pick<LobbySettings, "continental_format" | "continental_cup_enabled"> | null) {
+export function getPrestigeEarningRules(
+  settings?: Pick<LobbySettings, "continental_format" | "continental_cup_enabled" | "ruleset"> | null,
+): PrestigeEarningRule[] {
+  const rules = getClassicEarningRules(settings);
+  return isSuperclub2(settings) ? [...rules, ...SUPERCLUB_2_EARNING_RULES] : rules;
+}
+
+const SUPERCLUB_2_EARNING_RULES: PrestigeEarningRule[] = [
+  ...(["safe", "ambitious", "risky"] as const).map((id) => {
+    const goal = BOARD_GOAL_REWARDS[id];
+    return {
+      label: `Vorstandsziel „${goal.label}“ erreicht`,
+      points: `+${goal.reward}`,
+      frequency: "pro Saison",
+      ...(goal.penalty < 0 ? { note: `Verfehlt: ${goal.penalty}` } : {}),
+    };
+  }),
+  { label: "Derbysieg gegen deinen Rivalen", points: `+${DERBY_WIN_PRESTIGE}`, frequency: "pro Spiel", note: "ab Saison 2" },
+];
+
+function getClassicEarningRules(settings?: Pick<LobbySettings, "continental_format" | "continental_cup_enabled"> | null) {
   const isCupRule = (rule: PrestigeEarningRule) => rule.label.startsWith("Continental Cup");
   if (settings?.continental_cup_enabled === false) return PRESTIGE_EARNING_RULES.filter((rule) => !isCupRule(rule));
   if (settings?.continental_format !== "manager_16") return PRESTIGE_EARNING_RULES;
@@ -254,6 +278,8 @@ const PRESTIGE_AWARD_CATEGORY_LABELS: Record<string, string> = {
   [PRESTIGE_CATEGORY.facility_max]: "Einrichtung Max-Level",
   [PRESTIGE_CATEGORY.youth_max]: "Jugendtalent Max",
   [PRESTIGE_CATEGORY.philosophy]: "Vereinsphilosophie",
+  [PRESTIGE_CATEGORY.board_goal]: "Vorstandsziel",
+  [PRESTIGE_CATEGORY.derby_win]: "Derbysieg",
 };
 
 export function sumPrestigeAwardPoints(awards: Array<{ points: number }>): number {
@@ -514,11 +540,12 @@ export function hasReachedPlayerSkillMax(player: ClubPlayerSnapshot): boolean {
 }
 
 export function isAcademyPlayerAtMax(player: ClubPlayerSnapshot): boolean {
-  return isAcademyOriginPlayer(player.player) && hasReachedPlayerSkillMax(player);
+  return isAcademyOriginPlayer(player.player) && Number(player.current_stars) >= 5 && hasReachedPlayerSkillMax(player);
 }
 
 export function isNlzPlayerAtMax(player: ClubPlayerSnapshot): boolean {
-  return isNlzOriginPlayer(player.player.metadata) && hasReachedPlayerSkillMax(player);
+  // Classic talents always reach six; the 2.0 talents with a ceiling of four stars earn nothing.
+  return isNlzOriginPlayer(player.player.metadata) && Number(player.current_stars) >= 5 && hasReachedPlayerSkillMax(player);
 }
 
 export function sumTrainingStarsForSeason(

@@ -527,7 +527,7 @@ export async function announceFinalSeasonAction(formData: FormData) {
 export async function markReadyForNextThirdAction(formData: FormData) {
   const { userId } = await auth();
   const [gameId, roomCode, fixtureId] = formFields(formData, "game_id", "room_code", "fixture_id");
-  if (userId && gameId && roomCode && fixtureId && (await markReadyForNextThird(getDb(), { gameId, userId, fixtureId }))) {
+  if (userId && gameId && roomCode && fixtureId && (await markReadyForNextThird(getDb(), { gameId, userId, fixtureId, talk: String(formData.get("talk") || "") || null }))) {
     revalidatePath(`/games/${roomCode}`);
   }
   redirect(`/games/${roomCode}?view=matchday`);

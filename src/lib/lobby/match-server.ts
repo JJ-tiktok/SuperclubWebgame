@@ -23,6 +23,7 @@ import {
   rollRetroWin,
   type MatchCardModifierPayload,
   type PartialResult,
+  type ZoneModifier,
 } from "@/lib/game/game-changer-effects";
 import { formatGameChangerNewsDetail } from "@/lib/game/game-changer-ui";
 import { areArchetypesEnabled, normalizeApplicablePlayerArchetype } from "./archetypes";
@@ -37,6 +38,7 @@ import { buildLineupSnapshotFromPlayers } from "./lineup-snapshot";
 import { consumePendingEffects, getActivePendingEffects, injectNextMatchEffects } from "./pending-effects-server";
 import { getClubPlayerDisplayNameFromRow } from "./player-names";
 import { isPlayerUnavailableForSeason } from "./poach";
+import { isSuperclub2 } from "./ruleset";
 import {
   buildSeasonFixtures,
   getMatchPoints,
@@ -56,6 +58,7 @@ import {
 import { isSponsoringEnabled } from "./sponsoring";
 import { notifySponsorFixtureComplete } from "./sponsoring-server";
 import { loadClubStaffEffects } from "./staff-effects";
+import { buildTalkModifiers, getLeagueCpuPowers, getLeagueCpuStrengths, isTeamTalk, type TeamTalkId } from "./superclub2";
 import type { GameChangerCategory, LobbyGame } from "./types";
 
 /**
@@ -212,7 +215,8 @@ async function buildFixtureSide(
       clubId: null,
       lineup: { ATT: [], DEF: [], GK: [], MID: [] },
       participantId: participant.id,
-      powers: { ATT: Number(lineup.att_stars), DEF: Number(lineup.def_stars), MID: Number(lineup.mid_stars) },
+      // Superclub 2.0 stores the CPU strength with the fixture; classic games use the catalogue lineup.
+      powers: opts.lockedPowers ?? { ATT: Number(lineup.att_stars), DEF: Number(lineup.def_stars), MID: Number(lineup.mid_stars) },
       zone_players: [],
     };
   }
@@ -490,6 +494,8 @@ function playThird(params: {
   home: FixtureSideInput;
   away: FixtureSideInput;
   derbyDay: boolean;
+  /** Team talks (Superclub 2.0); not a card effect, so a derby day does not cancel them. */
+  extraModifiers?: ZoneModifier[];
 }) {
   const index = (params.priorThirds.length + 1) as 1 | 2 | 3;
   const { homeZone, awayZone } = getThirdZones(index, params.priorThirds[0]?.winner_participant_id ?? null, params.home.participantId);
@@ -503,7 +509,7 @@ function playThird(params: {
     home: params.home,
     away: params.away,
     priorThirds: params.priorThirds,
-    zoneModifiers: modifiers,
+    zoneModifiers: [...modifiers, ...(params.extraModifiers ?? [])],
   });
   return { index, third, events, partialAfter: updated };
 }
@@ -640,6 +646,33 @@ export async function rebuildSeasonStandings(db: Queryable, gameId: string, seas
   }
 }
 
+/** A manager's zone strength for the CPU league: the current lineup, but never less than the best eleven brings. */
+async function loadManagerLeagueStrength(db: Queryable, clubId: string) {
+  const [powers, squad] = await Promise.all([
+    computeClubLockedPower(db, clubId, { sponsoringEnabled: false }),
+    db.select({ stars: clubPlayers.current_stars }).from(clubPlayers).where(and(eq(clubPlayers.club_id, clubId), eq(clubPlayers.injured, false))),
+  ]);
+  const bestEleven = squad
+    .map((player) => Number(player.stars))
+    .sort((a, b) => b - a)
+    .slice(0, 11)
+    .reduce((sum, stars) => sum + stars, 0);
+  return Math.max((powers.ATT + powers.DEF + powers.MID) / 3, bestEleven / 3);
+}
+
+/** Superclub 2.0: how strong each CPU team is this season, by participant id. */
+async function rollLeagueCpuStrengths(db: Queryable, participants: Participant[], seasonNumber: number, random: () => number) {
+  const managers = participants.filter((p) => p.kind === "human" && p.club_id);
+  const strengths: number[] = [];
+  for (const manager of managers) strengths.push(await loadManagerLeagueStrength(db, manager.club_id!));
+  const cpuTeams = participants
+    .filter((p) => p.kind === "cpu")
+    .map((p) => ({ id: p.id, order: random() }))
+    .sort((a, b) => a.order - b.order);
+  const cpuStrengths = getLeagueCpuStrengths(strengths, seasonNumber, cpuTeams.length);
+  return new Map(cpuTeams.map((team, index) => [team.id, cpuStrengths[index]]));
+}
+
 /** Creates participants, fixtures and standings for the current season (once). */
 export async function ensureSeasonSchedule(db: Queryable, gameId: string, settings: Settings, random: () => number = Math.random) {
   const seasonNumber = Number(settings?.seasonNumber ?? 1);
@@ -694,10 +727,23 @@ export async function ensureSeasonSchedule(db: Queryable, gameId: string, settin
 
   const participantInputs: SeasonParticipant[] = participants.map((p) => ({ club_id: p.club_id, cpu_team_id: p.cpu_team_id, id: p.id, kind: p.kind, name: p.display_name }));
   const byId = new Map(participants.map((p) => [p.id, p]));
+  const cpuStrengths = isSuperclub2(settings) ? await rollLeagueCpuStrengths(db, participants, seasonNumber, random) : null;
+  const cpuPowers = (participantId: string) => {
+    const strength = cpuStrengths?.get(participantId);
+    return strength === undefined ? null : getLeagueCpuPowers(strength, random);
+  };
   const fixtureRows = buildSeasonFixtures(participantInputs, getSeasonMode(settings)).map((fixture) => {
     const home = byId.get(fixture.home_participant_id);
     const away = byId.get(fixture.away_participant_id);
+    const homePowers = cpuPowers(fixture.home_participant_id);
+    const awayPowers = cpuPowers(fixture.away_participant_id);
     return {
+      away_locked_def: awayPowers?.DEF ?? null,
+      away_locked_mid: awayPowers?.MID ?? null,
+      away_locked_att: awayPowers?.ATT ?? null,
+      home_locked_def: homePowers?.DEF ?? null,
+      home_locked_mid: homePowers?.MID ?? null,
+      home_locked_att: homePowers?.ATT ?? null,
       away_cpu_lineup_id: away?.cpu_team_id ? pickLineup(away.cpu_team_id) : null,
       away_lineup_locked: away?.kind === "cpu",
       away_participant_id: fixture.away_participant_id,
@@ -731,8 +777,14 @@ async function resolveFixtureAtOnce(
     currentPartial: (fixture.partial_result ?? null) as PartialResult | null,
   });
   const [home, away] = await Promise.all([
-    buildFixtureSide(db, participants.home, fixture.home_cpu_lineup_id, { suppressStaff: staffDisabled.home }),
-    buildFixtureSide(db, participants.away, fixture.away_cpu_lineup_id, { suppressStaff: staffDisabled.away }),
+    buildFixtureSide(db, participants.home, fixture.home_cpu_lineup_id, {
+      suppressStaff: staffDisabled.home,
+      lockedPowers: participants.home.kind === "cpu" ? getLockedPowers(fixture, "home") : null,
+    }),
+    buildFixtureSide(db, participants.away, fixture.away_cpu_lineup_id, {
+      suppressStaff: staffDisabled.away,
+      lockedPowers: participants.away.kind === "cpu" ? getLockedPowers(fixture, "away") : null,
+    }),
   ]);
   const resolution = resolveFixture({
     archetypesEnabled: areArchetypesEnabled(settings),
@@ -933,6 +985,8 @@ export async function lockFixtureLineup(
     if (!isMatchPhase(game.phase) || !fixture || fixture.status === "completed") return false;
     const side = sideOf(await loadParticipants(tx, fixture), ownClub.id);
     if (!side) return false;
+    // Between two thirds (Superclub 2.0) a confirmed lineup stays as it is.
+    if (fixture.match_state === "in_progress" && (side === "home" ? fixture.home_lineup_locked : fixture.away_lineup_locked)) return false;
 
     const squad = await tx
       .select({ current_zone: clubPlayers.current_zone, injured: clubPlayers.injured, position: players.position, eligible_positions: players.eligible_positions })
@@ -991,6 +1045,12 @@ export async function resolveFixtureByUser(db: Database, params: { gameId: strin
       return false;
     }
 
+    // Stopped for the team talks: the host only finishes the last third, with the talks given so far.
+    if (homeHuman && awayHuman && fixture.match_state === "in_progress") {
+      await playDuelThirds(tx, { gameId, userId, game, fixture, participants }, 3, { home: fixture.home_talk, away: fixture.away_talk });
+      return true;
+    }
+
     await resolveFixtureAtOnce(tx, { fixture, settings: game.settings, participants, userId });
     await autoSimulateCpuOnlyFixtures(tx, { gameId, settings: game.settings, userId, matchday: fixture.matchday, seasonNumber: fixture.season_number });
     await touchGameSave(tx, gameId, userId);
@@ -1012,11 +1072,121 @@ export async function initializeSeasonSchedule(db: Database, params: { gameId: s
   });
 }
 
+type DuelContext = { gameId: string; userId: string; game: LobbyGame; fixture: FixtureRow; participants: Participants };
+
 /**
- * A manager is ready for the match. When both are, all remaining thirds are played,
- * the result is saved and the matchday's CPU fixtures are simulated.
+ * Plays the open thirds of a manager duel up to `untilThird`. After the last one the
+ * result is saved and the matchday's CPU fixtures are simulated.
  */
-export async function markReadyForNextThird(db: Database, params: { gameId: string; userId: string; fixtureId: string }): Promise<boolean> {
+async function playDuelThirds(tx: Queryable, context: DuelContext, untilThird: 2 | 3, talks: { home: string | null; away: string | null }) {
+  const { gameId, userId, game, fixture, participants } = context;
+  const fixtureId = fixture.id;
+  const derbyDay = fixture.derby_day;
+  const [home, away] = await Promise.all([
+    buildFixtureSide(tx, participants.home, fixture.home_cpu_lineup_id, { suppressStaff: derbyDay, lockedPowers: getLockedPowers(fixture, "home") }),
+    buildFixtureSide(tx, participants.away, fixture.away_cpu_lineup_id, { suppressStaff: derbyDay, lockedPowers: getLockedPowers(fixture, "away") }),
+  ]);
+
+  let partial = (fixture.partial_result ?? { thirds: [], pending_modifiers: [] }) as PartialResult;
+  if (fixture.match_state === "scheduled") {
+    const { updatedPartial, consumedIds } = await injectNextMatchEffects(tx, {
+      fixtureId,
+      homeClubId: participants.home.club_id,
+      awayClubId: participants.away.club_id,
+      currentPartial: partial,
+    });
+    for (const modifier of updatedPartial.pending_modifiers) {
+      modifier.source_club_game_changer_id ||= "pending_effect";
+    }
+    partial = updatedPartial;
+    await consumePendingEffects(tx, consumedIds);
+  }
+
+  const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
+  const thirds = ((partial.thirds ?? []) as unknown as ThirdResult[]).slice();
+  const roundEvents: MatchEventResult[] = [];
+  while (thirds.length < untilThird) {
+    const isLast = thirds.length === 2;
+    const talkModifiers = isLast
+      ? buildTalkModifiers(talks.home, talks.away, getThirdZones(3, thirds[0]?.winner_participant_id ?? null, participants.home.id))
+      : [];
+    const played = playThird({ settings: game.settings, partial, priorThirds: thirds, home, away, derbyDay, extraModifiers: talkModifiers });
+    thirds.push(played.third);
+    roundEvents.push(...played.events);
+    partial = { ...played.partialAfter, thirds: thirds as unknown[] };
+    await applyMatchEvents(tx, { events: played.events, fixture, participants, seasonNumber, userId, withGameChangers: true });
+  }
+
+  if (untilThird < 3) {
+    const fixturePatch = {
+      current_third: untilThird + 1,
+      match_state: "in_progress",
+      partial_result: { ...partial, thirds: thirds as unknown[] },
+      home_ready_for_next_third: false,
+      away_ready_for_next_third: false,
+    };
+    await tx.update(fixtures).set(fixturePatch).where(eq(fixtures.id, fixture.id));
+    await touchGameSave(tx, gameId, userId);
+    await appendGameEvent(tx, { gameId, type: "SAVE_UPDATED", actorClerkUserId: userId, payload: {} });
+    return;
+  }
+
+  const { scores, matchPoints } = scoreThirds(thirds, participants.home.id, game.settings);
+  const fixturePatch = {
+    away_ready_for_next_third: false,
+    away_score: matchPoints.away,
+    away_third_points: scores.away,
+    completed_at: new Date().toISOString(),
+    current_third: 3,
+    home_ready_for_next_third: false,
+    home_score: matchPoints.home,
+    home_third_points: scores.home,
+    match_state: "completed",
+    partial_result: { ...partial, thirds: thirds as unknown[] },
+    result: {
+      thirds,
+      events: thirds.flatMap((third) => getDoubleDiceEventsFromThird(third, home, away)),
+      home_match_points: matchPoints.home,
+      away_match_points: matchPoints.away,
+      lineup_snapshot: await buildLineupSnapshot(tx, participants),
+      ...(talks.home || talks.away ? { talks } : {}),
+    },
+    status: "completed",
+  };
+  await tx.update(fixtures).set(fixturePatch).where(eq(fixtures.id, fixture.id));
+
+  await notifySponsors(tx, game.settings, fixture, participants, {
+    homeMatchPoints: matchPoints.home,
+    awayMatchPoints: matchPoints.away,
+    homeThirdPoints: scores.home,
+    awayThirdPoints: scores.away,
+  });
+  await healExpiredInjuriesForClubs(tx, fixture.matchday, getFixtureParticipantClubIds(participants));
+  await rebuildSeasonStandings(tx, gameId, fixture.season_number);
+  await autoSimulateCpuOnlyFixtures(tx, { gameId, settings: game.settings, userId, matchday: fixture.matchday, seasonNumber: fixture.season_number });
+  await touchGameSave(tx, gameId, userId);
+  await appendGameEvent(tx, {
+    gameId,
+    type: "MATCH_RESOLVED",
+    actorClerkUserId: userId,
+    payload: { events: roundEvents, fixtureId, fixturePatch, needsRefetch: true, thirds },
+  });
+}
+
+/** Superclub 2.0: manager duels stop before the last third for the team talks. */
+function hasTeamTalk(settings: Settings, participants: Participants) {
+  return isSuperclub2(settings) && participants.home.kind === "human" && participants.away.kind === "human";
+}
+
+/**
+ * A manager is ready for the match. When both are, all remaining thirds are played.
+ * In Superclub 2.0 the duel stops after two thirds; both managers then answer once
+ * more with a hidden team talk before the last third.
+ */
+export async function markReadyForNextThird(
+  db: Database,
+  params: { gameId: string; userId: string; fixtureId: string; talk?: TeamTalkId | string | null },
+): Promise<boolean> {
   const { gameId, userId, fixtureId } = params;
 
   return withGameTx(db, gameId, async (tx) => {
@@ -1030,13 +1200,25 @@ export async function markReadyForNextThird(db: Database, params: { gameId: stri
     const side = sideOf(participants, ownClub.id);
     if (!side) return false;
 
+    const talkDuel = hasTeamTalk(game.settings, participants);
+    const talkOpen = talkDuel && fixture.match_state === "in_progress";
+    if (talkOpen && !isTeamTalk(params.talk)) return false;
+
     const readyField = side === "home" ? "home_ready_for_next_third" : "away_ready_for_next_third";
     const ownReady = side === "home" ? fixture.home_ready_for_next_third : fixture.away_ready_for_next_third;
     const otherReady = side === "home" ? fixture.away_ready_for_next_third : fixture.home_ready_for_next_third;
+    if (ownReady && !otherReady) return false; // repeated click, nothing changes
+
+    const talks = { home: fixture.home_talk, away: fixture.away_talk };
+    if (talkOpen) {
+      talks[side] = params.talk as string;
+      await tx.update(fixtures).set(side === "home" ? { home_talk: talks.home } : { away_talk: talks.away }).where(eq(fixtures.id, fixture.id));
+    }
+
     if (!otherReady) {
-      if (ownReady) return false; // repeated click, nothing changes
       await tx.update(fixtures).set({ [readyField]: true }).where(eq(fixtures.id, fixture.id));
       await touchGameSave(tx, gameId, userId);
+      // The talk itself stays out of the event: the opponent must not see it.
       await appendGameEvent(tx, {
         gameId,
         type: "MATCH_THIRD_READY_CHANGED",
@@ -1046,78 +1228,8 @@ export async function markReadyForNextThird(db: Database, params: { gameId: stri
       return true;
     }
 
-    // Both ready: play all remaining thirds in one go.
-    const derbyDay = fixture.derby_day;
-    const [home, away] = await Promise.all([
-      buildFixtureSide(tx, participants.home, fixture.home_cpu_lineup_id, { suppressStaff: derbyDay, lockedPowers: getLockedPowers(fixture, "home") }),
-      buildFixtureSide(tx, participants.away, fixture.away_cpu_lineup_id, { suppressStaff: derbyDay, lockedPowers: getLockedPowers(fixture, "away") }),
-    ]);
-
-    let partial = (fixture.partial_result ?? { thirds: [], pending_modifiers: [] }) as PartialResult;
-    if (fixture.match_state === "scheduled") {
-      const { updatedPartial, consumedIds } = await injectNextMatchEffects(tx, {
-        fixtureId,
-        homeClubId: participants.home.club_id,
-        awayClubId: participants.away.club_id,
-        currentPartial: partial,
-      });
-      for (const modifier of updatedPartial.pending_modifiers) {
-        modifier.source_club_game_changer_id ||= "pending_effect";
-      }
-      partial = updatedPartial;
-      await consumePendingEffects(tx, consumedIds);
-    }
-
-    const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
-    const thirds = ((partial.thirds ?? []) as unknown as ThirdResult[]).slice();
-    const roundEvents: MatchEventResult[] = [];
-    while (thirds.length < 3) {
-      const played = playThird({ settings: game.settings, partial, priorThirds: thirds, home, away, derbyDay });
-      thirds.push(played.third);
-      roundEvents.push(...played.events);
-      partial = { ...played.partialAfter, thirds: thirds as unknown[] };
-      await applyMatchEvents(tx, { events: played.events, fixture, participants, seasonNumber, userId, withGameChangers: true });
-    }
-
-    const { scores, matchPoints } = scoreThirds(thirds, participants.home.id, game.settings);
-    const fixturePatch = {
-      away_ready_for_next_third: false,
-      away_score: matchPoints.away,
-      away_third_points: scores.away,
-      completed_at: new Date().toISOString(),
-      current_third: 3,
-      home_ready_for_next_third: false,
-      home_score: matchPoints.home,
-      home_third_points: scores.home,
-      match_state: "completed",
-      partial_result: { ...partial, thirds: thirds as unknown[] },
-      result: {
-        thirds,
-        events: thirds.flatMap((third) => getDoubleDiceEventsFromThird(third, home, away)),
-        home_match_points: matchPoints.home,
-        away_match_points: matchPoints.away,
-        lineup_snapshot: await buildLineupSnapshot(tx, participants),
-      },
-      status: "completed",
-    };
-    await tx.update(fixtures).set(fixturePatch).where(eq(fixtures.id, fixture.id));
-
-    await notifySponsors(tx, game.settings, fixture, participants, {
-      homeMatchPoints: matchPoints.home,
-      awayMatchPoints: matchPoints.away,
-      homeThirdPoints: scores.home,
-      awayThirdPoints: scores.away,
-    });
-    await healExpiredInjuriesForClubs(tx, fixture.matchday, getFixtureParticipantClubIds(participants));
-    await rebuildSeasonStandings(tx, gameId, fixture.season_number);
-    await autoSimulateCpuOnlyFixtures(tx, { gameId, settings: game.settings, userId, matchday: fixture.matchday, seasonNumber: fixture.season_number });
-    await touchGameSave(tx, gameId, userId);
-    await appendGameEvent(tx, {
-      gameId,
-      type: "MATCH_RESOLVED",
-      actorClerkUserId: userId,
-      payload: { events: roundEvents, fixtureId, fixturePatch, needsRefetch: true, thirds },
-    });
+    const untilThird = talkDuel && fixture.match_state === "scheduled" ? 2 : 3;
+    await playDuelThirds(tx, { gameId, userId, game, fixture, participants }, untilThird, talks);
     return true;
   });
 }
@@ -1378,7 +1490,12 @@ export async function playMatchCard(
             buildFixtureSide(tx, participants.home, fixture.home_cpu_lineup_id, { suppressStaff: fixture.derby_day, lockedPowers: getLockedPowers(fixture, "home") }),
             buildFixtureSide(tx, participants.away, fixture.away_cpu_lineup_id, { suppressStaff: fixture.derby_day, lockedPowers: getLockedPowers(fixture, "away") }),
           ]);
-          const replay = playThird({ settings: game.settings, partial, priorThirds, home, away, derbyDay: fixture.derby_day });
+          const talks = { home: fixture.home_talk, away: fixture.away_talk };
+          const talkModifiers =
+            priorThirds.length === 2
+              ? buildTalkModifiers(talks.home, talks.away, getThirdZones(3, priorThirds[0]?.winner_participant_id ?? null, participants.home.id))
+              : [];
+          const replay = playThird({ settings: game.settings, partial, priorThirds, home, away, derbyDay: fixture.derby_day, extraModifiers: talkModifiers });
           const thirds = [...priorThirds, replay.third];
           await applyMatchEvents(tx, {
             events: replay.events,
@@ -1388,6 +1505,17 @@ export async function playMatchCard(
             userId,
             withGameChangers: false,
           });
+
+          if (!completed && thirds.length < 3) {
+            // Stopped before the last third: only the rolled third changes, the match goes on.
+            await tx
+              .update(fixtures)
+              .set({ partial_result: { ...replay.partialAfter, thirds: thirds as unknown[] } })
+              .where(eq(fixtures.id, fixtureId));
+            await markUsed();
+            await news(`VAR: Drittel ${replay.index} wurde neu gewürfelt`);
+            break;
+          }
 
           const { scores, matchPoints } = scoreThirds(thirds, participants.home.id, game.settings);
           const snapshot =
@@ -1410,6 +1538,7 @@ export async function playMatchCard(
                 home_match_points: matchPoints.home,
                 away_match_points: matchPoints.away,
                 lineup_snapshot: snapshot,
+                ...(talks.home || talks.away ? { talks } : {}),
               },
               status: "completed",
             })

@@ -3,8 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "predev": "node scripts/build-art-manifest.mjs",
     "dev": "next dev --hostname localhost --webpack",
+    "prebuild": "node scripts/build-art-manifest.mjs",
     "build": "next build",
+    "assets:manifest": "node scripts/build-art-manifest.mjs",
+    "assets:doc": "tsx scripts/write-art-doc.ts",
     "start": "next start",
     "lint": "eslint",
     "test": "tsx --test tests/**/*.test.ts",

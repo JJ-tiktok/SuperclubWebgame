@@ -2,6 +2,7 @@
 
 import {
   Award,
+  BriefcaseBusiness,
   Building2,
   CalendarDays,
   ChevronDown,
@@ -13,6 +14,7 @@ import {
   MapIcon,
   Medal,
   Menu,
+  Newspaper,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -28,6 +30,7 @@ import { DevAdminMenu } from "@/components/dev/dev-admin-menu";
 import type { GameView } from "@/components/game/lib/dashboard-helpers";
 import { isDevEnvironment } from "@/lib/dev/dev-tools";
 import type { ManagerTasks } from "@/lib/lobby/manager-tasks";
+import { isSuperclub2 } from "@/lib/lobby/ruleset";
 import type { LobbySnapshot } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +49,7 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     label: "Mein Verein",
     items: [
       { id: "squad", label: "Kader", icon: Users },
+      { id: "office", label: "Büro", icon: BriefcaseBusiness },
       { id: "grounds", label: "Vereinsgelände", icon: Building2 },
       { id: "transfer", label: "Transfermarkt", icon: ShoppingCart },
     ],
@@ -55,6 +59,7 @@ const GROUPS: Array<{ label: string; items: NavItem[] }> = [
     items: [
       { id: "table", label: "Tabelle", icon: Trophy },
       { id: "prestige", label: "Prestige", icon: Medal },
+      { id: "chronicle", label: "Chronik", icon: Newspaper },
       { id: "hall_of_fame", label: "Hall of Fame", icon: Award },
     ],
   },
@@ -184,7 +189,7 @@ export function GameNavList({
       {GROUPS.map((group) => (
         <div key={group.label}>
           {!collapsed ? <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--sc-muted)]/80">{group.label}</p> : null}
-          <div className="space-y-0.5">{group.items.map((item) => link(item))}</div>
+          <div className="space-y-0.5">{group.items.filter((item) => item.id !== "office" || isSuperclub2(snapshot.game.settings)).map((item) => link(item))}</div>
         </div>
       ))}
 

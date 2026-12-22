@@ -5,6 +5,7 @@ import { embedOne, pick } from "@/db/query-helpers";
 import { clubPendingEffects, clubPlayers, clubs, investments, players, scoutingDraws } from "@/db/schema";
 import { getScoutingCapacity } from "@/lib/game/rules";
 import { DRAFT_PLAYER_COLUMNS } from "./draft";
+import { loadReservedPlayerIds } from "./reserved-players";
 import { touchGameSave, loadGameClubContext } from "./game-context";
 import { isOffseasonPendingEffectWindow, isOffseasonPendingScopeActive } from "./offseason-pending-effects";
 import { consumePendingEffects, getActivePendingEffects, transitionPendingEffectsToOffseason } from "./pending-effects-server";
@@ -73,8 +74,9 @@ export async function pickAvailableScoutingPlayer(params: {
 }): Promise<DraftPlayerRow | null> {
   const { db, gameId, draws, random = Math.random } = params;
   const openPlayerIds = new Set(draws.filter((draw) => draw.status === "drawn").map((draw) => draw.player_id));
-  const [ownedRows, candidates] = await Promise.all([
+  const [ownedRows, reserved, candidates] = await Promise.all([
     db.select({ player_id: clubPlayers.player_id }).from(clubPlayers).where(inArray(clubPlayers.club_id, gameClubIds(db, gameId))),
+    loadReservedPlayerIds(db, gameId),
     db
       .select(pick(players, DRAFT_PLAYER_COLUMNS))
       .from(players)
@@ -83,7 +85,7 @@ export async function pickAvailableScoutingPlayer(params: {
   ]);
   const ownedPlayerIds = new Set(ownedRows.map((row) => row.player_id));
   const available = (candidates as unknown as DraftPlayerRow[]).filter(
-    (player) => isMarketPoolPlayer(player) && !openPlayerIds.has(player.id) && !ownedPlayerIds.has(player.id),
+    (player) => isMarketPoolPlayer(player) && !openPlayerIds.has(player.id) && !ownedPlayerIds.has(player.id) && !reserved.has(player.id),
   );
   if (available.length === 0) {
     return null;

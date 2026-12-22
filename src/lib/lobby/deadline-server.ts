@@ -21,6 +21,7 @@ import { onSponsorNewSigning } from "./sponsoring-server";
 import { syncClubSquadCache } from "./squad-cache";
 import { loadClubStaffEffects } from "./staff-effects";
 import type { DraftPlayerRow } from "./types";
+import { loadReservedPlayerIds } from "./reserved-players";
 
 /**
  * Deadline day: one auction after the other, clubs bid or pass in turn.
@@ -60,7 +61,8 @@ function shuffle<T>(items: T[], random: () => number) {
 /** Market players nobody in this game owns and that are not already up for auction this season. */
 async function pickDeadlinePlayers(db: Queryable, params: { count: number; gameId: string; seasonNumber: number; random: () => number }) {
   const gameClubIds = db.select({ id: clubs.id }).from(clubs).where(eq(clubs.game_id, params.gameId));
-  const [ownedRows, auctionRows, candidates] = await Promise.all([
+  const [reserved, ownedRows, auctionRows, candidates] = await Promise.all([
+    loadReservedPlayerIds(db, params.gameId),
     db.select({ player_id: clubPlayers.player_id }).from(clubPlayers).where(inArray(clubPlayers.club_id, gameClubIds)),
     db
       .select({ player_id: auctions.player_id })
@@ -73,7 +75,7 @@ async function pickDeadlinePlayers(db: Queryable, params: { count: number; gameI
       .orderBy(asc(players.id)),
   ]);
   const taken = new Set([...ownedRows, ...auctionRows].map((row) => row.player_id));
-  const available = (candidates as unknown as DraftPlayerRow[]).filter((player) => isMarketPoolPlayer(player) && !taken.has(player.id));
+  const available = (candidates as unknown as DraftPlayerRow[]).filter((player) => isMarketPoolPlayer(player) && !taken.has(player.id) && !reserved.has(player.id));
   return shuffle(available, params.random).slice(0, params.count);
 }
 

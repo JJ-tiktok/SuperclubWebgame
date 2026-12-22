@@ -87,3 +87,33 @@ textarea {
   background: #bef264;
   color: #09090b;
 }
+
+/* Narrow dark scrollbar for the sidebar. */
+.sc-scroll {
+  scrollbar-color: var(--sc-line-strong) transparent;
+  scrollbar-width: thin;
+}
+
+/* A die lands in the match scene. */
+@keyframes sc-die {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) rotate(-140deg) scale(0.6);
+  }
+}
+
+/* A booking next to the account balance. */
+@keyframes sc-booking {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}

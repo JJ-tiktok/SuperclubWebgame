@@ -55,7 +55,7 @@ import type {
   HallOfFameSnapshot,
   PrestigeSnapshot,
 } from "./types";
-import { calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getPlacementReward, getStadiumIncome, getTrainingCapacity } from "@/lib/game/rules";
+import { calculateManagerStageScore, calculateManagerStandingScore, getManagerScoreBand, getTrainingCapacity } from "@/lib/game/rules";
 import { getDeadlineAuctionCount } from "@/lib/lobby/deadline";
 import {
   computeOffseasonScoutingBaseCapacity,
@@ -105,6 +105,12 @@ import { getTransferOfferCreatorClubId, getTransferOfferResponderClubId } from "
 import { filterPoachablePlayersForBuyer } from "@/lib/lobby/poach";
 import { getClubPlayerDisplayName, getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { normalizeSeasonsAtClub } from "@/lib/lobby/player-tenure";
+import { loadClubStaffEffects } from "@/lib/lobby/staff-effects";
+import { loadAccountStatement } from "@/lib/lobby/account-statement-server";
+import { getRulesetLabel, isSuperclub2 } from "@/lib/lobby/ruleset";
+import { loadClubHistory, loadRules2Snapshot } from "@/lib/lobby/rules2-server";
+import { getSeasonMode } from "@/lib/lobby/season";
+import { calculateSeasonFinance } from "@/lib/lobby/season-finance";
 
 const CLUB_PLAYER_COLUMNS = [
   "id", "club_id", "player_id", "custom_name", "current_stars", "current_zone", "injured", "lineup_slot", "acquired_at",
@@ -210,7 +216,7 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
   // These snapshot slices are independent of each other, so load the ones the
   // current view needs in parallel instead of sequentially. Most views activate
   // only 1-3 of these, but parallelizing removes serial round-trip latency.
-  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige, chat, ownFixture] =
+  const [draft, scouting, deadline, season, continental, clubOverview, clubSquads, transferMarket, matchNews, hallOfFame, prestige, chat, ownFixture, rules2, history, statement] =
     await Promise.all([
       shouldLoadDraftSnapshot(game.phase, activeView) ? perf.time("draft", () => getDraftSnapshot(game, clubsWithStars)) : Promise.resolve(null),
       shouldLoadScoutingSnapshot(game.phase, activeView) ? perf.time("scouting", () => getScoutingSnapshot(game, clubsWithStars)) : Promise.resolve(null),
@@ -237,6 +243,13 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
       ownClub && SEASON_RUNNING_PHASES.has(game.phase)
         ? perf.time("own_fixture", () => getOwnFixtureDigest(game, ownClub.id))
         : Promise.resolve(null),
+      ownClub && isSuperclub2(game.settings) && game.phase !== "lobby"
+        ? perf.time("rules2", () => loadRules2Snapshot(getDb(), game, ownClub, clubsWithStars))
+        : Promise.resolve(null),
+      activeView === "chronicle" || (activeView === "dashboard" && game.phase === "season_end")
+        ? perf.time("history", () => loadClubHistory(getDb(), game.id))
+        : Promise.resolve(null),
+      ownClub && activeView === "grounds" ? perf.time("statement", () => loadAccountStatement(getDb(), game.id, ownClub.id)) : Promise.resolve(null),
     ]);
 
   const snapshot: LobbySnapshot = {
@@ -256,6 +269,9 @@ export async function getLobbySnapshotByRoomCode(roomCodeParam: string, options?
     chat,
     hall_of_fame: hallOfFame,
     prestige,
+    rules2,
+    history,
+    statement,
   };
 
   perf.done();
@@ -1160,7 +1176,7 @@ async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promi
           "home_lineup_locked", "away_lineup_locked", "home_locked_def", "home_locked_mid", "home_locked_att",
           "away_locked_def", "away_locked_mid", "away_locked_att", "home_score", "away_score", "home_third_points",
           "away_third_points", "result", "completed_at", "derby_day", "retro_win_used", "retro_win_result",
-          "home_cpu_lineup_id", "away_cpu_lineup_id",
+          "home_cpu_lineup_id", "away_cpu_lineup_id", "home_talk", "away_talk",
         ]),
       )
       .from(t.fixtures)
@@ -1201,12 +1217,25 @@ async function getSeasonSnapshot(game: LobbyGame, viewerClub?: LobbyClub): Promi
   const participantsById = new Map(participantRows.map((row) => [row.id, row]));
   const cpuLineupsById = new Map(cpuLineupRows.map((row) => [row.id, row]));
 
+  // Superclub 2.0 stores the CPU strength per fixture; it replaces the catalogue values.
+  const cpuLineup = (id: string | null, def: number | null, mid: number | null, att: number | null) => {
+    const lineup = id ? (cpuLineupsById.get(id) ?? null) : null;
+    return lineup && def != null && mid != null && att != null ? { ...lineup, def_stars: def, mid_stars: mid, att_stars: att } : lineup;
+  };
+  // A team talk stays hidden from the opponent until the match is over.
+  const visibleTalk = (fixture: (typeof fixtureRows)[number], side: "home" | "away") => {
+    const participant = participantsById.get(side === "home" ? fixture.home_participant_id : fixture.away_participant_id);
+    const own = viewerClub !== undefined && participant?.club_id === viewerClub.id;
+    return fixture.status === "completed" || own ? (side === "home" ? fixture.home_talk : fixture.away_talk) : null;
+  };
   const normalizedFixtures = fixtureRows.map((fixture) => ({
     ...fixture,
+    home_talk: visibleTalk(fixture, "home"),
+    away_talk: visibleTalk(fixture, "away"),
     home_participant: participantsById.get(fixture.home_participant_id) ?? null,
     away_participant: participantsById.get(fixture.away_participant_id) ?? null,
-    home_cpu_lineup: fixture.home_cpu_lineup_id ? (cpuLineupsById.get(fixture.home_cpu_lineup_id) ?? null) : null,
-    away_cpu_lineup: fixture.away_cpu_lineup_id ? (cpuLineupsById.get(fixture.away_cpu_lineup_id) ?? null) : null,
+    home_cpu_lineup: cpuLineup(fixture.home_cpu_lineup_id, fixture.home_locked_def, fixture.home_locked_mid, fixture.home_locked_att),
+    away_cpu_lineup: cpuLineup(fixture.away_cpu_lineup_id, fixture.away_locked_def, fixture.away_locked_mid, fixture.away_locked_att),
   })) as unknown as SeasonFixtureSnapshot[];
   const standings = standingRows.map((standing) => ({
     ...standing,
@@ -1410,7 +1439,8 @@ async function getManagerStandings(game: LobbyGame, standings: SeasonStandingSna
       const squadStars = Number(club?.squad_stars ?? starsByClubId.get(clubId) ?? 0);
       const managerMatchPoints = Number(standing.manager_match_points ?? standing.match_points ?? 0);
       const seasonScore = calculateManagerStandingScore(managerMatchPoints);
-      const stageScore = calculateManagerStageScore(squadStars, managerMatchPoints);
+      const legs = getSeasonMode(game.settings) === "double_round_robin" ? 2 : 1;
+      const stageScore = calculateManagerStageScore(squadStars, managerMatchPoints / legs);
       const band = getManagerScoreBand(stageScore);
 
       return {
@@ -1719,7 +1749,6 @@ async function getClubOverviewSnapshot(
     ? Math.min(club.stadium_level ?? 1, club.stadium_level_cap ?? 1)
     : (club.stadium_level ?? 1);
 
-  const stadiumIncome = getStadiumIncome(stadiumLevelEffective, effectiveStatus);
   // While a season runs, club.season_rank is the live league rank including CPU teams.
   // The payout uses the manager rank, so the forecast has to use it as well.
   const managerRank =
@@ -1727,8 +1756,35 @@ async function getClubOverviewSnapshot(
       ? (await getManagerScoreRows(db, game.id, seasonNumber)).find((row) => row.club_id === clubId)?.rank
       : undefined;
   const placementRank = managerRank ?? club.season_rank ?? 1;
-  const placementReward = getPlacementReward(placementRank, clubCount);
-  const wages = squadStars * 1_000_000;
+  // Only the views that show the forecast pay for the two extra queries.
+  const showsFinance = activeView === "dashboard" || activeView === "grounds";
+  const [staffEffects, sponsorIncomeRows] = await Promise.all([
+    profile.loadStaff || !showsFinance
+      ? Promise.resolve(staffRows.flatMap((s) => (s.card?.effects ?? []) as Array<{ type?: unknown; [key: string]: unknown }>))
+      : loadClubStaffEffects(db, clubId),
+    showsFinance && isSponsoringEnabled(game.settings)
+      ? db
+          .select({ payload: t.clubPendingEffects.payload })
+          .from(t.clubPendingEffects)
+          .where(
+            and(
+              eq(t.clubPendingEffects.club_id, clubId),
+              eq(t.clubPendingEffects.season_number, seasonNumber),
+              eq(t.clubPendingEffects.effect_type, "sponsor_stadium_income_multiplier"),
+              isNull(t.clubPendingEffects.consumed_at),
+            ),
+          )
+      : Promise.resolve([]),
+  ]);
+  const seasonFinance = calculateSeasonFinance({
+    managerCount: clubCount,
+    rank: placementRank,
+    sponsorIncomeFactor: sponsorIncomeRows.reduce((max, row) => Math.max(max, Number((row.payload as { factor?: number } | null)?.factor ?? 1)), 1),
+    squadStars,
+    staffEffects,
+    stadiumLevel: stadiumLevelEffective,
+    status: effectiveStatus,
+  });
 
   const allGameChangers = gameChangerRowsFinal;
   const pendingChoices = collectPendingGameChangerChoices(
@@ -1779,14 +1835,17 @@ async function getClubOverviewSnapshot(
       })(),
     },
     finance: {
+      club_id: clubId,
       money: Number(club.money),
       squad_stars: squadStars,
-      wages,
-      stadium_income: stadiumIncome,
-      placement_reward: placementReward,
+      wages: seasonFinance.wages,
+      wage_multiplier: seasonFinance.wageMultiplier,
+      stadium_income: seasonFinance.stadiumIncome,
+      staff_income_bonus: seasonFinance.staffIncomeBonus,
+      placement_reward: seasonFinance.placementReward,
       placement_rank: placementRank,
-      projected_income: stadiumIncome + placementReward,
-      projected_net: stadiumIncome + placementReward - wages,
+      projected_income: seasonFinance.income,
+      projected_net: seasonFinance.net,
       effective_status: effectiveStatus,
       status_override_active: overrideActive,
     },
@@ -1798,7 +1857,7 @@ async function getClubOverviewSnapshot(
     staff_heals_remaining: staffHealsRemaining,
     nlz_archetype_respec_available:
       (club.youth_academy_level ?? 0) >= 2 && (club.nlz_archetype_respecs_used_season ?? 0) < 1,
-    last_place_bonus: buildLastPlaceBonusSnapshot(club.prestige_state, seasonNumber, pendingOffseasonCardChoice),
+    last_place_bonus: buildLastPlaceBonusSnapshot(club.prestige_state, seasonNumber, pendingOffseasonCardChoice, isSuperclub2(game.settings)),
   };
 }
 
@@ -1847,6 +1906,7 @@ export async function getSavedGamesForCurrentUser() {
       phase: game.phase,
       host_clerk_user_id: game.host_clerk_user_id,
       save_name: game.save_name || `Room ${game.room_code}`,
+      ruleset_label: getRulesetLabel(game.settings),
       save_status: game.save_status ?? "active",
       save_version: game.save_version ?? 1,
       last_saved_at: game.last_saved_at ?? game.updated_at ?? game.created_at ?? "",

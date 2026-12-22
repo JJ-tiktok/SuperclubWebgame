@@ -96,7 +96,7 @@ async function loadExistingAwardRefs(db: Queryable, clubId: string, category: st
  * Records a prestige award once per (club, category, ref) and adjusts the club's
  * points atomically. Returns the points applied (0 if the award already existed).
  */
-async function recordPrestigeAward(params: {
+export async function recordPrestigeAward(params: {
   db: Queryable;
   gameId: string;
   clubId: string;
@@ -143,6 +143,8 @@ export async function processLastPlaceManagerAtSeasonEnd(
   db: Queryable,
   gameId: string,
   seasonNumber: number,
+  /** Superclub 2.0: the bonus comes every time, not only after the first last place. */
+  options: { everySeason?: boolean } = {},
 ) {
   const managerRows = await loadManagerScoreRows(db, gameId, seasonNumber);
   if (managerRows.length < 2) {
@@ -156,7 +158,7 @@ export async function processLastPlaceManagerAtSeasonEnd(
 
     if (wasLast) {
       const consecutive = state.consecutive_last_manager_seasons ?? 0;
-      if (consecutive === 1) {
+      if (consecutive === 1 || options.everySeason) {
         state = { ...state, last_place_bonus_season: seasonNumber + 1 };
       } else if (consecutive >= 2) {
         state = { ...state, last_place_bonus_season: null };

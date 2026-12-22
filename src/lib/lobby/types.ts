@@ -1,3 +1,5 @@
+import type { BoardGoalOption, SeasonChronicle, SeasonSponsorOption } from "./superclub2";
+
 export type LobbyPhase =
   | "lobby"
   | "draft"
@@ -15,6 +17,8 @@ export type LobbyPhase =
   | "completed";
 
 export type LobbySettings = {
+  /** Rules of this game, fixed when it is created. Missing: classic rules. */
+  ruleset?: "classic" | "superclub_2";
   starting_money: number;
   max_draft_stars: number;
   match_points_mode?: "classic_6_2_0" | "football_3_1_0";
@@ -346,6 +350,11 @@ export type InvestmentSnapshot = {
 };
 
 export type ClubFinanceSnapshot = {
+  /** Club these numbers belong to. */
+  club_id?: string;
+  /** Staff effect on the wages; 1 without one. */
+  wage_multiplier?: number;
+  staff_income_bonus?: number;
   money: number;
   squad_stars: number;
   wages: number;
@@ -673,6 +682,9 @@ export type SeasonFixtureSnapshot = {
   retro_win_result?: Record<string, unknown> | null;
   season_number: number;
   status: "completed" | "scheduled";
+  /** Superclub 2.0 team talks; the opponent's stays null until the match is over. */
+  home_talk?: string | null;
+  away_talk?: string | null;
 };
 
 export type SeasonZoneBoostSnapshot = Record<"ATT" | "DEF" | "MID", number>;
@@ -818,6 +830,69 @@ export type LobbySnapshot = {
   chat?: ChatMessageSnapshot[];
   hall_of_fame: HallOfFameSnapshot | null;
   prestige: PrestigeSnapshot | null;
+  /** Superclub 2.0: own decisions and the sealed bids; null in classic games. */
+  rules2?: Rules2Snapshot | null;
+  /** Trophies and season papers, loaded for the chronicle view and the season end. */
+  history?: ClubHistorySnapshot | null;
+  /** Latest bookings of the own club, newest first. */
+  statement?: AccountEntrySnapshot[] | null;
+};
+
+export type AccountEntrySnapshot = { id: string; season_number: number | null; label: string; detail: string | null; amount: number; created_at: string };
+
+type SeasonGoalSnapshot = { option_id: string; target_rank: number | null; status: "open" | "met" | "failed" };
+
+export type Rules2Snapshot = {
+  board: { last_rank: number | null; league_size: number; options: BoardGoalOption[]; chosen: SeasonGoalSnapshot | null };
+  season_sponsor: { available: boolean; options: SeasonSponsorOption[]; chosen: SeasonGoalSnapshot | null };
+  /** Own players with four or more stars. */
+  contracts: Array<{
+    club_player_id: string;
+    name: string;
+    position: string | null;
+    stars: number;
+    ends_season: number | null;
+    state: "none" | "running" | "last_season" | "pending";
+    renewal_cost: number;
+    /** Own share if the player is released and sold at the minimum bid. */
+    release_minimum: number;
+  }>;
+  poker: {
+    bidding_open: boolean;
+    deciding_clubs: string[];
+    own_submitted: boolean;
+    waiting_for: string[];
+    listings: Array<{
+      id: string;
+      name: string;
+      position: string | null;
+      stars: number;
+      max_stars: number;
+      from_club_name: string | null;
+      own_player: boolean;
+      minimum_bid: number;
+      status: "open" | "sold" | "unsold";
+      winning_club_name: string | null;
+      price: number | null;
+      own_bid: number | null;
+      /** Filled only after the reveal. */
+      bids: Array<{ club_name: string; amount: number }>;
+    }>;
+  };
+  offers: Array<{
+    id: string;
+    kind: "nlz" | "scouting_order";
+    cost: number;
+    criteria: { position?: string; min_potential?: number };
+    candidates: Array<{ name: string; position: string; stars: number; max_stars: number; links: number; price: number }>;
+  }>;
+  scouting_order: { used: number; next_fee: number | null };
+  rival: { club_id: string; club_name: string; wins: number; draws: number; losses: number } | null;
+};
+
+export type ClubHistorySnapshot = {
+  papers: SeasonChronicle[];
+  trophies: Array<{ club_id: string; category: string; season_number: number }>;
 };
 
 export type PrestigeAwardSnapshot = {
@@ -890,6 +965,7 @@ export type HallOfFameSnapshot = {
 };
 
 export type SavedGameSummary = {
+  ruleset_label: string;
   id: string;
   room_code: string;
   phase: LobbyPhase;

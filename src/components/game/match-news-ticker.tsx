@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import type { MatchNewsSnapshot } from "@/lib/lobby/types";
 
 const CATEGORY_STYLES: Record<string, { bg: string; border: string; text: string; label: string }> = {
-  good_news: { bg: "bg-green-950/70", border: "border-green-700/50", text: "text-green-300", label: "Good News" },
-  bad_news: { bg: "bg-rose-950/70", border: "border-rose-700/50", text: "text-rose-300", label: "Bad News" },
+  good_news: { bg: "bg-green-950/70", border: "border-green-700/50", text: "text-green-300", label: "Gute Nachricht" },
+  bad_news: { bg: "bg-rose-950/70", border: "border-rose-700/50", text: "text-rose-300", label: "Schlechte Nachricht" },
   secret_weapon: { bg: "bg-violet-950/70", border: "border-violet-700/50", text: "text-violet-300", label: "Geheimwaffe" },
   injury: { bg: "bg-amber-950/70", border: "border-amber-700/50", text: "text-amber-300", label: "Verletzung" },
 };

@@ -34,6 +34,7 @@ import {
   getScoutingCheckLabel,
   getTrainingDisabledLabel,
 } from "@/components/game/lib/dashboard-helpers";
+import { ScoutingOrderPanel } from "@/components/game/office/scouting-order-panel";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { Metric, SmallInfo } from "@/components/game/shared/metric";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
@@ -106,7 +107,6 @@ export function TrainingView({
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="training" />
       <Panel id="center">
         <PanelHeader>
           <div>
@@ -284,6 +284,7 @@ export function TrainingView({
           </div>
         </Panel>
       </div>
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="training" />
     </div>
   );
 }
@@ -327,7 +328,6 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel roomCode={snapshot.game.room_code} view="scouting" />
       {scoutingError ? (
         <div className="rounded-md border border-amber-700 bg-amber-950/40 p-3 text-sm text-amber-100">
           Kauf nicht möglich: {getScoutingActionLabel(scoutingError)}
@@ -353,6 +353,8 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           </div>
         </div>
       ) : null}
+
+      <ScoutingOrderPanel ownClub={ownClub} snapshot={snapshot} />
 
       <Panel id="network">
         <PanelHeader>
@@ -445,6 +447,7 @@ export function ScoutingView({ isHost, ownClub, snapshot }: { isHost: boolean; o
       </div>
 
       <ScoutingDrawsPanel ownClub={ownClub} overview={overview} scouting={scouting} snapshot={snapshot} />
+      <ViewGuidePanel roomCode={snapshot.game.room_code} view="scouting" />
     </div>
   );
 }

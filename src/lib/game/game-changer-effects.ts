@@ -812,9 +812,9 @@ export function parseEffects(raw: unknown): GameChangerEffect[] {
 export function categoryLabel(category: GameChangerCategory): string {
   switch (category) {
     case "good_news":
-      return "Good News";
+      return "Gute Nachricht";
     case "bad_news":
-      return "Bad News";
+      return "Schlechte Nachricht";
     case "secret_weapon":
       return "Geheimwaffe";
   }

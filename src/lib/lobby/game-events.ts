@@ -1,3 +1,4 @@
+import { getSeasonWages } from "@/lib/lobby/season-finance";
 import type { ChatMessageSnapshot, GameEventSnapshot, LobbySnapshot } from "@/lib/lobby/types";
 
 export type GameEventApplyResult = {
@@ -101,16 +102,19 @@ function applySaveUpdated(snapshot: LobbySnapshot, event: GameEventSnapshot): Ga
         : club,
     );
 
-    if (snapshot.club_overview?.finance) {
+    const finance = snapshot.club_overview?.finance;
+    // Only the own club has a forecast; another manager's sale must not change it.
+    if (snapshot.club_overview && finance && (!finance.club_id || finance.club_id === clubId)) {
+      const wages = squadStars === null ? finance.wages : getSeasonWages(squadStars, finance.wage_multiplier ?? 1);
       snapshot.club_overview = {
         ...snapshot.club_overview,
         finance: {
-          ...snapshot.club_overview.finance,
+          ...finance,
           ...(money === null ? {} : { money }),
           ...(squadStars === null ? {} : {
-            projected_net: snapshot.club_overview.finance.stadium_income + snapshot.club_overview.finance.placement_reward - squadStars * 1_000_000,
+            projected_net: finance.projected_income - wages,
             squad_stars: squadStars,
-            wages: squadStars * 1_000_000,
+            wages,
           }),
         },
       };

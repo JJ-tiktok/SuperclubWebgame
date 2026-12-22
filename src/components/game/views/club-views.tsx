@@ -59,6 +59,8 @@ import {
   type EndgameFacilityAction,
 } from "@/lib/lobby/endgame-facilities";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
+import { AccountStatementPanel } from "@/components/game/account-statement-panel";
+import { StadiumArt } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { SquadArchetypeOverview } from "@/components/game/shared/squad-archetype-overview";
 import { Metric, SmallInfo } from "@/components/game/shared/metric";
@@ -131,12 +133,14 @@ export function ClubOverviewView({
 
   return (
     <div className="space-y-4">
-      <ViewGuidePanel
-        hiddenSectionIds={focus === "grounds" ? groundsHiddenSections : undefined}
-        roomCode={snapshot.game.room_code}
-        view={focus === "squad" ? "squad" : "grounds"}
-      />
+      {focus === "grounds" ? (
+        <div className="relative overflow-hidden rounded-2xl border border-[var(--sc-line)]">
+          <StadiumArt className="h-36 w-full sm:h-52" level={ownClub.stadium_level ?? 1} />
+          <p className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8 font-bold">Stadion, Stufe {ownClub.stadium_level ?? 1} von 4</p>
+        </div>
+      ) : null}
       {focus === "grounds" ? <ClubFinancePanel ownClub={ownClub} overview={overview} snapshot={snapshot} /> : null}
+      {focus === "grounds" ? <AccountStatementPanel entries={snapshot.statement ?? []} /> : null}
       {focus === "grounds" ? <FacilityUpgradePanel ownClub={ownClub} overview={overview} snapshot={snapshot} /> : null}
       {focus === "grounds" ? (
         snapshot.game.settings.sponsoring_enabled === false ? (
@@ -158,6 +162,11 @@ export function ClubOverviewView({
       ) : null}
       {focus === "squad" ? <SquadHubPanel ownClub={ownClub} overview={overview} snapshot={snapshot} /> : null}
       {focus === "grounds" ? <ClubCardsPanel ownClub={ownClub} overview={overview} snapshot={snapshot} /> : null}
+      <ViewGuidePanel
+        hiddenSectionIds={focus === "grounds" ? groundsHiddenSections : undefined}
+        roomCode={snapshot.game.room_code}
+        view={focus === "squad" ? "squad" : "grounds"}
+      />
     </div>
   );
 }
@@ -185,6 +194,9 @@ export function ClubFinancePanel({
   const totalIncome = finance.projected_income;
   const wages = finance.wages;
   const net = finance.projected_net;
+  const staffBonus = finance.staff_income_bonus ?? 0;
+  const wageMultiplier = finance.wage_multiplier ?? 1;
+  const wagePerStar = wageMultiplier === 1 ? "1 Mio. €" : `${String(Math.round(wageMultiplier * 100) / 100).replace(".", ",")} Mio. €`;
 
   const seasonRunning = isSeasonPhase(snapshot.game.phase);
   const currentMatchday = season?.current_matchday ?? snapshot.own_fixture?.current_matchday;
@@ -205,7 +217,7 @@ export function ClubFinancePanel({
 
       <div className="mb-4 grid gap-3 sm:grid-cols-2">
         <Metric detail="aktueller Kontostand" icon={Banknote} label="Geld" value={formatMoney(finance.money)} />
-        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne · 1 Mio. € pro Stern`} icon={Users} label="Gehälter" value={formatMoney(wages)} />
+        <Metric detail={`${formatStars(finance.squad_stars)} Kadersterne × ${wagePerStar}`} icon={Users} label="Gehälter" value={formatMoney(wages)} />
       </div>
 
       <div className="rounded-md border border-zinc-800 bg-zinc-900/70 overflow-hidden">
@@ -230,6 +242,12 @@ export function ClubFinancePanel({
             </div>
             <p className="text-sm font-semibold text-emerald-300">+{formatMoney(placementReward)}</p>
           </div>
+          {staffBonus !== 0 ? (
+            <div className="flex items-center justify-between px-4 py-2.5">
+              <p className="text-sm text-zinc-200">Bonus durch dein Personal</p>
+              <p className="text-sm font-semibold text-emerald-300">+{formatMoney(staffBonus)}</p>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between bg-zinc-800/30 px-4 py-2.5">
             <p className="text-sm font-semibold text-zinc-300">Einnahmen gesamt</p>
             <p className="text-sm font-bold text-emerald-200">+{formatMoney(totalIncome)}</p>
@@ -243,7 +261,7 @@ export function ClubFinancePanel({
           <div className="flex items-center justify-between px-4 py-2.5">
             <div>
               <p className="text-sm text-zinc-200">Gehälter</p>
-              <p className="text-xs text-zinc-500">{formatStars(finance.squad_stars)} Sterne × 1 Mio. €</p>
+              <p className="text-xs text-zinc-500">{formatStars(finance.squad_stars)} Sterne × {wagePerStar}{wageMultiplier !== 1 ? " (Personal senkt die Gehälter)" : ""}</p>
             </div>
             <p className="text-sm font-semibold text-rose-300">−{formatMoney(wages)}</p>
           </div>

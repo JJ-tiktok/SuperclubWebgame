@@ -25,7 +25,7 @@ export const GAME_CHANGER_CATEGORY_STYLES: Record<NewsCategory, CategoryStyle> =
     chipBg: "bg-green-950/70",
     chipBorder: "border-green-700/50",
     chipText: "text-green-300",
-    label: "Good News",
+    label: "Gute Nachricht",
   },
   bad_news: {
     bg: "bg-rose-950",
@@ -34,7 +34,7 @@ export const GAME_CHANGER_CATEGORY_STYLES: Record<NewsCategory, CategoryStyle> =
     chipBg: "bg-rose-950/70",
     chipBorder: "border-rose-700/50",
     chipText: "text-rose-300",
-    label: "Bad News",
+    label: "Schlechte Nachricht",
   },
   secret_weapon: {
     bg: "bg-violet-950",

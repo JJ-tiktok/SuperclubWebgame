@@ -4,6 +4,7 @@
  *
  *   npm run sim:balance -- --games 3 --seasons 8
  *   npm run sim:balance -- --strategies passiv,investor,einkaeufer,trainer --keep
+ *   npm run sim:balance -- --ruleset superclub_2 --double
  *
  * Every manager follows one strategy for the whole game. The strategies
  * rotate across the seats from game to game, so draft order does not decide
@@ -35,6 +36,7 @@ import {
   saveLineup,
   type LineupItem,
 } from "../src/lib/lobby/match-server";
+import { buildBestAssignments, type FormationSlot, type LineupAssignmentCard } from "../src/lib/lobby/lineup-assignments";
 import type { UpgradeAction } from "../src/lib/lobby/investments";
 import { DEFAULT_LOBBY_SETTINGS } from "../src/lib/lobby/rules";
 import { SCOUTING_PILES } from "../src/lib/lobby/scouting";
@@ -43,6 +45,19 @@ import { advancePhase, setPhaseDone } from "../src/lib/lobby/season-server";
 import { openStaffOffer, resolveStaffOffer } from "../src/lib/lobby/staff-server";
 import { trainPlayer } from "../src/lib/lobby/training-server";
 import type { PhilosophyId } from "../src/lib/lobby/prestige";
+import {
+  chooseBoardGoal,
+  loadRules2Snapshot,
+  placeScoutingOrder,
+  releaseContractPlayer,
+  renewContract,
+  resolvePlayerChoice,
+  signSeasonSponsor,
+  submitContractBids,
+  type Rules2Result,
+} from "../src/lib/lobby/rules2-server";
+import { parseRuleset } from "../src/lib/lobby/ruleset";
+import { TEAM_TALKS } from "../src/lib/lobby/superclub2";
 
 // ---------------------------------------------------------------- options
 
@@ -62,10 +77,14 @@ function readOption(name: string, fallback: string) {
 }
 
 const GAMES = Number(readOption("games", "2"));
+/** Index of the first game: lets several runs share the work with different seats. */
+const FIRST_GAME = Number(readOption("first", "0"));
 const SEASONS = Number(readOption("seasons", "6"));
 const KEEP = process.argv.includes("--keep");
 const OUT = readOption("out", "");
 const PHILOSOPHY = readOption("philosophy", "serienmeister") as PhilosophyId;
+const RULESET = parseRuleset(readOption("ruleset", "classic"));
+const DOUBLE_ROUND = process.argv.includes("--double");
 const STRATEGIES = readOption("strategies", "passiv,investor,einkaeufer,trainer")
   .split(",")
   .map((value) => value.trim()) as StrategyId[];
@@ -142,7 +161,7 @@ async function createGame(gameIndex: number): Promise<{ gameId: string; managers
   const users = seats.map((strategy, i) => ({ userId: `sim-${gameIndex}-${i}-${strategy}`, displayName: strategy, imageUrl: null }));
   const game = await createLobbyGame(db, {
     user: users[0],
-    settings: { ...DEFAULT_LOBBY_SETTINGS, prestige_target: 100000, season_cap: undefined },
+    settings: { ...DEFAULT_LOBBY_SETTINGS, prestige_target: 100000, season_cap: undefined, ruleset: RULESET, season_mode: DOUBLE_ROUND ? "double_round_robin" : DEFAULT_LOBBY_SETTINGS.season_mode },
     clubSelection: { kind: "custom", club_name: `${seats[0]} FC`, club_color: "#335577" },
   });
   for (let i = 1; i < users.length; i++) {
@@ -312,9 +331,97 @@ async function scoutAndBuy(gameId: string, manager: Manager, spendShare: number)
   }
 }
 
+async function loadOffice(gameId: string, manager: Manager) {
+  const clubs = await db.select().from(schema.clubs).where(eq(schema.clubs.game_id, gameId));
+  const game = await loadGame(gameId);
+  const own = clubs.find((club) => club.id === manager.clubId)!;
+  const office = await loadRules2Snapshot(db, game as never, own as never, clubs as never);
+  return { office: office!, money: Number(own.money) };
+}
+
+/** Share of the money a strategy would pay for one released star. */
+const POKER_SHARE: Record<StrategyId, number> = { passiv: 0, investor: 0.3, einkaeufer: 0.5, trainer: 0.35, ausgewogen: 0.4 };
+
+/** Goals, contracts, talents and sponsors come first: they decide what money is left. */
+async function decideOffice(gameId: string, manager: Manager) {
+  const act = async (label: string, run: () => Promise<Rules2Result>) => {
+    const result = await attempt(label, run);
+    track(manager.strategy, label, Boolean(result?.ok));
+    return Boolean(result?.ok);
+  };
+  const base = { gameId, userId: manager.userId };
+  const { office } = await loadOffice(gameId, manager);
+
+  if (!office.board.chosen) {
+    // Stay with the expected rank, dare more after a bad season.
+    const optionId = manager.strategy === "passiv" ? "safe" : (office.board.last_rank ?? 2) >= 4 ? "risky" : "ambitious";
+    await act("Vorstandsziel", () => chooseBoardGoal(db, { ...base, optionId }));
+  }
+  if (office.season_sponsor.available && !office.season_sponsor.chosen) {
+    await act("Saisonsponsor", () => signSeasonSponsor(db, { ...base, optionId: "performance" }));
+  }
+  for (let guard = 0; guard < 25; guard++) {
+    // Loaded again each time: every renewal makes the next one dearer.
+    const { office: current, money } = await loadOffice(gameId, manager);
+    const contract = current.contracts.filter((entry) => entry.state === "pending").sort((a, b) => b.stars - a.stars)[0];
+    if (!contract) break;
+    // Keeps a reserve for wages.
+    const renew = money - contract.renewal_cost >= 10_000_000;
+    if (renew) await act("Vertrag verlängert", () => renewContract(db, { ...base, clubPlayerId: contract.club_player_id }));
+    else await act("Star ziehen lassen", () => releaseContractPlayer(db, { ...base, clubPlayerId: contract.club_player_id }));
+  }
+  await decideOffers(gameId, manager);
+}
+
+async function decideOffers(gameId: string, manager: Manager) {
+  const { office, money } = await loadOffice(gameId, manager);
+  for (const offer of office.offers) {
+    const affordable = offer.candidates.map((candidate, index) => ({ ...candidate, index })).filter((candidate) => candidate.price <= money);
+    const best = affordable.sort((a, b) => b.stars * 1.5 + b.max_stars - (a.stars * 1.5 + a.max_stars))[0];
+    const result = await attempt("Spielerwahl", () => resolvePlayerChoice(db, { gameId, userId: manager.userId, offerId: offer.id, index: best?.index ?? null }));
+    track(manager.strategy, offer.kind === "nlz" ? "NLZ-Talent" : "Auftrag-Kauf", Boolean(result?.ok && best));
+    // A full squad cannot take anybody.
+    if (!result?.ok) await attempt("Spielerwahl ablehnen", () => resolvePlayerChoice(db, { gameId, userId: manager.userId, offerId: offer.id, index: null }));
+  }
+}
+
+/** Every bot answers all listings at once; money goes to the best stars first. */
+async function bidForStars(gameId: string, manager: Manager) {
+  const { office, money } = await loadOffice(gameId, manager);
+  if (!office.poker.bidding_open || office.poker.own_submitted) return;
+  let left = money - 10_000_000;
+  const bids: Record<string, number> = {};
+  for (const listing of [...office.poker.listings].filter((entry) => entry.status === "open" && !entry.own_player).sort((a, b) => b.stars - a.stars)) {
+    // A star is worth about its renewal plus some; richer clubs go higher.
+    const worth = listing.minimum_bid * (1.2 + Math.random() * 1.6);
+    const amount = Math.floor(Math.min(left, Math.max(worth, money * POKER_SHARE[manager.strategy] * Math.random())) / 1_000_000) * 1_000_000;
+    bids[listing.id] = POKER_SHARE[manager.strategy] > 0 && amount >= listing.minimum_bid ? amount : 0;
+    left -= bids[listing.id];
+    track(manager.strategy, "Pokergebot", bids[listing.id] > 0);
+  }
+  const result = await attempt("Gebote", () => submitContractBids(db, { gameId, userId: manager.userId, bids }));
+  if (result && !result.ok) note(`Gebote abgelehnt (${manager.strategy}): ${JSON.stringify(result)}`);
+}
+
+/** Orders a striker, midfielder or defender when the money is there. */
+async function orderScouting(gameId: string, manager: Manager) {
+  const { office, money } = await loadOffice(gameId, manager);
+  const fee = office.scouting_order.next_fee;
+  if (fee === null || money < fee * 2.5) return;
+  const position = ["DEF", "MID", "ATT"][Math.floor(Math.random() * 3)];
+  const result = await attempt("Scouting-Auftrag", () => placeScoutingOrder(db, { gameId, userId: manager.userId, position, minPotential: 5 }));
+  track(manager.strategy, "Scouting-Auftrag", Boolean(result?.ok));
+  if (result?.ok) await decideOffers(gameId, manager);
+}
+
 async function playOffseason(gameId: string, managers: Manager[], seasonNumber: number) {
+  if (RULESET === "superclub_2") {
+    for (const manager of managers) await decideOffice(gameId, manager);
+    for (const manager of managers) await bidForStars(gameId, manager);
+  }
   for (const manager of managers) {
     await resolvePendingChoices(gameId, manager);
+    if (RULESET === "superclub_2" && (manager.strategy === "einkaeufer" || manager.strategy === "ausgewogen")) await orderScouting(gameId, manager);
     if (manager.strategy !== "passiv") {
       const bonus = manager.strategy === "trainer" ? "training" : "money";
       const refused = await attempt("claimLastPlaceBonus", () => claimLastPlaceBonus(db, { gameId, userId: manager.userId, bonusType: bonus }));
@@ -380,8 +487,36 @@ async function runDeadline(gameId: string, hostId: string, managers: Manager[]) 
 
 const FORMATION: LineupItem["zone"][] = ["GK", "DEF", "DEF", "DEF", "DEF", "MID", "MID", "MID", "MID", "ATT", "ATT"];
 
+const SLOTS: FormationSlot[] = FORMATION.map((zone, index) => ({ id: `s${index + 1}`, label: zone, required: true, x: 0, y: 0, zone }));
+
+/** The same "best eleven" button the managers use: positions and links count. */
+async function findBestEleven(clubId: string): Promise<LineupItem[] | null> {
+  const rows = await db
+    .select({ row: schema.clubPlayers, player: schema.players })
+    .from(schema.clubPlayers)
+    .innerJoin(schema.players, eq(schema.players.id, schema.clubPlayers.player_id))
+    .where(eq(schema.clubPlayers.club_id, clubId));
+  const cards = rows.map(({ row, player }) => ({
+    id: row.id,
+    positions: player.eligible_positions?.length ? player.eligible_positions : [player.position],
+    position: player.position,
+    chemistry: { left: Boolean(player.chemistry_left), right: Boolean(player.chemistry_right), symbol: "star" },
+    injured: Boolean(row.injured),
+    skill: { current: Number(row.current_stars), max: 6, potential: 6 },
+  })) as unknown as LineupAssignmentCard[];
+  const assignments = buildBestAssignments(cards, SLOTS);
+  const known = new Set(rows.map(({ row }) => row.id));
+  const lineup = SLOTS.flatMap((slot, index) => (known.has(assignments[slot.id]) ? [{ club_player_id: assignments[slot.id], slot: index + 1, zone: FORMATION[index] }] : []));
+  return lineup.length === SLOTS.length ? lineup : null;
+}
+
 async function saveBestLineups(gameId: string, managers: Manager[]) {
   for (const manager of managers) {
+    const best = await findBestEleven(manager.clubId);
+    if (best) {
+      const saved = await attempt("saveLineup", () => saveLineup(db, { gameId, userId: manager.userId, lineup: best }));
+      if (saved?.ok) continue;
+    }
     const fit = (await loadSquad(manager.clubId)).filter((p) => !p.injured).sort((a, b) => Number(b.stars) - Number(a.stars));
     const used = new Set<string>();
     const lineup: LineupItem[] = [];
@@ -407,6 +542,8 @@ async function playSeason(gameId: string, hostId: string, managers: Manager[]) {
   const game = await loadGame(gameId);
   const seasonNumber = seasonOf(game);
   const userByClub = new Map(managers.map((m) => [m.clubId, m.userId]));
+  // The league is measured against the current lineups.
+  await saveBestLineups(gameId, managers);
   await attempt("initializeSeasonSchedule", () => initializeSeasonSchedule(db, { gameId, userId: hostId }));
   for (let guard = 0; guard < 60; guard++) {
     const open = await openFixtures(gameId, seasonNumber);
@@ -426,7 +563,7 @@ async function playSeason(gameId: string, hostId: string, managers: Manager[]) {
       for (const userId of humans) await attempt("lockFixtureLineup", () => lockFixtureLineup(db, { gameId, userId, fixtureId: fixture.id, force: true }));
       if (humans.length === 2) {
         for (let third = 0; third < 6; third++) {
-          for (const userId of humans) await attempt("markReadyForNextThird", () => markReadyForNextThird(db, { gameId, userId, fixtureId: fixture.id }));
+          for (const userId of humans) await attempt("markReadyForNextThird", () => markReadyForNextThird(db, { gameId, userId, fixtureId: fixture.id, talk: TEAM_TALKS[Math.floor(Math.random() * TEAM_TALKS.length)].id }));
           const [state] = await db.select({ status: schema.fixtures.status }).from(schema.fixtures).where(eq(schema.fixtures.id, fixture.id));
           if (state.status === "completed") break;
         }
@@ -479,6 +616,7 @@ type SeasonRecord = {
   strategy: StrategyId;
   rank: number | null;
   humanRank: number;
+  stars4: number;
   matchPoints: number;
   prestige: number;
   money: number;
@@ -513,6 +651,7 @@ async function recordSeason(gameIndex: number, gameId: string, seasonNumber: num
       prestige: Number(club.prestige_points ?? 0),
       money: Math.round(Number(club.money) / 1_000_000),
       squadSize: squad.length,
+      stars4: squad.filter((p) => Number(p.stars) >= 4).length,
       squadStars: squad.reduce((sum, p) => sum + Number(p.stars), 0),
       facilities: Number(club.stadium_level) + Number(club.training_level) + Number(club.scouting_level),
       status: club.status ?? "",
@@ -613,7 +752,7 @@ function report(records: SeasonRecord[]) {
     };
   });
 
-  console.log(`\n=== Ergebnis: ${GAMES} Spiele × ${SEASONS} Saisons, Philosophie ${PHILOSOPHY} ===`);
+  console.log(`\n=== Ergebnis: ${GAMES} Spiele × ${SEASONS} Saisons, Philosophie ${PHILOSOPHY}, Regeln ${RULESET} ===`);
   console.table(rows);
 
   // Who leads after each season, averaged over the games: shows snowballing.
@@ -633,6 +772,30 @@ function report(records: SeasonRecord[]) {
     const later = records.find((x) => x.game === r.game && x.strategy === r.strategy && x.season === r.season + 1);
     return later && later.humanRank <= Math.ceil(worst / 2);
   }).length;
+  // The league as the managers see it: how often does a manager win the real table?
+  const seasonKeys = [...new Set(records.map((r) => `${r.game}|${r.season}`))];
+  const titles = records.filter((r) => r.rank === 1).length;
+  console.log(`Meister aus dem Kreis der Manager: ${titles} von ${seasonKeys.length} Saisons`);
+  console.log("Geld, Stars ab 4 und Prestige je Saison (Mittel, bester Manager):");
+  console.table(
+    seasons.map((season) => {
+      const rows = records.filter((r) => r.season === season);
+      const games = [...new Set(rows.map((r) => r.game))];
+      const top = games.map((game) => rows.filter((r) => r.game === game).map((r) => r.prestige).sort((a, b) => b - a));
+      return {
+        Saison: season,
+        "Ø Geld": Math.round(average(rows.map((r) => r.money))),
+        "min. Geld": Math.min(...rows.map((r) => r.money)),
+        "Ø Stars": average(rows.map((r) => r.stars4)).toFixed(1),
+        "max. Stars": Math.max(...rows.map((r) => r.stars4)),
+        "Ø Kadersterne": Math.round(average(rows.map((r) => r.squadStars))),
+        "Prestige vorn": Math.round(average(top.map((list) => list[0]))),
+        "Prestige hinten": Math.round(average(top.map((list) => list[list.length - 1]))),
+        "Manager Meister": rows.filter((r) => r.rank === 1).length,
+      };
+    }),
+  );
+
   console.log(`Comebacks (Letzter → obere Hälfte in der Saison danach): ${comebacks} von ${allLastPlaces.length}`);
 
   const actions = STRATEGIES.flatMap((strategy) =>
@@ -657,12 +820,12 @@ function report(records: SeasonRecord[]) {
 async function main() {
   console.log(`Balancing-Simulator: ${GAMES} Spiele, ${SEASONS} Saisons, Strategien ${STRATEGIES.join(", ")}`);
   const records: SeasonRecord[] = [];
-  for (let gameIndex = 0; gameIndex < GAMES; gameIndex++) {
+  for (let gameIndex = FIRST_GAME; gameIndex < FIRST_GAME + GAMES; gameIndex++) {
     records.push(...(await playGame(gameIndex)));
   }
   const summary = report(records);
   if (OUT) {
-    writeFileSync(OUT, JSON.stringify({ options: { GAMES, SEASONS, STRATEGIES, PHILOSOPHY }, summary, records, problems }, null, 2));
+    writeFileSync(OUT, JSON.stringify({ options: { GAMES, SEASONS, STRATEGIES, PHILOSOPHY, RULESET, DOUBLE_ROUND }, summary, records, problems }, null, 2));
     console.log(`\nRohdaten: ${OUT}`);
   }
 }

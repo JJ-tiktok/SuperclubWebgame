@@ -86,6 +86,8 @@ async function createGame(formData: FormData) {
     sponsoring_enabled: formData.get("sponsoring_enabled") ?? undefined,
     archetypes_enabled: formData.get("archetypes_enabled") ?? undefined,
     cpu_team_ids: formData.get("cpu_team_ids") ?? undefined,
+    ruleset: formData.get("ruleset") ?? undefined,
+    double_round_robin: formData.get("double_round_robin") ?? undefined,
   });
   const cpuValidation = await validateCpuTeamSelection(db, parseCpuTeamIdsFromFormData(formData), settingsBase);
   if (!cpuValidation.ok) {

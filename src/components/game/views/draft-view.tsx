@@ -4,6 +4,7 @@ import { ClipboardList, ListOrdered, Users } from "lucide-react";
 import { useState } from "react";
 import { makeDraftPickAction } from "@/app/games/actions/draft";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
+import { MoodBanner } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { ClubBadge } from "@/components/game/club-badge";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
@@ -128,6 +129,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
 
   return (
     <div className="space-y-4">
+      {draft.picks.length === 0 && draft.round_index === 0 ? <MoodBanner mood="draft" text="Reihum wählt ihr eure Spieler. Hier entsteht dein Kader." title="Der Draft beginnt" /> : null}
       <section
         aria-live="polite"
         className={cn(

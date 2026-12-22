@@ -26,6 +26,7 @@ import {
   getTransferOfferResponderClubId,
   type TransferOfferCloseStatus,
 } from "./transfers";
+import { hasPendingContract } from "./reserved-players";
 
 /**
  * Selling, renaming, manager transfer offers and poach requests. Every action
@@ -202,6 +203,9 @@ export async function sellClubPlayer(
       .where(eq(clubPlayers.id, clubPlayerId));
 
     if (!owned || owned.club_id !== ownClub.id || !isOffseasonPhase(game.phase)) {
+      return rejected;
+    }
+    if (await hasPendingContract(tx, game.settings, [owned.id])) {
       return rejected;
     }
 
@@ -402,6 +406,9 @@ export async function createTransferOffer(
     if (!target || !gameClubs.some((club) => club.id === target.club_id)) {
       return rejected;
     }
+    if (await hasPendingContract(tx, game.settings, [target.id, offeredClubPlayerId])) {
+      return rejected;
+    }
 
     const terms = await validateOfferTerms(tx, {
       phase: game.phase,
@@ -516,6 +523,9 @@ export async function acceptTransferOffer(
     const { game, ownClub } = await loadGameClubContext(tx, gameId, userId);
     const offer = await loadOffer(tx, offerId, gameId);
     if (!offer || offer.status !== "open" || getTransferOfferResponderClubId(offer) !== ownClub.id) {
+      return rejected;
+    }
+    if (await hasPendingContract(tx, game.settings, [offer.target_club_player_id, offer.offered_club_player_id])) {
       return rejected;
     }
 
@@ -695,6 +705,9 @@ export async function createPoachRequest(
     if (!target || !targetClub || target.club_id === ownClub.id) {
       return { ok: false, error: "invalid_target" };
     }
+    if (await hasPendingContract(tx, game.settings, [target.id])) {
+      return { ok: false, error: "contract_pending" };
+    }
 
     const seasonNumber = Number(game.settings?.seasonNumber ?? 1);
     const activeStatuses = ["open", "accepted", "declined"];
@@ -798,6 +811,9 @@ export async function acceptPoachRequest(
     if (!request || request.status !== "open" || request.to_club_id !== ownClub.id) {
       return rejected;
     }
+    if (await hasPendingContract(tx, game.settings, [request.target_club_player_id])) {
+      return rejected;
+    }
 
     const [target, buyerRows, buyerSquadSize] = await Promise.all([
       loadOwnedPlayer(tx, request.target_club_player_id),
@@ -840,7 +856,10 @@ export async function acceptPoachRequest(
     const metadata = (role: "buyer" | "seller") => ({
       poach_request_id: request.id,
       role,
+      season_number: request.season_number,
       target_club_player_id: request.target_club_player_id,
+      target_player_id: request.target_player_id,
+      to_club_id: request.to_club_id,
     });
     await adjustClubMoney(tx, { gameId, clubId: request.from_club_id, delta: -cash, reason: "manager_transfer", metadata: metadata("buyer") });
     await adjustClubMoney(tx, { gameId, clubId: request.to_club_id, delta: cash, reason: "manager_transfer", metadata: metadata("seller") });

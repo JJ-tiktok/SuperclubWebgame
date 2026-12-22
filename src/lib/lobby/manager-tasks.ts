@@ -12,6 +12,7 @@ import { getLineupLockValidation } from "./lineup-lock-validation";
 import { shouldUseDefaultGivenKeeper } from "./lineup-assignments";
 import { getNextLobbyPhase, getPhaseLabel } from "./phases";
 import { canStartLobby } from "./rules";
+import { isSuperclub2 } from "./ruleset";
 import type { LobbySnapshot } from "./types";
 
 export type ManagerTaskGroup = "now" | "optional" | "waiting" | "done";
@@ -28,6 +29,7 @@ export type ManagerTaskView =
   | "matchday"
   | "deadline"
   | "continental"
+  | "office"
   | "game_end";
 
 export type ManagerTaskKind =
@@ -37,6 +39,10 @@ export type ManagerTaskKind =
   | "choice"
   | "scouting_draw"
   | "staff_offer"
+  | "board_goal"
+  | "contract"
+  | "contract_bids"
+  | "player_choice"
   | "auction"
   | "lineup_check"
   | "lineup_lock"
@@ -108,6 +114,10 @@ const KIND_ORDER: Record<ManagerTaskKind, number> = {
   choice: 2,
   scouting_draw: 3,
   staff_offer: 3,
+  contract: 1,
+  contract_bids: 1,
+  player_choice: 3,
+  board_goal: 4,
   lineup_lock: 4,
   simulate: 4,
   third: 4,
@@ -248,6 +258,7 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     addDraftTasks();
   } else if (phase === "off_season" || phase.startsWith("offseason_")) {
     addOffseasonTasks();
+    addRules2Tasks();
   } else if (phase === "deadline_day") {
     addDeadlineTasks();
   } else if (phase === "season" || phase === "prematch" || phase === "match") {
@@ -445,6 +456,82 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     }
   }
 
+  /** Superclub 2.0: goal, contracts, sealed bids and choices. Mirrors getRules2OffseasonBlockers. */
+  function addRules2Tasks() {
+    const rules2 = snapshot!.rules2;
+    if (!rules2) return;
+    const { poker } = rules2;
+
+    for (const contract of rules2.contracts.filter((entry) => entry.state === "pending")) {
+      add({
+        id: key("contract", contract.club_player_id),
+        group: "now",
+        kind: "contract",
+        title: `Vertrag klären: ${contract.name}`,
+        reason: `Für ${formatMillions(contract.renewal_cost)} verlängern oder ziehen lassen.`,
+        view: "office",
+        anchor: "contracts",
+      });
+    }
+
+    const openListings = poker.listings.filter((listing) => listing.status === "open");
+    if (openListings.length > 0 || poker.deciding_clubs.length > 0) {
+      phaseBlocker = poker.deciding_clubs.length > 0 ? "Noch nicht alle Verträge sind geklärt." : "Der Vertragspoker läuft noch.";
+    }
+    if (poker.bidding_open && !poker.own_submitted) {
+      const count = openListings.filter((listing) => !listing.own_player).length;
+      add({
+        id: key("bids", ...openListings.map((listing) => listing.id)),
+        group: "now",
+        kind: "contract_bids",
+        title: count === 1 ? "Auf einen freien Star bieten oder passen" : `Auf ${count} freie Stars bieten oder passen`,
+        reason: "Alle bieten verdeckt. Das höchste Gebot gewinnt.",
+        view: "office",
+        anchor: "poker",
+      });
+    } else if (openListings.length > 0) {
+      const names = poker.deciding_clubs.length > 0 ? poker.deciding_clubs : poker.waiting_for;
+      const others = names.filter((name) => name !== ownClub!.club_name);
+      if (others.length > 0) {
+        add({
+          id: key("bids-wait"),
+          group: "waiting",
+          kind: "wait",
+          title: `Vertragspoker: Warten auf ${others.join(", ")}`,
+          reason: poker.deciding_clubs.length > 0 ? "Erst wenn alle Verträge geklärt sind, wird geboten." : "Danach werden alle Gebote aufgedeckt.",
+          view: "office",
+          anchor: "poker",
+        });
+      }
+    }
+
+    for (const offer of rules2.offers) {
+      add({
+        id: key("offer", offer.id),
+        group: "now",
+        kind: "player_choice",
+        title: offer.kind === "nlz" ? "Talent auswählen" : "Scouting-Auftrag entscheiden",
+        reason: `${offer.candidates.length} Spieler stehen zur Wahl.`,
+        view: offer.kind === "nlz" ? "office" : "scouting",
+        anchor: offer.kind === "nlz" ? "talents" : "auftrag",
+      });
+    }
+
+    add({
+      id: key("board"),
+      group: rules2.board.chosen ? "done" : "now",
+      kind: "board_goal",
+      title: rules2.board.chosen ? "Vorstandsziel gewählt" : "Vorstandsziel wählen",
+      reason: rules2.board.chosen ? "Du kannst es bis zum Ende der Saisonpause ändern." : "Bringt am Saisonende Prestige.",
+      view: "office",
+      anchor: "board",
+    });
+
+    if (rules2.season_sponsor.available) {
+      add({ id: key("season-sponsor"), group: "optional", kind: "sponsor", title: "Saisonsponsor wählen", reason: "Geld für eine Saison, ohne Prestige.", view: "office", anchor: "season-sponsor" });
+    }
+  }
+
   function addDeadlineTasks() {
     const deadline = snapshot!.deadline;
     if (!deadline) return;
@@ -617,13 +704,14 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     }
 
     const third = Math.min(3, Math.max(1, next.current_third));
+    const talkOpen = isSuperclub2(game.settings) && next.match_state === "in_progress";
     if (!next.own_ready) {
       add({
         id: fixtureKey("third"),
         group: "now",
         kind: "third",
-        title: next.match_state === "scheduled" ? "Anpfiff freigeben" : `${third}. Drittel freigeben`,
-        reason: `${third}. Drittel ${vs} · du bist dran.`,
+        title: talkOpen ? "Ansprache halten" : next.match_state === "scheduled" ? "Anpfiff freigeben" : `${third}. Drittel freigeben`,
+        reason: talkOpen ? `Vor dem letzten Drittel ${vs}. Der Gegner sieht deine Wahl nicht.` : `${third}. Drittel ${vs} · du bist dran.`,
         view: "matchday",
         anchor: `fixture-${next.id}`,
       });

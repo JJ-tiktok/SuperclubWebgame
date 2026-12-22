@@ -8,6 +8,7 @@ import {
   ensureDefaultKeeper,
   ensureGoalkeeperAssigned,
   getFormationCounts,
+  getLineupOrderKey,
   rebuildLineupAssignments,
   shouldUseDefaultGivenKeeper,
   stripUnavailableAssignments,
@@ -211,5 +212,85 @@ describe("buildBestAssignments with a thin position", () => {
     const assignments = buildBestAssignments(cards, formation442);
     assert.equal(Object.keys(assignments).length, 11);
     assert.equal(assignments.gk, "keeper-1");
+  });
+});
+
+describe("buildBestAssignments with bonus stars", () => {
+  const player = (id: string, zone: "ATT" | "DEF" | "MID", stars: number, left = false, right = false): LineupAssignmentCard => ({
+    ...fieldPlayer(id, zone),
+    chemistry: { left, right, symbol: "star" },
+    skill: { current: stars, max: 6, potential: 6 },
+    sourceZone: "bench",
+  });
+  const order = ["att-1", "att-2", "mid-1", "mid-2", "mid-3", "mid-4", "def-1", "def-2", "def-3", "def-4", "gk"];
+  /** Strength as the match counts it. */
+  const power = (cards: LineupAssignmentCard[], assignments: Record<string, string>, captain: { clubPlayerId: string; boost: number } | null = null, factor = 1) => {
+    const byId = new Map(ensureDefaultKeeper(cards).map((card) => [card.id, card]));
+    const result = calculateLineupPower(
+      order.flatMap((slotId, index) => {
+        const card = byId.get(assignments[slotId] ?? "");
+        const slot = formation442.find((entry) => entry.id === slotId)!;
+        return card
+          ? [{ id: card.id, chemistry_left: card.chemistry.left, chemistry_right: card.chemistry.right, current_stars: card.skill.current, current_zone: slot.zone, lineup_slot: index, positions: card.positions }]
+          : [];
+      }),
+      [{ type: "chemistry_multiplier", factor }],
+      captain,
+    );
+    return result.ATT.total + result.MID.total + result.DEF.total;
+  };
+  const base = [
+    ...["d1", "d2", "d3", "d4"].map((id) => player(id, "DEF", 3)),
+    ...["m1", "m2", "m3", "m4"].map((id) => player(id, "MID", 3)),
+    keeper(),
+  ];
+
+  it("orders equally strong players so that their links connect", () => {
+    const cards = [player("a1", "ATT", 3, true, false), player("a2", "ATT", 3, false, true), ...base];
+    const best = buildBestAssignments(cards, formation442);
+    assert.deepEqual([best["att-1"], best["att-2"]], ["a2", "a1"]);
+  });
+
+  it("prefers two linked players over a slightly stronger one when staff doubles links", () => {
+    const cards = [player("a1", "ATT", 4), player("a2", "ATT", 3, false, true), player("a3", "ATT", 3, true, false), ...base];
+    const best = buildBestAssignments(cards, formation442, { chemistryMultiplier: 2 });
+    assert.deepEqual([best["att-1"], best["att-2"]], ["a2", "a3"]);
+  });
+
+  it("plays the captain when the boost makes up for fewer stars", () => {
+    const cards = [player("a1", "ATT", 4), player("a2", "ATT", 4), player("cap", "ATT", 3), ...base];
+    assert.equal(Object.values(buildBestAssignments(cards, formation442)).includes("cap"), false);
+    assert.equal(Object.values(buildBestAssignments(cards, formation442, { captainId: "cap", captainBoost: 2 })).includes("cap"), true);
+  });
+
+  it("is never beaten by thousands of random lineup changes", () => {
+    let seed = 7;
+    const random = (limit: number) => (seed = (seed * 48271) % 2147483647) % limit;
+    for (let squad = 0; squad < 8; squad += 1) {
+      const cards = [
+        ...Array.from({ length: 21 }, (_, i) => player(`p${i}`, (["DEF", "MID", "ATT"] as const)[i % 3], 1 + random(5), random(2) === 0, random(2) === 0)),
+        keeper({ chemistry: { left: true, right: true, symbol: "star" } }),
+      ];
+      const captain = { clubPlayerId: "p0", boost: 2 };
+      const best = buildBestAssignments(cards, formation442, { captainId: "p0", captainBoost: 2 });
+      const target = power(cards, best, captain);
+      assert.equal(new Set(Object.values(best)).size, 11);
+      const current = { ...best };
+      for (let step = 0; step < 4000; step += 1) {
+        if (step % 40 === 0) Object.assign(current, best);
+        const slotId = order[random(10)];
+        const id = `p${random(21)}`;
+        const other = order.find((entry) => current[entry] === id);
+        if (other) current[other] = current[slotId];
+        current[slotId] = id;
+        assert.ok(power(cards, current, captain) <= target, `squad ${squad}: random lineup is stronger`);
+      }
+    }
+  });
+
+  it("notices a new order within a zone, but not an unchanged lineup", () => {
+    const saved = [{ id: "a", zone: "DEF" }, { id: "b", zone: "DEF" }, { id: "c", zone: "ATT" }];
+    assert.equal(getLineupOrderKey(saved), getLineupOrderKey([saved[2], saved[0], saved[1]]));
+    assert.notEqual(getLineupOrderKey(saved), getLineupOrderKey([saved[1], saved[0], saved[2]]));
   });
 });

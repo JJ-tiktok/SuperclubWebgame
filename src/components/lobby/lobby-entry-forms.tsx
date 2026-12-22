@@ -6,8 +6,9 @@ import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/u
 import { createGameAction, joinGameAction } from "@/app/lobby/actions";
 import { GameLengthFields } from "@/components/lobby/game-length-fields";
 import { ClubBadge } from "@/components/game/club-badge";
-import { DEFAULT_GAME_LENGTH } from "@/lib/lobby/game-length";
+import { getDefaultGameLength } from "@/lib/lobby/game-length";
 import { CLUB_TEMPLATES } from "@/lib/lobby/club-templates";
+import { RULESETS, type Ruleset } from "@/lib/lobby/ruleset";
 import { CUSTOM_CLUB_COLOR_SWATCHES, CUSTOM_CLUB_TEMPLATE_VALUE } from "@/lib/lobby/custom-clubs";
 import { CPU_TIER_LABEL, getMinCpuTeamsForLobby, type CpuTeamCatalogRow } from "@/lib/lobby/cpu-teams";
 import type { CpuStrengthTier } from "@/lib/lobby/types";
@@ -21,7 +22,6 @@ type LobbyEntryFormsProps = {
     continental_cup_enabled?: boolean;
     sponsoring_enabled?: boolean;
     archetypes_enabled?: boolean;
-    prestige_target?: number;
     season_cap?: number;
   };
   cpuTeams: CpuTeamCatalogRow[];
@@ -37,6 +37,7 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
     joinGameAction,
     initialActionState,
   );
+  const [ruleset, setRuleset] = useState<Ruleset>("classic");
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -48,6 +49,7 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
           </div>
         </PanelHeader>
         <form action={createFormAction} className="space-y-4">
+          <RulesetChoice onChange={setRuleset} value={ruleset} />
           <ClubSelection name="club_template_id" />
           <CpuTeamSelect teams={cpuTeams} />
           <div className="grid gap-3 md:grid-cols-3">
@@ -72,10 +74,19 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
               label="Archetypes"
               name="archetypes_enabled"
             />
+            <BooleanSettingToggle
+              defaultEnabled={false}
+              description="Hin- und Rückspiel: jeder spielt zweimal gegen jeden."
+              disabledDescription="Aus: jeder spielt einmal gegen jeden, die Saison ist kürzer."
+              label="Hin- und Rückspiel"
+              name="double_round_robin"
+            />
           </div>
           <GameLengthFields
-            defaultPrestigeTarget={defaultSettings.prestige_target ?? DEFAULT_GAME_LENGTH.prestigeTarget}
+            defaultPrestigeTarget={getDefaultGameLength(ruleset).prestigeTarget}
             defaultSeasonCap={defaultSettings.season_cap ?? null}
+            key={ruleset}
+            ruleset={ruleset}
           />
           <div className="grid gap-3 sm:grid-cols-3">
             <NumberField label="Startgeld" name="starting_money" defaultValue={defaultSettings.starting_money} />
@@ -115,6 +126,40 @@ export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsPr
         </form>
       </Panel>
     </div>
+  );
+}
+
+/** The rules of the round; fixed once it is created. */
+function RulesetChoice({ onChange, value }: { onChange: (ruleset: Ruleset) => void; value: Ruleset }) {
+  return (
+    <fieldset className="space-y-3">
+      <legend className="text-sm font-medium text-zinc-300">Spielregeln</legend>
+      <input name="ruleset" type="hidden" value={value} />
+      <div className="grid gap-2 sm:grid-cols-2">
+        {RULESETS.map((ruleset) => (
+          <button
+            aria-pressed={value === ruleset.id}
+            className={`rounded-md border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-focus)] ${
+              value === ruleset.id ? "border-lime-300 bg-zinc-800" : "border-zinc-800 bg-zinc-900 hover:bg-zinc-800/60"
+            }`}
+            key={ruleset.id}
+            onClick={() => onChange(ruleset.id)}
+            type="button"
+          >
+            <span className="block text-sm font-semibold text-zinc-50">{ruleset.label}</span>
+            <span className="mt-0.5 block text-xs text-zinc-400">{ruleset.tagline}</span>
+            <span className="mt-2 block space-y-0.5 text-xs text-zinc-400">
+              {ruleset.highlights.map((highlight) => (
+                <span className="block" key={highlight}>
+                  · {highlight}
+                </span>
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="text-xs text-zinc-500">Die Wahl gilt für die ganze Runde. Bestehende Spielstände behalten ihre Regeln.</p>
+    </fieldset>
   );
 }
 

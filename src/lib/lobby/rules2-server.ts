@@ -906,6 +906,8 @@ export async function loadRules2Snapshot(db: Queryable, game: LobbyGame, ownClub
           position: player?.position ?? null,
           stars: Number(state.current_stars),
           max_stars: Math.max(Number(state.current_stars), Number(player?.skill_max ?? 0) + Number(state.skill_max_bonus ?? 0)),
+          link_left: Boolean(player?.chemistry_left),
+          link_right: Boolean(player?.chemistry_right),
           from_club_name: listing.from_club_id ? (nameOf.get(listing.from_club_id) ?? null) : null,
           own_player: listing.from_club_id === ownClub.id,
           minimum_bid: listing.minimum_bid,

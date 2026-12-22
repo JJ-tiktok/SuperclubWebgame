@@ -868,6 +868,8 @@ export type Rules2Snapshot = {
       position: string | null;
       stars: number;
       max_stars: number;
+      link_left: boolean;
+      link_right: boolean;
       from_club_name: string | null;
       own_player: boolean;
       minimum_bid: number;

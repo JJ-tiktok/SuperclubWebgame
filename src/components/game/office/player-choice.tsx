@@ -6,6 +6,7 @@ import { PlayerArt } from "@/components/game/art/game-art";
 import { formatMoney, formatStars } from "@/components/game/lib/dashboard-helpers";
 import { ChemistryLinks } from "@/components/player-card/ChemistryLinks";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { LobbySnapshot, Rules2Snapshot } from "@/lib/lobby/types";
 
 export const POSITION_LABELS: Record<string, string> = { GK: "Torwart", DEF: "Abwehr", MID: "Mittelfeld", ATT: "Angriff" };
@@ -35,10 +36,23 @@ export function StarRow({ max, stars }: { max: number; stars: number }) {
   );
 }
 
-function getLinkLabel({ link_left: left, link_right: right }: { link_left: boolean; link_right: boolean }) {
+type LinkSides = { link_left: boolean; link_right: boolean };
+
+export function getLinkLabel({ link_left: left, link_right: right }: LinkSides) {
   if (left && right) return "Links auf beiden Seiten.";
   if (left) return "Link auf der linken Seite.";
   return right ? "Link auf der rechten Seite." : "Kein Link.";
+}
+
+/** Portrait with the yellow link marks on the sides where the player connects. `className` sets the size. */
+export function LinkedPlayerArt({ className, player }: { className: string; player: LinkSides & { name: string; position: string | null } }) {
+  return (
+    <div className={cn("relative shrink-0", className)}>
+      <PlayerArt className="h-full w-full" name={player.name} position={player.position} />
+      <ChemistryLinks enabled={player.link_left} side="left" size="sm" />
+      <ChemistryLinks enabled={player.link_right} side="right" size="sm" />
+    </div>
+  );
 }
 
 /** Three players side by side: sign one, or none. The decision is final. */
@@ -57,11 +71,7 @@ export function PlayerChoiceCards({ money, offer, snapshot }: { money: number; o
               <input name="offer_id" type="hidden" value={offer.id} />
               <input name="kind" type="hidden" value={offer.kind} />
               <div className="flex gap-4">
-                <div className="relative h-20 w-16 shrink-0">
-                  <PlayerArt className="h-20 w-16" name={candidate.name} position={candidate.position} />
-                  <ChemistryLinks enabled={candidate.link_left} side="left" size="sm" />
-                  <ChemistryLinks enabled={candidate.link_right} side="right" size="sm" />
-                </div>
+                <LinkedPlayerArt className="h-20 w-16" player={candidate} />
                 <div className="min-w-0">
                   <p className="break-words font-semibold leading-tight text-zinc-50">{candidate.name}</p>
                   <p className="mt-0.5 text-sm text-[var(--sc-muted)]">{POSITION_LABELS[candidate.position] ?? candidate.position}</p>

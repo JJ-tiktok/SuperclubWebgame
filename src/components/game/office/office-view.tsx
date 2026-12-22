@@ -10,9 +10,9 @@ import {
   signSeasonSponsorAction,
   submitContractBidsAction,
 } from "@/app/games/actions/rules2";
-import { PlayerArt, SponsorArt } from "@/components/game/art/game-art";
+import { SponsorArt } from "@/components/game/art/game-art";
 import { formatMoney } from "@/components/game/lib/dashboard-helpers";
-import { GameIds, PlayerChoiceCards, POSITION_LABELS, StarRow } from "@/components/game/office/player-choice";
+import { GameIds, getLinkLabel, LinkedPlayerArt, PlayerChoiceCards, POSITION_LABELS, StarRow } from "@/components/game/office/player-choice";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -247,11 +247,12 @@ function PokerPanel({ ownClub, rules2, snapshot }: SectionProps) {
       ) : open.length > 0 ? (
         <ul className="space-y-2">
           {open.map((listing) => (
-            <li className="flex items-center gap-3 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3" key={listing.id}>
-              <PlayerArt className="h-14 w-11 shrink-0" name={listing.name} position={listing.position} />
+            <li className="flex items-center gap-4 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3" key={listing.id}>
+              <LinkedPlayerArt className="h-14 w-11" player={listing} />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{listing.name}</p>
                 <StarRow max={listing.max_stars} stars={listing.stars} />
+                <p className="text-sm text-[var(--sc-muted)]">{getLinkLabel(listing)}</p>
               </div>
               <p className="text-right text-sm text-[var(--sc-muted)]">
                 {listing.own_player
@@ -307,14 +308,15 @@ function BidForm({ listings, money, snapshot }: { listings: Rules2Snapshot["poke
       <GameIds snapshot={snapshot} />
       <div className="grid gap-3 lg:grid-cols-2">
         {listings.map((listing) => (
-          <div className="flex gap-3 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3" key={listing.id}>
-            <PlayerArt className="h-24 w-[4.8rem] shrink-0" name={listing.name} position={listing.position} />
+          <div className="flex gap-4 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3" key={listing.id}>
+            <LinkedPlayerArt className="h-24 w-[4.8rem]" player={listing} />
             <div className="min-w-0 flex-1">
               <p className="font-semibold leading-tight">{listing.name}</p>
               <p className="text-sm text-[var(--sc-muted)]">
                 {POSITION_LABELS[listing.position ?? ""] ?? "Spieler"} · vorher {listing.from_club_name ?? "ohne Verein"}
               </p>
               <StarRow max={listing.max_stars} stars={listing.stars} />
+              <p className="text-sm text-[var(--sc-muted)]">{getLinkLabel(listing)}</p>
               <label className="mt-2 block text-sm">
                 <span className="text-[var(--sc-muted)]">Dein Gebot in Mio. €, ab {formatMoney(listing.minimum_bid)}</span>
                 <input

@@ -68,7 +68,6 @@ describe("Superclub 2.0", () => {
     assert.equal(getContractState({ stars: 5, endsSeason: 5, seasonNumber: 5 }), "last_season");
     assert.equal(getContractState({ stars: 5, endsSeason: 4, seasonNumber: 5 }), "pending");
     assert.deepEqual([3, 4, 5, 6].map((stars) => getRenewalCost(stars) / M), [0, 20, 40, 70]);
-    assert.deepEqual([0, 1, 2].map((done) => getRenewalCost(5, done) / M), [40, 80, 120], "weitere Verlängerungen kosten mehr");
   });
 
   it("gibt den Zuschlag nur an zahlungsfähige Vereine mit Kaderplatz", () => {

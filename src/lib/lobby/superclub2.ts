@@ -120,14 +120,12 @@ export function isContractPending(stars: number, endsSeason: number | null | und
   return getContractState({ stars, endsSeason, seasonNumber }) === "pending";
 }
 
-/** Every further renewal in the same break costs the basic price more (1x, 2x, 3x), so nobody can keep all stars. */
-export const RENEWAL_SURCHARGE = 1;
-
-export function getRenewalCost(stars: number, renewalsThisBreak = 0) {
+/** Same price for every renewal, however many a club signs in one break. */
+export function getRenewalCost(stars: number) {
   const whole = Math.trunc(stars);
   if (whole < CONTRACT_MIN_STARS) return 0;
   const base = whole >= 6 ? 70 : whole === 5 ? 40 : 20;
-  return Math.round(base * (1 + RENEWAL_SURCHARGE * renewalsThisBreak)) * MILLION;
+  return base * MILLION;
 }
 
 /** What the old club gets when its released star is sold. */

@@ -171,6 +171,7 @@ export function getPoachReasonLabel(reason: string) {
   const labels: Record<string, string> = {
     back_to_back_player: "Spieler wurde letzte Saison bereits angefragt",
     below_market_value: "Gebot unter Marktwert",
+    contract_pending: "Der Vertrag ist ausgelaufen, sein Verein muss erst entscheiden",
     empty_offer: "Gebot leer",
     insufficient_money: "Zu wenig Geld",
     invalid_target: "Ungültiges Ziel",

@@ -14,6 +14,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
@@ -123,6 +124,10 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
   const ownPoachAttractiveness =
     transferMarket?.attractiveness_stars ?? resolvePoachAttractivenessStars(ownClub, seasonNumber);
   const archetypesEnabled = snapshot.game.settings.archetypes_enabled !== false;
+  // The server refuses these sales until the manager has renewed or let the player go.
+  const pendingContractIds = new Set(
+    (snapshot.rules2?.contracts ?? []).filter((contract) => contract.state === "pending").map((contract) => contract.club_player_id),
+  );
 
   return (
     <div className="space-y-4">
@@ -246,6 +251,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               const purchasePrice = owned.purchase_price ?? null;
               const poolProfit = purchasePrice != null ? salePayout - purchasePrice : null;
               const isUnavailable = isPlayerUnavailableForSeason(seasonNumber, owned.unavailable_until_season);
+              const contractPending = pendingContractIds.has(owned.id);
               const poolProfitLabel =
                 poolProfit == null ? "—" : `${poolProfit > 0 ? "+" : ""}${formatMoney(poolProfit)}`;
               const poolProfitClassName =
@@ -291,6 +297,17 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                         ))}
                       </dl>
                     </div>
+                    {contractPending ? (
+                      <div className="space-y-2">
+                        <p className="text-sm text-[var(--sc-amber)]">Vertrag ausgelaufen: kein Verkauf möglich. Entscheide erst, ob du verlängerst oder ihn ziehen lässt.</p>
+                        <Link
+                          className="inline-flex min-h-11 items-center rounded-lg border border-[var(--sc-line-strong)] px-3 text-sm font-semibold text-zinc-100 hover:bg-white/5"
+                          href={`/games/${snapshot.game.room_code}?view=office#contracts`}
+                        >
+                          Zum Vertrag
+                        </Link>
+                      </div>
+                    ) : (
                     <form action={sellClubPlayerAction}>
                       <input name="game_id" type="hidden" value={snapshot.game.id} />
                       <input name="room_code" type="hidden" value={snapshot.game.room_code} />
@@ -301,6 +318,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                         {isReleaseMode ? `Entlassen · ${formatMoney(salePayout)}` : `Für ${formatMoney(salePayout)} verkaufen`}
                       </Button>
                     </form>
+                    )}
                   </div>
                 </div>
               );

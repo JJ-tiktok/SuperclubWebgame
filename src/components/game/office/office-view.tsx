@@ -150,7 +150,7 @@ function ContractsPanel({ open, ownClub, rules2, snapshot }: SectionProps) {
       <PanelHeader>
         <div>
           <PanelTitle>Verträge deiner Stars</PanelTitle>
-          <PanelDescription>Ab 4 Sternen läuft ein Vertrag drei Saisons. Danach verlängerst du oder lässt den Spieler ziehen. In derselben Saisonpause kostet die zweite Verlängerung das Doppelte, die dritte das Dreifache.</PanelDescription>
+          <PanelDescription>Ab 4 Sternen läuft ein Vertrag drei Saisons. Danach verlängerst du oder lässt den Spieler ziehen.</PanelDescription>
         </div>
         <BriefcaseBusiness size={18} className="shrink-0 text-[var(--club-text)]" aria-hidden />
       </PanelHeader>

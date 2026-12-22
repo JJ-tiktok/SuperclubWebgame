@@ -19,6 +19,7 @@ import {
 } from "../../src/lib/lobby/rules2-server";
 import type { Ruleset } from "../../src/lib/lobby/ruleset";
 import { advancePhase, setPhaseDone } from "../../src/lib/lobby/season-server";
+import { sellClubPlayer } from "../../src/lib/lobby/transfers-server";
 import { openTestDb } from "./_db";
 
 const { db, pool } = openTestDb();
@@ -118,6 +119,19 @@ describe("Superclub 2.0", () => {
     const [moved] = await db.select().from(schema.clubPlayers).where(and(eq(schema.clubPlayers.club_id, c.id), eq(schema.clubPlayers.purchase_price, 60 * M)));
     assert.equal(Number(moved.current_stars), 5);
     assert.equal(moved.contract_ends_season, 6);
+  });
+
+  it("sperrt den Verkauf, bis über den ausgelaufenen Vertrag entschieden ist", async () => {
+    const { gameId, clubs, squads } = await makeGame("off_season", 4);
+    await makeStar(squads[0][0], 3);
+    await makeStar(squads[0][1], 3);
+    const sale = { gameId, userId: USERS[0].userId, clubPlayerId: squads[0][0] };
+    assert.deepEqual(await sellClubPlayer(db, sale), { ok: false, error: "contract_pending" });
+    assert.equal(await moneyOf(clubs[0].id), 200 * M);
+    assert.equal((await renewContract(db, sale)).ok, true);
+    assert.equal((await renewContract(db, { ...sale, clubPlayerId: squads[0][1] })).ok, true);
+    assert.equal(await moneyOf(clubs[0].id), 120 * M, "jede Verlängerung kostet gleich viel");
+    assert.equal((await sellClubPlayer(db, sale)).ok, true, "nach der Verlängerung wieder verkäuflich");
   });
 
   it("führt erst weiter, wenn alle Entscheidungen getroffen sind, und vergibt dann Verträge", async () => {

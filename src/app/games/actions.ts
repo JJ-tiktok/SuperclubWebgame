@@ -228,8 +228,10 @@ export async function sellClubPlayerAction(formData: FormData) {
   const { userId } = await auth();
   const [gameId, roomCode, clubPlayerId] = formFields(formData, "game_id", "room_code", "club_player_id");
   const returnView = String(formData.get("return_view") || "scouting");
-  if (userId && gameId && roomCode && clubPlayerId && (await sellClubPlayer(getDb(), { gameId, userId, clubPlayerId })).ok) {
-    revalidatePath(`/games/${roomCode}`);
+  if (userId && gameId && roomCode && clubPlayerId) {
+    const result = await sellClubPlayer(getDb(), { gameId, userId, clubPlayerId });
+    if (result.ok) revalidatePath(`/games/${roomCode}`);
+    else if (result.error === "contract_pending") redirect(`/games/${roomCode}?view=office#contracts`);
   }
   redirect(`/games/${roomCode}?view=${returnView}`);
 }

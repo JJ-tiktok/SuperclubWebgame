@@ -206,7 +206,7 @@ export async function sellClubPlayer(
       return rejected;
     }
     if (await hasPendingContract(tx, game.settings, [owned.id])) {
-      return rejected;
+      return { ok: false, error: "contract_pending" };
     }
 
     const lockedByEffect = (await getActivePendingEffects(tx, ownClub.id, "current_offseason")).some(

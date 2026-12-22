@@ -23,7 +23,7 @@ Beim Erstellen einer Runde wählt der Host „Klassische Regeln“ (Voreinstellu
 - **CPU-Liga** wächst mit den Kadern der Manager. Der Favorit orientiert sich am besten Manager.
 - **Vorstandsziele:** sicher +2, ehrgeizig +4, riskant +7 (verfehlt −2).
 - **Saisonsponsoren:** nach den vier Sponsorenstufen gibt es jede Saison ein Angebot, nur Geld.
-- **Vertragspoker:** Spieler ab 4 Sternen haben Verträge über drei Saisons. Verlängern kostet 20 / 40 / 70 Mio. € für 4 / 5 / 6 Sterne. In derselben Pause kostet die zweite Verlängerung das Doppelte, die dritte das Dreifache. Wer nicht verlängert, gibt den Star frei: Alle anderen bieten verdeckt, der alte Verein bekommt die Hälfte.
+- **Vertragspoker:** Spieler ab 4 Sternen haben Verträge über drei Saisons. Verlängern kostet 20 / 40 / 70 Mio. € für 4 / 5 / 6 Sterne. Wer nicht verlängert, gibt den Star frei: Alle anderen bieten verdeckt, der alte Verein bekommt die Hälfte.
 - **Nachwuchszentrum:** Auswahl aus drei Talenten statt fertiger Stars.
 - **Scouting-Auftrag:** Position und Qualität vorgeben, für 30 / 60 / 90 Mio. €.
 - **Comeback-Bonus** auch bei mehreren letzten Plätzen in Folge.

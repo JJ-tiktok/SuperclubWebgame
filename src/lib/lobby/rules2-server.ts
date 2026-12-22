@@ -487,23 +487,12 @@ async function loadOwnPendingPlayer(context: ActionContext, clubPlayerId: string
   return rows.find((row) => row.id === clubPlayerId && isPending(row, context.seasonNumber)) ?? null;
 }
 
-/** How many contracts the club has renewed in this break. */
-async function countRenewals(db: Queryable, clubId: string, seasonNumber: number) {
-  const rows = await db
-    .select({ value: count() })
-    .from(transactions)
-    .where(
-      and(eq(transactions.club_id, clubId), eq(transactions.reason, "contract_renewal"), jsonbContains(transactions.metadata, { season_number: seasonNumber })),
-    );
-  return Number(rows[0]?.value ?? 0);
-}
-
 export function renewContract(db: Database, params: { gameId: string; userId: string; clubPlayerId: string }) {
   return runOffseasonAction(db, params, async (context) => {
     const { tx, game, ownClub, seasonNumber } = context;
     const player = await loadOwnPendingPlayer(context, params.clubPlayerId);
     if (!player) return fail("Bei diesem Spieler ist keine Entscheidung offen.");
-    const cost = getRenewalCost(player.current_stars, await countRenewals(tx, ownClub.id, seasonNumber));
+    const cost = getRenewalCost(player.current_stars);
     if (Number(ownClub.money) < cost) return fail("Dafür reicht dein Geld nicht.");
     await adjustClubMoney(tx, {
       gameId: game.id,
@@ -829,7 +818,7 @@ export async function loadRules2Snapshot(db: Queryable, game: LobbyGame, ownClub
   const nameOf = new Map(gameClubs.map((club) => [club.id, club.club_name]));
   const offseason = game.phase === "off_season";
 
-  const [board, goals, contractRows, listingRows, ownOffers, orderRows, sponsorOpen, duels, renewals] = await Promise.all([
+  const [board, goals, contractRows, listingRows, ownOffers, orderRows, sponsorOpen, duels] = await Promise.all([
     loadBoardOptions(db, game, ownClub.id),
     db.select().from(clubSeasonGoals).where(and(eq(clubSeasonGoals.club_id, ownClub.id), eq(clubSeasonGoals.season_number, seasonNumber))),
     loadContractPlayers(db, clubIds),
@@ -853,7 +842,6 @@ export async function loadRules2Snapshot(db: Queryable, game: LobbyGame, ownClub
       : Promise.resolve([]),
     offseason ? canSignSeasonSponsor(db, game.settings, ownClub) : Promise.resolve(false),
     loadManagerDuels(db, game.id),
-    offseason ? countRenewals(db, ownClub.id, seasonNumber) : Promise.resolve(0),
   ]);
 
   const listingIds = listingRows.map((listing) => listing.id);
@@ -899,7 +887,7 @@ export async function loadRules2Snapshot(db: Queryable, game: LobbyGame, ownClub
         stars: Number(row.current_stars),
         ends_season: row.contract_ends_season,
         state: getContractState({ stars: row.current_stars, endsSeason: row.contract_ends_season, seasonNumber }),
-        renewal_cost: getRenewalCost(row.current_stars, isPending(row, seasonNumber) ? renewals : 0),
+        renewal_cost: getRenewalCost(row.current_stars),
         release_minimum: getReleaseShare(getListingMinimumBid(row)),
       })),
     poker: {

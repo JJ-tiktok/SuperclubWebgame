@@ -1,6 +1,6 @@
 # Grafik-Assets
 
-Diese Liste nennt alle 67 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
+Diese Liste nennt alle 86 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
 
 ## So kommt eine Grafik ins Spiel
 
@@ -206,7 +206,7 @@ Zu sehen in: Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende.
 | --- | --- | --- | --- | --- |
 | `moods/lobby` | Lobby | 1600 × 500 | deckend | ja |
 | `moods/draft` | Draft | 1600 × 500 | deckend | ja |
-| `moods/deadline-day` | Deadline Day | 1600 × 500 | deckend | nein |
+| `moods/deadline-day` | Deadline Day | 1600 × 500 | deckend | ja |
 | `moods/season-end` | Saisonende | 1600 × 500 | deckend | ja |
 
 Prompts:
@@ -215,3 +215,51 @@ Prompts:
 - `moods/draft`: Dunkler Konferenzraum mit großer Taktikwand und Spielerkarten im Lichtkegel. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/deadline-day`: Nächtliches Vereinsbüro, Uhr kurz vor Mitternacht, klingelnde Telefone, Regen am Fenster. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/season-end`: Leeres Stadion nach dem Abpfiff, Konfetti auf dem Rasen, Abendsonne. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+
+## G8 Gebäude in Ausbaustufen
+
+Zu sehen in: Ausbaukarten im Vereinsgelände.
+
+| Datei | Inhalt | Größe | Hintergrund | Vorhanden |
+| --- | --- | --- | --- | --- |
+| `buildings/training-1` | Training Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/training-2` | Training Stufe 2 | 960 × 540 | deckend | ja |
+| `buildings/training-3` | Training Stufe 3 | 960 × 540 | deckend | ja |
+| `buildings/training-4` | Training Stufe 4 | 960 × 540 | deckend | ja |
+| `buildings/scouting-1` | Scouting Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/scouting-2` | Scouting Stufe 2 | 960 × 540 | deckend | ja |
+| `buildings/scouting-3` | Scouting Stufe 3 | 960 × 540 | deckend | ja |
+| `buildings/scouting-4` | Scouting Stufe 4 | 960 × 540 | deckend | ja |
+| `buildings/medical-1` | Medizin-Zentrum Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/medical-2` | Medizin-Zentrum Stufe 2 | 960 × 540 | deckend | ja |
+| `buildings/medical-3` | Medizin-Zentrum Stufe 3 | 960 × 540 | deckend | ja |
+| `buildings/analytics-1` | Analyse-Zentrum Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/analytics-2` | Analyse-Zentrum Stufe 2 | 960 × 540 | deckend | ja |
+| `buildings/analytics-3` | Analyse-Zentrum Stufe 3 | 960 × 540 | deckend | ja |
+| `buildings/youth-academy-1` | Nachwuchsleistungszentrum Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/youth-academy-2` | Nachwuchsleistungszentrum Stufe 2 | 960 × 540 | deckend | ja |
+| `buildings/youth-academy-3` | Nachwuchsleistungszentrum Stufe 3 | 960 × 540 | deckend | ja |
+| `buildings/construction-yard-1` | Bauhof Stufe 1 | 960 × 540 | deckend | ja |
+| `buildings/plot` | Leerer Bauplatz | 960 × 540 | deckend | ja |
+
+Prompts:
+
+- `buildings/training-1`: abgenutzter Rasenplatz mit Holzhütte, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/training-2`: gepflegter Platz mit flachem Kabinengebäude, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/training-3`: Trainingszentrum mit verglastem Kraftraum, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/training-4`: Leistungscampus mit geschwungener Trainingshalle, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/scouting-1`: Holzhütte mit altem Kombi und Fernglas, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/scouting-2`: Backsteinhaus mit Satellitenschüssel, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/scouting-3`: verglastes Büro mit Beobachtungsturm, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/scouting-4`: Glasturm mit leuchtender Weltkugel, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/medical-1`: kleine Praxis mit weißem Transporter, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/medical-2`: Sportklinik mit zwei Etagen, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/medical-3`: Sportkrankenhaus mit Therapiebecken und Dachgarten, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/analytics-1`: Containerbüro mit Bildschirmen, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/analytics-2`: dunkler Kubus mit Bildschirmwand hinter Glas, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/analytics-3`: facettierter Glasbau mit leuchtendem Spielfeld-Hologramm, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/youth-academy-1`: kleines Backsteinhaus mit Jugendplatz, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/youth-academy-2`: Internat mit zwei Jugendplätzen, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/youth-academy-3`: Campus aus Holz und Glas mit Halle und drei Plätzen, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/construction-yard-1`: offene Werkhalle mit Bagger, Kran und Baumaterial, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `buildings/plot`: abgesteckter, leerer Bauplatz mit Schubkarre, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.

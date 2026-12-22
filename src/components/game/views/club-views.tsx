@@ -60,7 +60,7 @@ import {
 } from "@/lib/lobby/endgame-facilities";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
 import { AccountStatementPanel } from "@/components/game/account-statement-panel";
-import { StadiumArt } from "@/components/game/art/game-art";
+import { BuildingArt, StadiumArt } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { SquadArchetypeOverview } from "@/components/game/shared/squad-archetype-overview";
 import { Metric, SmallInfo } from "@/components/game/shared/metric";
@@ -398,7 +398,7 @@ export function FacilityUpgradePanel({
             );
           })}
         </div>
-        <div className="sc-num grid grid-cols-2 gap-1.5">
+        <div className="sc-num grid grid-cols-2 gap-1.5 lg:grid-cols-1">
           {LEVELS.map((lvl) => {
             const income = getStadiumIncome(lvl, stadiumViewStatus);
             const isCurrent = lvl === currentLevel;
@@ -474,7 +474,8 @@ export function FacilityUpgradePanel({
                 : getUpgradeReasonLabel(check.reason);
 
           return (
-            <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4" key={facility.action}>
+            <div className="flex flex-col overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/70 p-4" key={facility.action}>
+              <BuildingArt action={facility.action} className="-mx-4 -mt-4 mb-4 aspect-video shrink-0" level={facility.level} />
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-zinc-50">{facility.label}</p>
@@ -485,7 +486,7 @@ export function FacilityUpgradePanel({
 
               {facility.renderEffects(facility.level)}
 
-              <div className="mt-3 flex items-center justify-between text-sm text-zinc-400">
+              <div className="mt-auto flex pt-3 items-center justify-between text-sm text-zinc-400">
                 <span>Nächste Stufe kostet</span>
                 <span className="sc-num font-bold text-zinc-50">{facility.level >= 4 ? "Höchste Stufe erreicht" : formatMoney(cost)}</span>
               </div>
@@ -541,7 +542,8 @@ export function FacilityUpgradePanel({
             requirement === "title_contender" ? "Benötigt: Titelanwärter" : "Benötigt: Mittlerer Tabellenplatz";
 
           return (
-            <div className="rounded-md border border-violet-900/50 bg-violet-950/20 p-4 lg:col-span-1" key={facility.action}>
+            <div className="flex flex-col overflow-hidden rounded-xl border border-violet-900/50 bg-violet-950/20 p-4 lg:col-span-1" key={facility.action}>
+              <BuildingArt action={facility.action} className="-mx-4 -mt-4 mb-4 aspect-video shrink-0" level={level} />
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-zinc-50">{ENDGAME_FACILITY_LABELS[facility.action]}</p>
@@ -571,7 +573,7 @@ export function FacilityUpgradePanel({
                   </ul>
                 )}
               </div>
-              <div className="mt-3 flex items-center justify-between text-sm text-zinc-400">
+              <div className="mt-auto flex pt-3 items-center justify-between text-sm text-zinc-400">
                 <span>{facility.action === "construction_yard" && level >= 1 ? "Status" : "Nächste Stufe kostet"}</span>
                 <span className="sc-num font-bold text-zinc-50">
                   {level >= maxLevel ? "Max erreicht" : formatMoney(cost)}

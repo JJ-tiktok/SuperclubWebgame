@@ -105,6 +105,20 @@ export function StadiumArt({ className, level }: { className?: string; level: nu
   return <GameArt className={className} fallback={<StadiumDrawing stage={stage} />} fit="cover" id={`stadium/level-${stage}`} sizes="(min-width: 1024px) 1100px, 100vw" />;
 }
 
+/** Building of an upgrade card; level 0 shows the empty plot. */
+export function BuildingArt({ action, className, level }: { action: string; className?: string; level: number }) {
+  if (action === "stadium") return <StadiumArt className={className} level={level} />;
+  return (
+    <GameArt
+      className={className}
+      fallback={<span className="block h-full w-full bg-gradient-to-br from-[#0d1f19] to-[#1d4938]" />}
+      fit="cover"
+      id={level < 1 ? "buildings/plot" : `buildings/${toArtSlug(action)}-${Math.trunc(level)}`}
+      sizes="(min-width: 1280px) 280px, (min-width: 1024px) 360px, 100vw"
+    />
+  );
+}
+
 const POSITION_COLORS: Record<string, string> = { GK: "#f5c26b", DEF: "#7dd3fc", MID: "#c2f565", ATT: "#fda4af" };
 
 /** Portrait by position; the same player always gets the same variant. */

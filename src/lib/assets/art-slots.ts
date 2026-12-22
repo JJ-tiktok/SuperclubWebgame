@@ -64,6 +64,24 @@ const POSITIONS = [
 ];
 export const PORTRAITS_PER_POSITION = 3;
 
+/** One scene per level; the index is the level minus 1. */
+const BUILDINGS: Array<{ id: string; label: string; scenes: string[] }> = [
+  {
+    id: "training",
+    label: "Training",
+    scenes: ["abgenutzter Rasenplatz mit Holzhütte", "gepflegter Platz mit flachem Kabinengebäude", "Trainingszentrum mit verglastem Kraftraum", "Leistungscampus mit geschwungener Trainingshalle"],
+  },
+  {
+    id: "scouting",
+    label: "Scouting",
+    scenes: ["Holzhütte mit altem Kombi und Fernglas", "Backsteinhaus mit Satellitenschüssel", "verglastes Büro mit Beobachtungsturm", "Glasturm mit leuchtender Weltkugel"],
+  },
+  { id: "medical", label: "Medizin-Zentrum", scenes: ["kleine Praxis mit weißem Transporter", "Sportklinik mit zwei Etagen", "Sportkrankenhaus mit Therapiebecken und Dachgarten"] },
+  { id: "analytics", label: "Analyse-Zentrum", scenes: ["Containerbüro mit Bildschirmen", "dunkler Kubus mit Bildschirmwand hinter Glas", "facettierter Glasbau mit leuchtendem Spielfeld-Hologramm"] },
+  { id: "youth-academy", label: "Nachwuchsleistungszentrum", scenes: ["kleines Backsteinhaus mit Jugendplatz", "Internat mit zwei Jugendplätzen", "Campus aus Holz und Glas mit Halle und drei Plätzen"] },
+  { id: "construction-yard", label: "Bauhof", scenes: ["offene Werkhalle mit Bagger, Kran und Baumaterial"] },
+];
+
 const SPONSOR_NAMES = [
   ...new Set([...Object.values(SPONSOR_DEALS).map((deal) => deal.display_name), ...getSeasonSponsorOptions(8).map((option) => option.name)]),
 ];
@@ -183,6 +201,24 @@ export const ART_GROUPS: ArtGroup[] = [
       height: 500,
       transparent: false,
       prompt: `${slot.prompt}. Breites Querformat, linke Hälfte ruhig und dunkel für Text. ${STYLE}`,
+    })),
+  },
+  {
+    id: "G8",
+    title: "Gebäude in Ausbaustufen",
+    where: "Ausbaukarten im Vereinsgelände",
+    slots: [
+      ...BUILDINGS.flatMap((building) =>
+        building.scenes.map((scene, index) => ({ id: `buildings/${building.id}-${index + 1}`, title: `${building.label} Stufe ${index + 1}`, scene })),
+      ),
+      { id: "buildings/plot", title: "Leerer Bauplatz", scene: "abgesteckter, leerer Bauplatz mit Schubkarre" },
+    ].map(({ id, scene, title }) => ({
+      id,
+      title,
+      width: 960,
+      height: 540,
+      transparent: false,
+      prompt: `${scene}, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. ${STYLE}`,
     })),
   },
 ];

@@ -884,7 +884,7 @@ export type Rules2Snapshot = {
     kind: "nlz" | "scouting_order";
     cost: number;
     criteria: { position?: string; min_potential?: number };
-    candidates: Array<{ name: string; position: string; stars: number; max_stars: number; links: number; price: number }>;
+    candidates: Array<{ name: string; position: string; stars: number; max_stars: number; link_left: boolean; link_right: boolean; price: number }>;
   }>;
   scouting_order: { used: number; next_fee: number | null };
   rival: { club_id: string; club_name: string; wins: number; draws: number; losses: number } | null;

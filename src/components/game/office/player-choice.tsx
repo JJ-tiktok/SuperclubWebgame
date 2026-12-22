@@ -4,6 +4,7 @@ import { useState } from "react";
 import { resolvePlayerChoiceAction } from "@/app/games/actions/rules2";
 import { PlayerArt } from "@/components/game/art/game-art";
 import { formatMoney, formatStars } from "@/components/game/lib/dashboard-helpers";
+import { ChemistryLinks } from "@/components/player-card/ChemistryLinks";
 import { Button } from "@/components/ui/button";
 import type { LobbySnapshot, Rules2Snapshot } from "@/lib/lobby/types";
 
@@ -34,6 +35,12 @@ export function StarRow({ max, stars }: { max: number; stars: number }) {
   );
 }
 
+function getLinkLabel({ link_left: left, link_right: right }: { link_left: boolean; link_right: boolean }) {
+  if (left && right) return "Links auf beiden Seiten.";
+  if (left) return "Link auf der linken Seite.";
+  return right ? "Link auf der rechten Seite." : "Kein Link.";
+}
+
 /** Three players side by side: sign one, or none. The decision is final. */
 export function PlayerChoiceCards({ money, offer, snapshot }: { money: number; offer: Rules2Snapshot["offers"][number]; snapshot: LobbySnapshot }) {
   const [confirmDecline, setConfirmDecline] = useState(false);
@@ -49,8 +56,12 @@ export function PlayerChoiceCards({ money, offer, snapshot }: { money: number; o
               <GameIds snapshot={snapshot} />
               <input name="offer_id" type="hidden" value={offer.id} />
               <input name="kind" type="hidden" value={offer.kind} />
-              <div className="flex gap-3">
-                <PlayerArt className="h-20 w-16 shrink-0" name={candidate.name} position={candidate.position} />
+              <div className="flex gap-4">
+                <div className="relative h-20 w-16 shrink-0">
+                  <PlayerArt className="h-20 w-16" name={candidate.name} position={candidate.position} />
+                  <ChemistryLinks enabled={candidate.link_left} side="left" size="sm" />
+                  <ChemistryLinks enabled={candidate.link_right} side="right" size="sm" />
+                </div>
                 <div className="min-w-0">
                   <p className="break-words font-semibold leading-tight text-zinc-50">{candidate.name}</p>
                   <p className="mt-0.5 text-sm text-[var(--sc-muted)]">{POSITION_LABELS[candidate.position] ?? candidate.position}</p>
@@ -58,8 +69,7 @@ export function PlayerChoiceCards({ money, offer, snapshot }: { money: number; o
                 </div>
               </div>
               <p className="mt-3 flex-1 text-sm text-[var(--sc-muted)]">
-                Startet mit {formatStars(candidate.stars)}, kann {formatStars(candidate.max_stars)} Sterne erreichen.
-                {candidate.links > 0 ? ` ${candidate.links} ${candidate.links === 1 ? "Link" : "Links"} für die Aufstellung.` : ""}
+                Startet mit {formatStars(candidate.stars)}, kann {formatStars(candidate.max_stars)} Sterne erreichen. {getLinkLabel(candidate)}
               </p>
               <Button className="mt-3 w-full" disabled={!affordable} name="choice" type="submit" value={String(index)}>
                 {isOrder ? (affordable ? `Für ${formatMoney(candidate.price)} kaufen` : `${formatMoney(candidate.price)}: zu teuer`) : "Aufnehmen"}

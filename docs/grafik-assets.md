@@ -30,14 +30,14 @@ Zu sehen in: Kopfzeile, Tabelle, Spieltag, Zeitung.
 | `crests/lakeside-rovers` | Wappen Lakeside Rovers | 512 × 512 | transparent | ja |
 | `crests/mountain-united` | Wappen Mountain United | 512 × 512 | transparent | ja |
 | `crests/northbridge-city` | Wappen Northbridge City | 512 × 512 | transparent | ja |
-| `crest-kit/symbol-1` | Wappenbaukasten: Löwe | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-2` | Wappenbaukasten: Adler | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-3` | Wappenbaukasten: Stern | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-4` | Wappenbaukasten: Krone | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-5` | Wappenbaukasten: Wolf | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-6` | Wappenbaukasten: Flamme | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-7` | Wappenbaukasten: Blitz | 256 × 256 | transparent | nein |
-| `crest-kit/symbol-8` | Wappenbaukasten: Eiche | 256 × 256 | transparent | nein |
+| `crest-kit/symbol-1` | Wappenbaukasten: Löwe | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-2` | Wappenbaukasten: Adler | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-3` | Wappenbaukasten: Stern | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-4` | Wappenbaukasten: Krone | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-5` | Wappenbaukasten: Wolf | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-6` | Wappenbaukasten: Flamme | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-7` | Wappenbaukasten: Blitz | 256 × 256 | transparent | ja |
+| `crest-kit/symbol-8` | Wappenbaukasten: Eiche | 256 × 256 | transparent | ja |
 
 Prompts:
 
@@ -102,7 +102,7 @@ Zu sehen in: Chronik und Saisonende.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `newspaper/paper` | Zeitungspapier | 1200 × 1600 | deckend | nein |
+| `newspaper/paper` | Zeitungspapier | 1200 × 1600 | deckend | ja |
 | `newspaper/title-photo` | Titelbild | 1200 × 675 | deckend | ja |
 
 Prompts:
@@ -116,18 +116,18 @@ Zu sehen in: Kader, Vertragspoker und Auswahl von Talenten.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `players/gk-1` | Torwart, Variante 1 | 512 × 640 | transparent | nein |
-| `players/gk-2` | Torwart, Variante 2 | 512 × 640 | transparent | nein |
-| `players/gk-3` | Torwart, Variante 3 | 512 × 640 | transparent | nein |
-| `players/def-1` | Abwehr, Variante 1 | 512 × 640 | transparent | nein |
-| `players/def-2` | Abwehr, Variante 2 | 512 × 640 | transparent | nein |
-| `players/def-3` | Abwehr, Variante 3 | 512 × 640 | transparent | nein |
-| `players/mid-1` | Mittelfeld, Variante 1 | 512 × 640 | transparent | nein |
-| `players/mid-2` | Mittelfeld, Variante 2 | 512 × 640 | transparent | nein |
-| `players/mid-3` | Mittelfeld, Variante 3 | 512 × 640 | transparent | nein |
-| `players/att-1` | Angriff, Variante 1 | 512 × 640 | transparent | nein |
-| `players/att-2` | Angriff, Variante 2 | 512 × 640 | transparent | nein |
-| `players/att-3` | Angriff, Variante 3 | 512 × 640 | transparent | nein |
+| `players/gk-1` | Torwart, Variante 1 | 512 × 640 | transparent | ja |
+| `players/gk-2` | Torwart, Variante 2 | 512 × 640 | transparent | ja |
+| `players/gk-3` | Torwart, Variante 3 | 512 × 640 | transparent | ja |
+| `players/def-1` | Abwehr, Variante 1 | 512 × 640 | transparent | ja |
+| `players/def-2` | Abwehr, Variante 2 | 512 × 640 | transparent | ja |
+| `players/def-3` | Abwehr, Variante 3 | 512 × 640 | transparent | ja |
+| `players/mid-1` | Mittelfeld, Variante 1 | 512 × 640 | transparent | ja |
+| `players/mid-2` | Mittelfeld, Variante 2 | 512 × 640 | transparent | ja |
+| `players/mid-3` | Mittelfeld, Variante 3 | 512 × 640 | transparent | ja |
+| `players/att-1` | Angriff, Variante 1 | 512 × 640 | transparent | ja |
+| `players/att-2` | Angriff, Variante 2 | 512 × 640 | transparent | ja |
+| `players/att-3` | Angriff, Variante 3 | 512 × 640 | transparent | ja |
 
 Prompts:
 
@@ -150,28 +150,28 @@ Zu sehen in: Sponsoring im Vereinsgelände und im Büro.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `sponsors/bockwurt-behrens` | Logo Bockwurt Behrens | 512 × 256 | transparent | nein |
-| `sponsors/autohaus-rumpel` | Logo Autohaus Rumpel | 512 × 256 | transparent | nein |
-| `sponsors/nadidos-basic-deal` | Logo Nadidos Basic Deal | 512 × 256 | transparent | nein |
-| `sponsors/dorfsparkasse-kreditprogramm` | Logo Dorfsparkasse Kreditprogramm | 512 × 256 | transparent | nein |
-| `sponsors/fupa-tv` | Logo FuPa TV | 512 × 256 | transparent | nein |
-| `sponsors/amt-fuer-denkmalschutz` | Logo Amt für Denkmalschutz | 512 × 256 | transparent | nein |
-| `sponsors/nadidos-performance-programm` | Logo Nadidos Performance Programm | 512 × 256 | transparent | nein |
-| `sponsors/global-energy-drink` | Logo Global Energy Drink | 512 × 256 | transparent | nein |
-| `sponsors/transfermarkt-de` | Logo Transfermarkt.de | 512 × 256 | transparent | nein |
-| `sponsors/kinoy-to` | Logo Kinoy.To | 512 × 256 | transparent | nein |
-| `sponsors/tipicolo` | Logo Tipicolo | 512 × 256 | transparent | nein |
-| `sponsors/nadidos-elite` | Logo Nadidos Elite | 512 × 256 | transparent | nein |
-| `sponsors/academy-first` | Logo Academy First | 512 × 256 | transparent | nein |
-| `sponsors/ironwall-insurance` | Logo IronWall Insurance | 512 × 256 | transparent | nein |
-| `sponsors/vereinsheim24` | Logo Vereinsheim24 | 512 × 256 | transparent | nein |
-| `sponsors/nadidos-world-class` | Logo Nadidos World Class | 512 × 256 | transparent | nein |
-| `sponsors/megastream-global` | Logo MegaStream Global | 512 × 256 | transparent | nein |
-| `sponsors/future-stars-foundation` | Logo Future Stars Foundation | 512 × 256 | transparent | nein |
-| `sponsors/royal-arena-group` | Logo Royal Arena Group | 512 × 256 | transparent | nein |
-| `sponsors/nordlicht-energie` | Logo Nordlicht Energie | 512 × 256 | transparent | nein |
-| `sponsors/velora-mobil` | Logo Velora Mobil | 512 × 256 | transparent | nein |
-| `sponsors/kronberg-uhren` | Logo Kronberg Uhren | 512 × 256 | transparent | nein |
+| `sponsors/bockwurt-behrens` | Logo Bockwurt Behrens | 512 × 256 | transparent | ja |
+| `sponsors/autohaus-rumpel` | Logo Autohaus Rumpel | 512 × 256 | transparent | ja |
+| `sponsors/nadidos-basic-deal` | Logo Nadidos Basic Deal | 512 × 256 | transparent | ja |
+| `sponsors/dorfsparkasse-kreditprogramm` | Logo Dorfsparkasse Kreditprogramm | 512 × 256 | transparent | ja |
+| `sponsors/fupa-tv` | Logo FuPa TV | 512 × 256 | transparent | ja |
+| `sponsors/amt-fuer-denkmalschutz` | Logo Amt für Denkmalschutz | 512 × 256 | transparent | ja |
+| `sponsors/nadidos-performance-programm` | Logo Nadidos Performance Programm | 512 × 256 | transparent | ja |
+| `sponsors/global-energy-drink` | Logo Global Energy Drink | 512 × 256 | transparent | ja |
+| `sponsors/transfermarkt-de` | Logo Transfermarkt.de | 512 × 256 | transparent | ja |
+| `sponsors/kinoy-to` | Logo Kinoy.To | 512 × 256 | transparent | ja |
+| `sponsors/tipicolo` | Logo Tipicolo | 512 × 256 | transparent | ja |
+| `sponsors/nadidos-elite` | Logo Nadidos Elite | 512 × 256 | transparent | ja |
+| `sponsors/academy-first` | Logo Academy First | 512 × 256 | transparent | ja |
+| `sponsors/ironwall-insurance` | Logo IronWall Insurance | 512 × 256 | transparent | ja |
+| `sponsors/vereinsheim24` | Logo Vereinsheim24 | 512 × 256 | transparent | ja |
+| `sponsors/nadidos-world-class` | Logo Nadidos World Class | 512 × 256 | transparent | ja |
+| `sponsors/megastream-global` | Logo MegaStream Global | 512 × 256 | transparent | ja |
+| `sponsors/future-stars-foundation` | Logo Future Stars Foundation | 512 × 256 | transparent | ja |
+| `sponsors/royal-arena-group` | Logo Royal Arena Group | 512 × 256 | transparent | ja |
+| `sponsors/nordlicht-energie` | Logo Nordlicht Energie | 512 × 256 | transparent | ja |
+| `sponsors/velora-mobil` | Logo Velora Mobil | 512 × 256 | transparent | ja |
+| `sponsors/kronberg-uhren` | Logo Kronberg Uhren | 512 × 256 | transparent | ja |
 
 Prompts:
 

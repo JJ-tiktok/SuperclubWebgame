@@ -1,4 +1,5 @@
 import { Circle, Square, Triangle } from "lucide-react";
+import { PlayerArt } from "@/components/game/art/game-art";
 import { CardBadge } from "@/components/player-card/CardBadge";
 import { ChemistryLinks } from "@/components/player-card/ChemistryLinks";
 import { MarketValues } from "@/components/player-card/MarketValues";
@@ -53,7 +54,7 @@ function DraftPlayerCard({
   return (
     <article
       className={cn(
-        "relative min-h-[148px] overflow-hidden rounded-md border p-3 shadow-sm transition",
+        "relative flex min-h-[172px] flex-col overflow-hidden rounded-md border p-3 shadow-sm transition",
         theme.background,
         theme.border,
         theme.text,
@@ -62,13 +63,14 @@ function DraftPlayerCard({
       )}
     >
       <PositionCardShape />
+      <PlayerArt className="pointer-events-none absolute bottom-[3.55rem] right-10 h-[5.1rem] w-[4.08rem] rounded-none bg-transparent" name={player.name} position={player.position} />
       <ChemistryLinks enabled={player.chemistry.left} side="left" />
       <ChemistryLinks enabled={player.chemistry.right} side="right" />
-      <div className="relative z-10 flex h-full flex-col justify-between gap-3">
+      <div className="relative z-10 flex flex-1 flex-col justify-between gap-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="line-clamp-2 hyphens-auto break-words text-sm font-black leading-tight" title={player.name}>{player.name}</p>
-            <p className={cn("mt-1 truncate text-xs font-semibold", theme.muted)} title={player.role ?? getPositionLabel(player.positions)}>{player.role ?? getPositionLabel(player.positions)}</p>
+            <p className={cn("mr-6 mt-1 truncate text-xs font-semibold", theme.muted)} title={player.role ?? getPositionLabel(player.positions)}>{player.role ?? getPositionLabel(player.positions)}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
             <CardBadge position={player.position} positions={player.positions} />

@@ -206,11 +206,13 @@ export const VIEW_GUIDES: Record<GameView, ViewGuideConfig> = {
     tips: [
       "16er-Cup: Alle Manager sind dabei. Der beste Manager der Liga startet gegen einen schwachen, der letzte gegen einen starken Gegner. Die CPU-Teams richten sich nach euren Kadern.",
       "Ältere Spielstände: 32 Teams, nur Clubs ab Mittlerem Tabellenplatz nehmen teil.",
+      "Bei Unentschieden gibt es Elfmeterschießen: Du wählst verdeckt 5 Schussecken und 5 Ecken für deinen Torwart.",
+      "Falsche Torwartecke = Tor. Richtige Ecke = Duell: Sterne plus Würfel, bei Gleichstand hält der Torwart. Nach 5 Schüssen geht es mit zufälligen Ecken weiter, bis einer vorn liegt.",
       "CPU-Spiele werden automatisch simuliert, sobald deine Runde abgeschlossen ist.",
     ],
     sections: [
-      { id: "status", label: "Status", description: "Runde und Prämien" },
       { id: "match", label: "Dein Spiel", description: "Aufstellung bestätigen & spielen" },
+      { id: "status", label: "Status", description: "Runde und Prämien" },
       { id: "bracket", label: "Turnierbaum", description: "Alle Paarungen" },
     ],
   },

@@ -7,6 +7,7 @@
  * auctions, scouting); the server stays the authority, this only explains.
  */
 import { getContinentalRoundLabel } from "./continental-cup";
+import { getPublicShootout } from "./shootout";
 import { getInvestmentActionLimit } from "./endgame-facilities";
 import { getLineupLockValidation } from "./lineup-lock-validation";
 import { shouldUseDefaultGivenKeeper } from "./lineup-assignments";
@@ -775,6 +776,21 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     const locked = home ? ownFixture.home_lineup_locked : ownFixture.away_lineup_locked;
     const opponent = home ? ownFixture.away_participant : ownFixture.home_participant;
     const opponentLocked = home ? ownFixture.away_lineup_locked : ownFixture.home_lineup_locked;
+    const shootout = getPublicShootout(ownFixture.partial_result);
+    if (shootout) {
+      const chosen = home ? shootout.home_ready : shootout.away_ready;
+      if (chosen) ownStepRunning = true;
+      add({
+        id: key("cup", ownFixture.id, chosen ? "shootout-wait" : "shootout"),
+        group: chosen ? "waiting" : "now",
+        kind: "continental",
+        title: chosen ? `Warten auf ${opponent.display_name}` : "Elfmeterschießen: Ecken wählen",
+        reason: chosen ? "Der Gegner wählt noch seine Ecken für das Elfmeterschießen." : `Unentschieden gegen ${opponent.display_name}. Jetzt entscheiden die Elfmeter.`,
+        view: "continental",
+        anchor: "match",
+      });
+      return;
+    }
     if (locked && !opponentLocked) {
       ownStepRunning = true;
       add({ id: key("cup", ownFixture.id, "wait"), group: "waiting", kind: "continental", title: `Warten auf ${opponent.display_name}`, reason: "Der Gegner muss seine Aufstellung noch bestätigen.", view: "continental" });

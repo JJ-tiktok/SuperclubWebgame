@@ -6,9 +6,7 @@ import { ClubBadge } from "@/components/game/club-badge";
 import { formatStars } from "@/components/game/lib/dashboard-helpers";
 import type { FixtureLineupLike } from "@/components/game/shared/fixture-side-card";
 import type { FixtureThird } from "@/components/game/shared/match-result-detail";
-import { CPU_TIER_LABEL } from "@/lib/lobby/cpu-teams";
 import { getTeamTalkLabel } from "@/lib/lobby/superclub2";
-import type { SeasonFixtureSnapshot } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
 
 type Zone = "ATT" | "MID" | "DEF";
@@ -16,8 +14,22 @@ export type SceneSide = {
   name: string;
   color: string | null;
   own: boolean;
+  /** Strength of a CPU team in words; null for managers. */
+  cpuLabel: string | null;
   /** Zone strength incl. known boosts; null while it is hidden. */
   powers: Record<Zone, number> | null;
+};
+
+/** What the scene needs of a league or cup match. */
+export type SceneFixture = {
+  id: string;
+  status: string;
+  home_score?: number | null;
+  away_score?: number | null;
+  home_third_points?: number | null;
+  away_third_points?: number | null;
+  home_talk?: string | null;
+  away_talk?: string | null;
 };
 
 /** Adds announced zone boosts to a lineup's strength. */
@@ -45,11 +57,10 @@ function subscribeReveal(listener: () => void) {
 }
 
 /**
- * How many thirds this browser tab has already shown. New thirds appear one
- * after the other; what was seen stays visible after a reload.
+ * How many steps (thirds, penalties) this browser tab has already shown. New
+ * ones appear one after the other; what was seen stays visible after a reload.
  */
-function useRevealedThirds(fixtureId: string, total: number, animate: boolean) {
-  const key = `match-scene:${fixtureId}`;
+export function useRevealedSteps(key: string, total: number, animate: boolean) {
   const read = () => {
     try {
       return Number(window.sessionStorage.getItem(key) ?? 0);
@@ -79,6 +90,8 @@ function useRevealedThirds(fixtureId: string, total: number, animate: boolean) {
 
   return { revealed, showAll: () => show(total) };
 }
+
+export const getThirdsKey = (fixtureId: string) => `match-scene:${fixtureId}`;
 
 function countThirds(thirds: FixtureThird[], side: "home" | "away") {
   const other = side === "home" ? "away" : "home";
@@ -144,17 +157,20 @@ export function MatchScene({
   derby,
   fixture,
   home,
+  label,
   thirds,
 }: {
   animate: boolean;
   away: SceneSide;
   derby: boolean;
-  fixture: SeasonFixtureSnapshot;
+  fixture: SceneFixture;
   home: SceneSide;
+  /** Shown below the empty scoreboard: matchday or cup round. */
+  label: string;
   thirds: FixtureThird[];
 }) {
   const [allShown, setAllShown] = useState(false);
-  const { revealed, showAll } = useRevealedThirds(fixture.id, thirds.length, animate && !allShown);
+  const { revealed, showAll } = useRevealedSteps(getThirdsKey(fixture.id), thirds.length, animate && !allShown);
   const visible = thirds.slice(0, revealed);
   const finished = fixture.status === "completed" && revealed >= thirds.length;
   const running = revealed < thirds.length;
@@ -166,13 +182,13 @@ export function MatchScene({
   const verdict = ownPoints > 0 ? "Sieg!" : ownPoints < 0 ? "Niederlage" : "Unentschieden";
   const talksKnown = finished && (fixture.home_talk || fixture.away_talk);
 
-  const crest = (side: SceneSide, participant: SeasonFixtureSnapshot["home_participant"], place: string) => (
+  const crest = (side: SceneSide, place: string) => (
     <div className="flex min-w-0 flex-col items-center text-center">
       <ClubBadge clubColor={side.color} clubName={side.name} size="xl" />
       <p className="mt-2 w-full break-words text-sm font-bold leading-tight sm:text-lg">{side.name}</p>
       <p className="text-xs text-[var(--sc-muted)]">
         {place}
-        {participant.kind === "cpu" ? ` · CPU${participant.cpu_strength_tier ? ` ${CPU_TIER_LABEL[participant.cpu_strength_tier]}` : ""}` : side.own ? " · Du" : ""}
+        {side.cpuLabel ? ` · ${side.cpuLabel}` : side.own ? " · Du" : ""}
       </p>
     </div>
   );
@@ -186,19 +202,19 @@ export function MatchScene({
         </p>
       ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 px-3 py-5 sm:gap-6 sm:px-6">
-        {crest(home, fixture.home_participant, "Heim")}
+        {crest(home, "Heim")}
         <div className="text-center" role="status">
           <p className="sc-num rounded-xl border border-[var(--sc-line-strong)] bg-black/50 px-3 py-2 text-3xl font-black tracking-tight sm:px-5 sm:text-5xl">
             {thirds.length === 0 ? "– : –" : `${formatStars(homeThirds)} : ${formatStars(awayThirds)}`}
           </p>
           <p className="mt-1.5 text-xs text-[var(--sc-muted)]">
-            {finished ? `Drittel · ${homePoints}:${awayPoints} Punkte` : thirds.length === 0 ? `Spieltag ${fixture.matchday}` : "gewonnene Drittel"}
+            {finished ? `Drittel · ${homePoints}:${awayPoints} Punkte` : thirds.length === 0 ? label : "gewonnene Drittel"}
           </p>
           {finished && (home.own || away.own) ? (
             <p className={cn("mt-1 text-lg font-bold", ownPoints > 0 ? "text-[var(--sc-lime)]" : ownPoints < 0 ? "text-[var(--sc-danger)]" : "text-zinc-200")}>{verdict}</p>
           ) : null}
         </div>
-        {crest(away, fixture.away_participant, "Gast")}
+        {crest(away, "Gast")}
       </div>
 
       <div className="space-y-2 border-t border-[var(--sc-line)] bg-black/20 px-3 py-4 sm:px-6">

@@ -14,6 +14,7 @@ import {
   triggerDrawRerollAction,
 } from "@/app/games/actions/match";
 import { resolveDisplayZoneBoosts, type ZoneModifier } from "@/lib/game/game-changer-effects";
+import { CPU_TIER_LABEL } from "@/lib/lobby/cpu-teams";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
 import { MatchScene, toScenePowers } from "@/components/game/match-scene";
 import { isSuperclub2 } from "@/lib/lobby/ruleset";
@@ -223,6 +224,11 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
   );
 }
 
+function getCpuLabel(participant: SeasonFixtureSnapshot["home_participant"]) {
+  if (participant.kind !== "cpu") return null;
+  return participant.cpu_strength_tier ? `CPU ${CPU_TIER_LABEL[participant.cpu_strength_tier]}` : "CPU";
+}
+
 export function FixtureCard({
   animateScene = false,
   fixture,
@@ -349,12 +355,14 @@ export function FixtureCard({
     name: home.display_name,
     color: homeClubColor,
     own: ownSide === "home",
+    cpuLabel: getCpuLabel(home),
     powers: toScenePowers(fixture.home_cpu_lineup ?? homePvpLineup, homeDisplayZoneBoosts) ?? (ownSide === "home" ? withBoosts(ownPowers, homeDisplayZoneBoosts) : null),
   };
   const sceneAway = {
     name: away.display_name,
     color: awayClubColor,
     own: ownSide === "away",
+    cpuLabel: getCpuLabel(away),
     powers: toScenePowers(fixture.away_cpu_lineup ?? awayPvpLineup, awayDisplayZoneBoosts) ?? (ownSide === "away" ? withBoosts(ownPowers, awayDisplayZoneBoosts) : null),
   };
   const releaseLabel = matchState === "scheduled" ? "Anpfiff freigeben" : `${third}. Drittel freigeben`;
@@ -374,7 +382,7 @@ export function FixtureCard({
       <div className="grid gap-4 xl:grid-cols-[1fr_240px]">
         <div>
           {ownSide ? (
-            <MatchScene animate={animateScene} away={sceneAway} derby={isDerby} fixture={fixture} home={sceneHome} thirds={result?.thirds ?? partialThirds} />
+            <MatchScene animate={animateScene} away={sceneAway} derby={isDerby} fixture={fixture} home={sceneHome} label={`Spieltag ${fixture.matchday}`} thirds={result?.thirds ?? partialThirds} />
           ) : (
           <div className="grid gap-3 md:grid-cols-2">
             <FixtureSideCard

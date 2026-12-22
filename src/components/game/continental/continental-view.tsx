@@ -74,6 +74,10 @@ export function ContinentalView({
   return (
     <div className="space-y-5">
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="continental" />
+      <div className="scroll-mt-24" id="match">
+        <ContinentalMatchHero continental={continental} ownClub={ownClub} snapshot={snapshot} />
+      </div>
+
       <ContinentalStatusBanner
         continental={continental}
         isHost={isHost}
@@ -81,10 +85,6 @@ export function ContinentalView({
         ownParticipant={ownParticipant}
         snapshot={snapshot}
       />
-
-      <div id="match">
-        <ContinentalMatchHero continental={continental} isHost={isHost} ownClub={ownClub} snapshot={snapshot} />
-      </div>
 
       <ContinentalManagersStatus continental={continental} ownClub={ownClub} />
 

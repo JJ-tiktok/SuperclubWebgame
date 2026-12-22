@@ -9,7 +9,9 @@ import {
   initializeContinentalCup,
   lockContinentalLineup,
   resolveContinentalFixtureByUser,
+  submitContinentalShootout,
 } from "@/lib/lobby/continental-server";
+import { parseShootoutPicks } from "@/lib/lobby/shootout";
 
 /** Runs a cup action and always returns to the cup view. */
 async function runCupAction(formData: FormData, needsFixture: boolean, run: (params: { gameId: string; userId: string; fixtureId: string }) => Promise<boolean>) {
@@ -31,6 +33,11 @@ export async function lockContinentalLineupAction(formData: FormData) {
 
 export async function resolveContinentalFixtureAction(formData: FormData) {
   await runCupAction(formData, true, (params) => resolveContinentalFixtureByUser(getDb(), params));
+}
+
+export async function submitContinentalShootoutAction(formData: FormData) {
+  const picks = parseShootoutPicks(formData.getAll("shot"), formData.getAll("dive"));
+  await runCupAction(formData, true, async (params) => (picks ? submitContinentalShootout(getDb(), { ...params, picks }) : false));
 }
 
 export async function advanceContinentalRoundAction(formData: FormData) {

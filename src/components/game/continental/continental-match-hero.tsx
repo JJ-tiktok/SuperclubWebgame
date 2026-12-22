@@ -1,93 +1,32 @@
 "use client";
 
-import { CalendarDays, Lock, Play } from "lucide-react";
+import { useState } from "react";
 import {
   lockContinentalLineupAction,
   resolveContinentalFixtureAction,
 } from "@/app/games/actions/continental";
-import { FixtureSideCard } from "@/components/game/shared/fixture-side-card";
-import { MatchResultDetail, parseFixtureResult, type FixtureThird } from "@/components/game/shared/match-result-detail";
-import { CONTINENTAL_CPU_TIER_LABEL, getContinentalRoundLabel } from "@/lib/lobby/continental-cup";
-import type { FixtureParticipantLike } from "@/components/game/shared/fixture-side-card";
-import { calculateLineupPower } from "@/lib/lobby/lineup-power";
-import type { ContinentalFixtureSnapshot, LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
+import { getOwnLineupPowerSummary } from "@/components/game/dashboard-shared";
+import { getThirdsKey, MatchScene, toScenePowers, useRevealedSteps, type SceneSide } from "@/components/game/match-scene";
+import { MatchResultDetail, parseFixtureResult } from "@/components/game/shared/match-result-detail";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel } from "@/components/ui/panel";
-import { cn } from "@/lib/utils";
+import { CONTINENTAL_CPU_TIER_LABEL, getContinentalRoundLabel } from "@/lib/lobby/continental-cup";
+import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
+import { getPublicShootout, getShootoutResult } from "@/lib/lobby/shootout";
+import type { ContinentalFixtureSnapshot, LobbyClub, LobbySnapshot } from "@/lib/lobby/types";
+import { shouldUseDefaultGivenKeeper } from "@/lib/lobby/lineup-assignments";
 import { didParticipantLoseFixture, findOwnCurrentFixture } from "./continental-bracket-utils";
+import { ShootoutPicker, ShootoutScene } from "./shootout-scene";
 
-function getOwnLineupPowerSummary(snapshot: LobbySnapshot, ownClub?: LobbyClub) {
-  const squad = snapshot.club_overview?.squad;
-  if (!squad) {
-    return null;
-  }
-
-  const staffEffects = (snapshot.club_overview?.staff ?? []).flatMap(
-    (entry) => entry.card.effects as Array<{ type: string; zone?: string; stars?: number }>,
-  );
-
-  const captain =
-    ownClub?.captain_club_player_id
-      ? {
-          clubPlayerId: ownClub.captain_club_player_id,
-          boost: Math.max(0, Math.trunc(Number(ownClub.captain_boost_rank ?? 0))),
-        }
-      : null;
-
-  return calculateLineupPower(
-    squad.map((owned) => ({
-      id: owned.id,
-      chemistry_left: owned.player.chemistry_left,
-      chemistry_right: owned.player.chemistry_right,
-      current_stars: owned.current_stars,
-      current_zone: owned.current_zone,
-      injured: owned.injured,
-      lineup_slot: owned.lineup_slot,
-      position: owned.player.position,
-      positions: owned.player.eligible_positions?.length
-        ? owned.player.eligible_positions
-        : owned.player.position
-          ? [owned.player.position]
-          : undefined,
-    })),
-    staffEffects,
-    captain,
-  );
-}
-
-function makeLockedLineup(
-  def: number | null | undefined,
-  mid: number | null | undefined,
-  att: number | null | undefined,
-) {
-  return def != null && mid != null && att != null ? { def_stars: def, mid_stars: mid, att_stars: att } : null;
-}
-
-function toFixtureParticipant(
-  participant: ContinentalFixtureSnapshot["home_participant"],
-  clubColor: string | null | undefined,
-): FixtureParticipantLike {
-  return {
-    kind: participant.kind,
-    display_name: participant.display_name,
-    club_id: participant.club_id,
-    club_color: clubColor,
-    cpu_tier_label:
-      participant.kind === "cpu" && participant.cpu_strength_tier
-        ? CONTINENTAL_CPU_TIER_LABEL[participant.cpu_strength_tier]
-        : null,
-  };
-}
+type Continental = NonNullable<LobbySnapshot["continental"]>;
 
 export function ContinentalMatchHero({
   continental,
-  isHost,
   ownClub,
   snapshot,
 }: {
-  continental: NonNullable<LobbySnapshot["continental"]>;
-  isHost: boolean;
+  continental: Continental;
   ownClub: LobbyClub | undefined;
   snapshot: LobbySnapshot;
 }) {
@@ -95,218 +34,185 @@ export function ContinentalMatchHero({
   if (!fixture || !ownClub) {
     return null;
   }
-
-  const ownParticipant = continental.participants.find((entry) => entry.club_id === ownClub.id);
-  const isEliminated = ownParticipant?.eliminated_round != null;
-  const isWinner =
-    continental.winner_club_id != null && ownClub.id === continental.winner_club_id;
-  const isCurrentRound = fixture.round === continental.current_round && !isEliminated;
-  const isEliminationFixture =
-    isEliminated &&
-    ownParticipant != null &&
-    fixture.round === ownParticipant.eliminated_round &&
-    didParticipantLoseFixture(fixture, ownParticipant.id);
-
-  let sectionLabel: string;
-  if (isCurrentRound) {
-    sectionLabel = `Dein Continental-Cup-Spiel — ${getContinentalRoundLabel(fixture.round)}`;
-  } else if (isEliminationFixture) {
-    sectionLabel = `Ausgeschieden im ${getContinentalRoundLabel(fixture.round)}`;
-  } else if (isWinner && continental.status === "completed") {
-    sectionLabel = `Finale gewonnen — ${getContinentalRoundLabel(fixture.round)}`;
-  } else {
-    sectionLabel = `Letztes eigenes Spiel — ${getContinentalRoundLabel(fixture.round)}`;
-  }
-
-  return (
-    <div className="space-y-2">
-      <p
-        className={cn(
-          "flex items-center gap-2 text-xs font-medium uppercase",
-          isEliminationFixture ? "text-rose-400" : "text-zinc-500",
-        )}
-      >
-        <CalendarDays size={13} aria-hidden />
-        {sectionLabel}
-      </p>
-      <ContinentalFixtureHeroCard
-        fixture={fixture}
-        isEliminationFixture={isEliminationFixture}
-        isHost={isHost}
-        ownClub={ownClub}
-        ownParticipantId={ownParticipant?.id}
-        snapshot={snapshot}
-      />
-    </div>
-  );
+  // The key resets the corner picker for the next match.
+  return <CupMatchCard fixture={fixture} key={fixture.id} ownClub={ownClub} snapshot={snapshot} />;
 }
 
-function ContinentalFixtureHeroCard({
-  fixture,
-  isEliminationFixture,
-  isHost,
-  ownClub,
-  ownParticipantId,
-  snapshot,
-}: {
-  fixture: ContinentalFixtureSnapshot;
-  isEliminationFixture: boolean;
-  isHost: boolean;
-  ownClub: LobbyClub;
-  ownParticipantId: string | undefined;
-  snapshot: LobbySnapshot;
-}) {
+function CupMatchCard({ fixture, ownClub, snapshot }: { fixture: ContinentalFixtureSnapshot; ownClub: LobbyClub; snapshot: LobbySnapshot }) {
+  const [showLockWarning, setShowLockWarning] = useState(false);
   const home = fixture.home_participant;
   const away = fixture.away_participant;
-  const ownSide = ownClub.id === home.club_id ? "home" : ownClub.id === away.club_id ? "away" : null;
-  const ownLocked = ownSide === "home" ? fixture.home_lineup_locked : ownSide === "away" ? fixture.away_lineup_locked : false;
-  const hasCpu = home.kind === "cpu" || away.kind === "cpu";
-  const bothHumanLocked =
-    home.kind === "human" && away.kind === "human" && fixture.home_lineup_locked && fixture.away_lineup_locked;
-  const canLock = Boolean(ownSide && fixture.status !== "completed" && !ownLocked);
-  const canResolveOwn = Boolean(ownSide && fixture.status !== "completed" && ownLocked && (hasCpu || bothHumanLocked));
-  const canHostResolve = Boolean(isHost && !ownSide && fixture.status !== "completed" && bothHumanLocked);
-  const ownPowerSummary = getOwnLineupPowerSummary(snapshot, ownClub);
+  const ownIsHome = home.club_id === ownClub.id;
+  const opponent = ownIsHome ? away : home;
+  const ownLocked = ownIsHome ? fixture.home_lineup_locked : fixture.away_lineup_locked;
+  const opponentLocked = opponent.kind === "cpu" || (ownIsHome ? fixture.away_lineup_locked : fixture.home_lineup_locked);
+  const completed = fixture.status === "completed";
 
-  const homeLineup =
-    fixture.home_cpu_lineup ??
-    makeLockedLineup(fixture.home_locked_def, fixture.home_locked_mid, fixture.home_locked_att);
-  const awayLineup =
-    fixture.away_cpu_lineup ??
-    makeLockedLineup(fixture.away_locked_def, fixture.away_locked_mid, fixture.away_locked_att);
-  const homeClubColor = snapshot.clubs.find((club) => club.id === home.club_id)?.club_color ?? null;
-  const awayClubColor = snapshot.clubs.find((club) => club.id === away.club_id)?.club_color ?? null;
-  const result = parseFixtureResult(fixture.result);
-  const partialThirds = ((fixture.partial_result as { thirds?: unknown[] } | null)?.thirds ?? []) as FixtureThird[];
-  const showMatchResult =
-    (home.kind === "human" || away.kind === "human") && (result != null || partialThirds.length > 0);
+  const openShootout = completed ? null : getPublicShootout(fixture.partial_result);
+  const playedShootout = getShootoutResult(fixture.result);
+  const details = parseFixtureResult(fixture.result) ?? parseFixtureResult(fixture.partial_result);
+  const thirds = details?.thirds ?? [];
+  const { revealed } = useRevealedSteps(getThirdsKey(fixture.id), thirds.length, true);
+  // The penalties only appear after the last third was shown.
+  const thirdsShown = revealed >= thirds.length;
+  const ownCornersSent = openShootout ? (ownIsHome ? openShootout.home_ready : openShootout.away_ready) : false;
 
-  const statusMessage = isEliminationFixture
-    ? "Du bist in dieser Runde aus dem Continental Cup ausgeschieden."
-    : ownSide
-      ? ownLocked
-        ? "Deine Aufstellung ist bestätigt."
-        : "Bestätige deine Aufstellung für dieses K.-o.-Spiel."
-      : "Du siehst bei diesem Spiel zu.";
+  const ownPower = getOwnLineupPowerSummary(snapshot, ownClub);
+  const toSide = (side: "home" | "away"): SceneSide => {
+    const participant = side === "home" ? home : away;
+    const own = participant.club_id === ownClub.id;
+    const [def, mid, att] =
+      side === "home"
+        ? [fixture.home_locked_def, fixture.home_locked_mid, fixture.home_locked_att]
+        : [fixture.away_locked_def, fixture.away_locked_mid, fixture.away_locked_att];
+    const cpuLineup = side === "home" ? fixture.home_cpu_lineup : fixture.away_cpu_lineup;
+    // As in the league, managers see each other's strength once both lineups are fixed.
+    const locked = (own ? ownLocked : ownLocked && opponentLocked) && def != null && mid != null && att != null ? { def_stars: def, mid_stars: mid, att_stars: att, display_name: "", id: "" } : null;
+    return {
+      name: participant.display_name,
+      color: snapshot.clubs.find((club) => club.id === participant.club_id)?.club_color ?? null,
+      own,
+      cpuLabel:
+        participant.kind === "cpu"
+          ? `CPU${participant.cpu_strength_tier ? ` ${CONTINENTAL_CPU_TIER_LABEL[participant.cpu_strength_tier]}` : ""}`
+          : null,
+      powers:
+        toScenePowers(cpuLineup ?? locked) ??
+        (own && ownPower ? { ATT: ownPower.ATT.total, MID: ownPower.MID.total, DEF: ownPower.DEF.total } : null),
+    };
+  };
+  const sceneHome = toSide("home");
+  const sceneAway = toSide("away");
+  const ownLost = didParticipantLoseFixture(fixture, ownIsHome ? home.id : away.id);
 
-  const ownWon =
-    fixture.status === "completed" &&
-    ownParticipantId != null &&
-    fixture.winner_participant_id === ownParticipantId;
+  const squad = snapshot.club_overview?.squad ?? [];
+  const { hasIncompleteLineup, hasInjuredInLineup } = getLineupLockValidation(squad, {
+    implicitDefaultGoalkeeper: shouldUseDefaultGivenKeeper({ lineupPlayers: squad, squadPlayers: squad }),
+  });
+  const hasLineupWarning = hasIncompleteLineup || hasInjuredInLineup;
+
+  let message: string;
+  if (completed) message = !thirdsShown ? "Das Spiel läuft." : ownLost ? "Du bist ausgeschieden." : "Du hast das Spiel gewonnen.";
+  else if (openShootout) message = ownCornersSent ? "Deine Ecken stehen fest." : "Unentschieden! Das Elfmeterschießen entscheidet.";
+  else if (ownLocked) message = "Deine Aufstellung ist bestätigt.";
+  else message = "Bestätige deine Aufstellung. Danach ist sie für dieses Spiel fest.";
+  // Do not give away the end while the penalties are still being shown.
+  if (completed && thirdsShown && playedShootout) message = "Das Elfmeterschießen hat entschieden.";
+
+  const hiddenFields = (
+    <>
+      <input name="game_id" type="hidden" value={snapshot.game.id} />
+      <input name="room_code" type="hidden" value={snapshot.game.room_code} />
+      <input name="fixture_id" type="hidden" value={fixture.id} />
+    </>
+  );
+  const lockForm = (label: string) => (
+    <form action={lockContinentalLineupAction}>
+      {hiddenFields}
+      <Button className="w-full" type="submit" variant="primary">
+        {label}
+      </Button>
+    </form>
+  );
+  const note = (text: string) => (
+    <p className="rounded-lg border border-[var(--sc-line)] px-3 py-2 text-center text-sm text-[var(--sc-muted)]">{text}</p>
+  );
 
   return (
-    <Panel
-      className={cn(
-        "border-[var(--club-border)] bg-zinc-950/85",
-        isEliminationFixture
-          ? "shadow-[0_0_20px_rgba(244,63,94,0.12)]"
-          : "shadow-[0_0_20px_rgba(16,185,129,0.08)]",
-      )}
-    >
-      <div className="grid gap-4 p-4 lg:grid-cols-[1fr_220px]">
-        <div>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium uppercase text-zinc-500">
-                {getContinentalRoundLabel(fixture.round)}
-              </p>
-              <h3
-                className="mt-1 text-xl font-semibold text-zinc-50"
-                title={`${home.display_name} vs ${away.display_name}`}
-              >
-                <span title={home.display_name}>{home.display_name}</span>{" "}
-                <span className="text-zinc-500">vs</span>{" "}
-                <span title={away.display_name}>{away.display_name}</span>
-              </h3>
-            </div>
-            <Badge
-              tone={
-                fixture.status === "completed"
-                  ? isEliminationFixture
-                    ? "neutral"
-                    : ownWon
-                      ? "green"
-                      : "neutral"
-                  : "amber"
-              }
-            >
-              {fixture.status === "completed"
-                ? isEliminationFixture
-                  ? `Niederlage ${fixture.home_score ?? 0} : ${fixture.away_score ?? 0}`
-                  : `${fixture.home_score ?? 0} : ${fixture.away_score ?? 0}`
-                : "offen"}
-            </Badge>
-          </div>
+    <Panel className="border-[var(--sc-line-strong)]">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--sc-muted)]">
+            Continental Cup · {getContinentalRoundLabel(fixture.round)}
+          </p>
+          <h3 className="mt-1 text-xl font-bold tracking-tight text-zinc-50">
+            {home.display_name} <span className="font-normal text-[var(--sc-muted)]">gegen</span> {away.display_name}
+          </h3>
+        </div>
+        <Badge tone={completed ? "green" : "amber"}>{completed ? "beendet" : openShootout ? "Elfmeterschießen" : "offen"}</Badge>
+      </div>
 
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            <FixtureSideCard
-              hideStandingStats
-              lineup={homeLineup}
-              locked={fixture.home_lineup_locked}
-              participant={toFixtureParticipant(home, homeClubColor)}
-              powerSummary={home.club_id === ownClub.id && fixture.home_lineup_locked ? ownPowerSummary : null}
-              score={fixture.home_score}
-            />
-            <FixtureSideCard
-              hideStandingStats
-              lineup={awayLineup}
-              locked={fixture.away_lineup_locked}
-              participant={toFixtureParticipant(away, awayClubColor)}
-              powerSummary={away.club_id === ownClub.id && fixture.away_lineup_locked ? ownPowerSummary : null}
-              score={fixture.away_score}
-            />
-          </div>
+      <div className="grid gap-4 xl:grid-cols-[1fr_240px]">
+        <div className="min-w-0">
+          <MatchScene
+            animate
+            away={sceneAway}
+            derby={false}
+            // The three thirds are over, even if the shootout still waits.
+            fixture={openShootout ? { ...fixture, status: "completed" } : fixture}
+            home={sceneHome}
+            label={getContinentalRoundLabel(fixture.round)}
+            thirds={thirds}
+          />
 
-          {showMatchResult ? (
-            <MatchResultDetail
-              away={away}
-              events={result?.events ?? []}
-              fixture={fixture}
-              home={home}
-              snapshot={snapshot}
-              thirds={result?.thirds ?? partialThirds}
+          {openShootout && thirdsShown && !ownCornersSent ? (
+            <ShootoutPicker
+              fixtureId={fixture.id}
+              gameId={snapshot.game.id}
+              opponent={ownIsHome ? openShootout.away : openShootout.home}
+              opponentName={opponent.display_name}
+              own={ownIsHome ? openShootout.home : openShootout.away}
+              roomCode={snapshot.game.room_code}
             />
+          ) : null}
+          {playedShootout && thirdsShown ? (
+            <ShootoutScene away={sceneAway} fixtureId={fixture.id} home={sceneHome} result={playedShootout} />
+          ) : null}
+
+          {details ? (
+            <details className="group mt-3 rounded-xl border border-[var(--sc-line)] bg-black/20">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
+                Spielbericht mit allen Werten
+                <span className="font-normal text-[var(--sc-muted)] group-open:hidden">anzeigen</span>
+              </summary>
+              <div className="px-3 pb-3">
+                <MatchResultDetail away={away} events={details.events ?? []} fixture={fixture} home={home} snapshot={snapshot} thirds={thirds} />
+              </div>
+            </details>
           ) : null}
         </div>
 
-        <div className="flex flex-col justify-between gap-3 rounded-md border border-zinc-800 bg-zinc-900/70 p-3">
-          <div className="space-y-3">
-            <p className="text-sm font-medium text-zinc-200">{statusMessage}</p>
-            {ownSide ? (
-              <div className="flex flex-wrap gap-2">
-                <Badge tone={fixture.home_lineup_locked ? "green" : "neutral"}>
-                  Heim {fixture.home_lineup_locked ? "bestätigt" : "offen"}
-                </Badge>
-                <Badge tone={fixture.away_lineup_locked ? "green" : "neutral"}>
-                  Auswärts {fixture.away_lineup_locked ? "bestätigt" : "offen"}
-                </Badge>
-              </div>
-            ) : null}
-            <p className="text-xs text-zinc-500">Die CPU-Aufstellung steht schon fest.</p>
-          </div>
+        <div className="order-first flex flex-col justify-between gap-3 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3 xl:order-none">
+          <p className="text-sm text-zinc-400">{message}</p>
           <div className="space-y-2">
-            {canLock ? (
-              <form action={lockContinentalLineupAction}>
-                <input name="game_id" type="hidden" value={snapshot.game.id} />
-                <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-                <input name="fixture_id" type="hidden" value={fixture.id} />
-                <Button className="w-full gap-2" type="submit" variant="primary">
-                  <Lock size={14} aria-hidden />
+            {completed ? (
+              note("Spiel beendet")
+            ) : openShootout ? (
+              note(ownCornersSent ? `Warte auf die Ecken von ${opponent.display_name}` : "Wähle deine Ecken unter dem Spiel")
+            ) : !ownLocked ? (
+              !hasLineupWarning ? (
+                lockForm("Aufstellung bestätigen")
+              ) : !showLockWarning ? (
+                <Button className="w-full" onClick={() => setShowLockWarning(true)} type="button" variant="primary">
                   Aufstellung bestätigen
                 </Button>
-              </form>
-            ) : null}
-            {canResolveOwn || canHostResolve ? (
+              ) : (
+                <div className="space-y-2 rounded-md border border-amber-700 bg-amber-950/30 p-3">
+                  <p className="text-sm font-semibold text-amber-200">Aufstellung prüfen</p>
+                  <p className="text-sm text-amber-200/80">
+                    {hasInjuredInLineup
+                      ? "Verletzte Spieler in deiner Aufstellung werden nicht eingesetzt."
+                      : "Deine Aufstellung braucht 11 gesunde Spieler in einer gültigen Formation."}
+                  </p>
+                  {lockForm("Trotzdem bestätigen")}
+                  <a
+                    className="inline-flex h-11 w-full items-center justify-center rounded-lg bg-[var(--sc-surface-2)] px-4 text-sm font-semibold text-zinc-100 hover:bg-zinc-700"
+                    href={`/games/${snapshot.game.room_code}?view=lineup`}
+                  >
+                    Aufstellung öffnen
+                  </a>
+                </div>
+              )
+            ) : !opponentLocked ? (
+              note(`Warte auf die Aufstellung von ${opponent.display_name}`)
+            ) : (
               <form action={resolveContinentalFixtureAction}>
-                <input name="game_id" type="hidden" value={snapshot.game.id} />
-                <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-                <input name="fixture_id" type="hidden" value={fixture.id} />
-                <Button className="w-full gap-2" type="submit" variant="primary">
-                  <Play size={14} aria-hidden />
-                  Spiel auswerten
+                {hiddenFields}
+                <Button className="w-full" type="submit" variant="primary">
+                  Spiel starten
                 </Button>
               </form>
-            ) : null}
+            )}
           </div>
         </div>
       </div>

@@ -8,12 +8,14 @@ import {
   initializeContinentalCup,
   lockContinentalLineup,
   resolveContinentalFixtureByUser,
+  submitContinentalShootout,
 } from "../../src/lib/lobby/continental-server";
 import { createLobbyGame, joinLobbyGame } from "../../src/lib/lobby/lobby-server";
 import { initializeSeasonSchedule, rebuildSeasonStandings } from "../../src/lib/lobby/match-server";
 import { getContinentalPrestige } from "../../src/lib/lobby/prestige";
 import { processContinentalPrestigeAtCupEnd } from "../../src/lib/lobby/prestige-server";
 import { DEFAULT_LOBBY_SETTINGS } from "../../src/lib/lobby/rules";
+import { randomShootoutPicks } from "../../src/lib/lobby/shootout";
 import { openTestDb } from "./_db";
 
 const { db, pool } = openTestDb();
@@ -47,6 +49,31 @@ async function tournamentOf(gameId: string) {
   const rows = await db.select().from(schema.continentalTournaments).where(eq(schema.continentalTournaments.game_id, gameId));
   assert.equal(rows.length, 1, "genau ein Turnier");
   return rows[0];
+}
+
+async function fixtureRow(fixtureId: string) {
+  const [row] = await db.select().from(schema.continentalFixtures).where(eq(schema.continentalFixtures.id, fixtureId));
+  return row;
+}
+
+/** After a draw every manager of the match sends the corners, twice at once. */
+async function playShootoutIfDrawn(gameId: string, fixtureId: string, userIds: string[]) {
+  const before = await fixtureRow(fixtureId);
+  if (before.status === "completed") {
+    assert.notEqual(before.home_score, before.away_score, "ein Unentschieden braucht ein Elfmeterschiessen");
+    return;
+  }
+  assert.equal(before.match_state, "in_progress");
+  for (const userId of userIds) {
+    assert.equal(await lockContinentalLineup(db, { gameId, userId, fixtureId }), false, "Aufstellung bleibt fest");
+    const sent = await Promise.all([1, 2].map(() => submitContinentalShootout(db, { gameId, userId, fixtureId, picks: randomShootoutPicks() })));
+    assert.equal(sent.filter(Boolean).length, 1, "Ecken zaehlen einmal");
+  }
+  const after = await fixtureRow(fixtureId);
+  const shootout = (after.result as { shootout: { winner: "home" | "away" } }).shootout;
+  assert.equal(after.status, "completed");
+  assert.equal(after.partial_result, null);
+  assert.equal(after.winner_participant_id, shootout.winner === "home" ? after.home_participant_id : after.away_participant_id);
 }
 
 describe("continental cup", () => {
@@ -91,6 +118,52 @@ describe("continental cup", () => {
     }
   });
 
+  it("nach einem Unentschieden im direkten Duell entscheidet erst die zweite Eckenwahl", async () => {
+    const gameId = await cupGame("manager_16");
+    await initializeContinentalCup(db, { gameId, userId: host.userId });
+    const tournament = await tournamentOf(gameId);
+    const participants = await db.select().from(schema.continentalParticipants).where(eq(schema.continentalParticipants.tournament_id, tournament.id));
+    const humans = participants.filter((p) => p.kind === "human");
+    const [duel] = await db.select().from(schema.continentalFixtures).where(eq(schema.continentalFixtures.tournament_id, tournament.id));
+    const player = (name: string) => ({ name, stars: 3 });
+    const team = { keeper: player("TW"), shooters: [player("S")] };
+    await db
+      .update(schema.continentalFixtures)
+      .set({
+        home_participant_id: humans[0].id,
+        away_participant_id: humans[1].id,
+        home_lineup_locked: true,
+        away_lineup_locked: true,
+        match_state: "in_progress",
+        home_score: 1,
+        away_score: 1,
+        partial_result: {
+          thirds: [], events: [], home_match_points: 1, away_match_points: 1, home_third_points: 1.5, away_third_points: 1.5,
+          shootout: { home: team, away: team, picks: { home: null, away: null } },
+        },
+      })
+      .where(eq(schema.continentalFixtures.id, duel.id));
+
+    const send = (userId: string) => submitContinentalShootout(db, { gameId, userId, fixtureId: duel.id, picks: randomShootoutPicks() });
+    assert.equal(await resolveContinentalFixtureByUser(db, { gameId, userId: host.userId, fixtureId: duel.id }), false, "wird nicht neu ausgespielt");
+    assert.equal(await send("fremder"), false);
+    assert.equal(await send(host.userId), true);
+    assert.equal(await send(host.userId), false, "Wahl ist fest");
+    const waiting = await fixtureRow(duel.id);
+    assert.equal(waiting.status, "scheduled");
+    assert.equal(waiting.winner_participant_id, null);
+    assert.equal(await send(guest.userId), true);
+
+    const done = await fixtureRow(duel.id);
+    assert.equal(done.status, "completed");
+    assert.deepEqual([done.home_score, done.away_score, done.partial_result], [1, 1, null]);
+    const [loser] = await db
+      .select()
+      .from(schema.continentalParticipants)
+      .where(eq(schema.continentalParticipants.id, done.winner_participant_id === humans[0].id ? humans[1].id : humans[0].id));
+    assert.equal(loser.eliminated_round, duel.round);
+  });
+
   for (const [format, matchCount] of [["classic_32", 31], ["manager_16", 15]] as const) it(`spielt das Turnier durch (${format}), jedes Spiel und jede Pramie genau einmal`, async () => {
     const gameId = await cupGame(format);
     await initializeContinentalCup(db, { gameId, userId: host.userId });
@@ -129,6 +202,7 @@ describe("continental cup", () => {
         }
         const results = await Promise.all([1, 2].map(() => resolveContinentalFixtureByUser(db, { gameId, userId, fixtureId: fixture.id })));
         assert.equal(results.filter(Boolean).length, 1, "genau eine Auflosung");
+        await playShootoutIfDrawn(gameId, fixture.id, clubIds.map((id) => userByClub.get(id)!));
       }
 
       assert.equal(await advanceContinentalRound(db, { gameId, userId: guest.userId }), false, "nur der Host");

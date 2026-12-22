@@ -372,6 +372,14 @@ describe("manager tasks: rules", () => {
       }
     });
 
+    it("after a draw both choose their corners, whoever is done waits", () => {
+      const drawn = { ...duel, match_state: "in_progress", home_lineup_locked: true, away_lineup_locked: true, partial_result: { shootout: { home_ready: true, away_ready: false } } };
+      const done = getManagerTasks(cup(drawn), "u1");
+      assert.equal(done.openCount, 0);
+      assert.equal(done.primary?.title, "Warten auf Club u2");
+      assert.equal(getManagerTasks(cup(drawn), "u2").primary?.title, "Elfmeterschießen: Ecken wählen");
+    });
+
     it("a knocked-out manager and everybody after the final can finish the phase", () => {
       const out = [participants[0], { ...participants[1], eliminated_round: 16 }] as typeof participants;
       assert.equal(getManagerTasks(cup({ ...duel, status: "completed" }, "in_progress", out), "u2").primary?.kind, "phase_done");

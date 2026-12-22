@@ -4,6 +4,7 @@ import { Lock, LockOpen, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import type { ContinentalTournamentSnapshot, LobbyClub } from "@/lib/lobby/types";
+import { getShootoutResult } from "@/lib/lobby/shootout";
 import { cn } from "@/lib/utils";
 import { getManagerRoundStatus, sortManagersForDisplay } from "./continental-bracket-utils";
 
@@ -14,7 +15,7 @@ function LineupLockBadge({ locked, side }: { locked: boolean; side: "Heim" | "Au
         "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide",
         locked
           ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-          : "border-zinc-700 bg-zinc-900/60 text-zinc-500",
+          : "border-[var(--sc-line)] bg-black/20 text-zinc-500",
       )}
     >
       {locked ? <Lock size={10} aria-hidden /> : <LockOpen size={10} aria-hidden />}
@@ -38,7 +39,7 @@ export function ContinentalManagersStatus({
   const sorted = sortManagersForDisplay(humanManagers, ownClub?.id);
 
   return (
-    <Panel className="bg-zinc-950/70">
+    <Panel>
       <PanelHeader>
         <div>
           <PanelTitle>Manager-Status</PanelTitle>
@@ -52,12 +53,13 @@ export function ContinentalManagersStatus({
           const status = getManagerRoundStatus(participant, continental);
           const isOwn = participant.club_id === ownClub?.id;
           const fixture = status.currentFixture;
+          const shootout = getShootoutResult(fixture?.result);
 
           return (
             <div
               className={cn(
                 "rounded-md border p-3",
-                isOwn ? "border-[var(--club-border)] bg-zinc-900/80" : "border-zinc-800 bg-zinc-900/40",
+                isOwn ? "border-[var(--club-border)] bg-black/20" : "border-[var(--sc-line)] bg-black/20",
               )}
               key={participant.id}
             >
@@ -89,9 +91,10 @@ export function ContinentalManagersStatus({
                     {fixture.status === "completed" ? (
                       <span className="font-semibold text-zinc-50">
                         {fixture.home_score ?? 0} : {fixture.away_score ?? 0}
+                        {shootout ? ` (${shootout.home_goals}:${shootout.away_goals} i. E.)` : ""}
                       </span>
                     ) : (
-                      <span className="text-zinc-500">offen</span>
+                      <span className="text-zinc-500">{fixture.match_state === "in_progress" ? "Elfmeterschießen" : "offen"}</span>
                     )}
                   </div>
                   <div className="flex flex-wrap gap-2">

@@ -26,6 +26,7 @@ import {
   initializeContinentalCup,
   lockContinentalLineup,
   resolveContinentalFixtureByUser,
+  submitContinentalShootout,
 } from "../src/lib/lobby/continental-server";
 import {
   autoSimulateCpuOnlyFixtures,
@@ -57,6 +58,7 @@ import {
   type Rules2Result,
 } from "../src/lib/lobby/rules2-server";
 import { parseRuleset } from "../src/lib/lobby/ruleset";
+import { randomShootoutPicks } from "../src/lib/lobby/shootout";
 import { TEAM_TALKS } from "../src/lib/lobby/superclub2";
 
 // ---------------------------------------------------------------- options
@@ -603,6 +605,12 @@ async function playContinental(gameId: string, hostId: string, managers: Manager
       for (const clubId of clubIds) await attempt("lockContinentalLineup", () => lockContinentalLineup(db, { gameId, userId: userByClub.get(clubId)!, fixtureId: fixture.id }));
       const userId = clubIds.length === 2 ? hostId : userByClub.get(clubIds[0])!;
       await attempt("resolveContinentalFixture", () => resolveContinentalFixtureByUser(db, { gameId, userId, fixtureId: fixture.id }));
+      // Only does something after a draw.
+      for (const clubId of clubIds) {
+        await attempt("submitContinentalShootout", () =>
+          submitContinentalShootout(db, { gameId, userId: userByClub.get(clubId)!, fixtureId: fixture.id, picks: randomShootoutPicks() }),
+        );
+      }
     }
     await attempt("advanceContinentalRound", () => advanceContinentalRound(db, { gameId, userId: hostId }));
   }

@@ -15,6 +15,7 @@ import type {
   LobbyClub,
 } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
+import { getShootoutResult } from "@/lib/lobby/shootout";
 import { buildSymmetricBracket, fixtureInvolvesClub, type BracketSlot } from "./continental-bracket-utils";
 
 const COLUMN_SPACING: Record<number, string> = {
@@ -39,7 +40,7 @@ function BracketMatchCard({
 
   if (!fixture) {
     return (
-      <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-950/40 p-3 opacity-50">
+      <div className="rounded-md border border-dashed border-[var(--sc-line)] bg-black/20 p-3 opacity-50">
         <p className="text-center text-[10px] uppercase tracking-wide text-zinc-600">—</p>
       </div>
     );
@@ -48,6 +49,7 @@ function BracketMatchCard({
   const home = fixture.home_participant;
   const away = fixture.away_participant;
   const homeWon = isCompleted && fixture.winner_participant_id === home.id;
+  const shootout = getShootoutResult(fixture.result);
   const awayWon = isCompleted && fixture.winner_participant_id === away.id;
 
   return (
@@ -56,8 +58,8 @@ function BracketMatchCard({
         "rounded-md border transition-colors",
         compact ? "p-2.5" : "p-3",
         isOwn
-          ? "border-[var(--club-border)] bg-zinc-900/80 shadow-[0_0_16px_rgba(16,185,129,0.12)]"
-          : "border-zinc-800 bg-zinc-900/50",
+          ? "border-[var(--club-border)] bg-black/20 shadow-[0_0_16px_rgba(16,185,129,0.12)]"
+          : "border-[var(--sc-line)] bg-black/20",
         isOwn && isCompleted && (homeWon || awayWon) && "border-t-2 border-t-emerald-500",
       )}
     >
@@ -67,6 +69,7 @@ function BracketMatchCard({
           isOwn={home.club_id === ownClubId}
           isWinner={homeWon}
           name={home.display_name}
+          penalties={shootout?.home_goals}
           participant={home}
           score={isCompleted ? fixture.home_score : null}
         />
@@ -75,6 +78,7 @@ function BracketMatchCard({
           isOwn={away.club_id === ownClubId}
           isWinner={awayWon}
           name={away.display_name}
+          penalties={shootout?.away_goals}
           participant={away}
           score={isCompleted ? fixture.away_score : null}
         />
@@ -86,6 +90,7 @@ function BracketMatchCard({
 function BracketTeamRow({
   name,
   participant,
+  penalties,
   score,
   isOwn,
   isWinner,
@@ -93,6 +98,8 @@ function BracketTeamRow({
 }: {
   name: string;
   participant: ContinentalParticipantSnapshot;
+  /** Goals in the shootout, if there was one. */
+  penalties?: number;
   score: number | null | undefined;
   isOwn: boolean;
   isWinner: boolean;
@@ -121,7 +128,10 @@ function BracketTeamRow({
           </span>
         ) : null}
       </span>
-      <span className="shrink-0 font-bold">{score != null ? score : ""}</span>
+      <span className="shrink-0 font-bold">
+        {score != null ? score : ""}
+        {penalties != null ? <span className="ml-1 font-normal" title="Elfmeterschießen">({penalties})</span> : null}
+      </span>
     </div>
   );
 }
@@ -179,8 +189,8 @@ function BracketFinalCenter({
         </span>
         <div
           className={cn(
-            "relative mx-auto flex h-28 w-28 items-center justify-center rounded-full border bg-gradient-to-t from-zinc-900 to-zinc-800 p-1",
-            isCompleted ? "border-amber-500/50 shadow-[0_0_24px_rgba(251,191,36,0.15)]" : "border-zinc-700",
+            "relative mx-auto flex h-28 w-28 items-center justify-center rounded-full border bg-black/30 p-1",
+            isCompleted ? "border-amber-500/50 shadow-[0_0_24px_rgba(251,191,36,0.15)]" : "border-[var(--sc-line)]",
           )}
         >
           <Trophy className={cn("h-12 w-12", isCompleted ? "text-amber-300" : "text-zinc-500")} aria-hidden />
@@ -192,7 +202,7 @@ function BracketFinalCenter({
           <BracketMatchCard ownClubId={ownClubId} slot={slot} />
         </div>
       ) : (
-        <div className="w-full max-w-[200px] rounded-md border border-dashed border-zinc-800 bg-zinc-950/40 p-4 text-center">
+        <div className="w-full max-w-[200px] rounded-md border border-dashed border-[var(--sc-line)] bg-black/20 p-4 text-center">
           <p className="text-xs text-zinc-500">{getContinentalRoundLabel(2)}</p>
           <p className="mt-1 text-[10px] uppercase text-zinc-600">Noch offen</p>
         </div>
@@ -268,13 +278,14 @@ function MobileFixtureCard({
   const home = fixture.home_participant;
   const away = fixture.away_participant;
   const homeWon = isCompleted && fixture.winner_participant_id === home.id;
+  const shootout = getShootoutResult(fixture.result);
   const awayWon = isCompleted && fixture.winner_participant_id === away.id;
 
   return (
     <div
       className={cn(
         "rounded-md border p-3",
-        isOwn ? "border-[var(--club-border)] bg-zinc-900/80" : "border-zinc-800 bg-zinc-900/40",
+        isOwn ? "border-[var(--club-border)] bg-black/20" : "border-[var(--sc-line)] bg-black/20",
       )}
     >
       <div className="space-y-1.5">
@@ -283,6 +294,7 @@ function MobileFixtureCard({
           isOwn={home.club_id === ownClubId}
           isWinner={homeWon}
           name={home.display_name}
+          penalties={shootout?.home_goals}
           participant={home}
           score={isCompleted ? fixture.home_score : null}
         />
@@ -291,6 +303,7 @@ function MobileFixtureCard({
           isOwn={away.club_id === ownClubId}
           isWinner={awayWon}
           name={away.display_name}
+          penalties={shootout?.away_goals}
           participant={away}
           score={isCompleted ? fixture.away_score : null}
         />
@@ -347,8 +360,8 @@ function DesktopSymmetricBracket({
     <div className="relative hidden lg:block">
       {wide ? (
         <>
-          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-zinc-950 to-transparent" />
-          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-zinc-950 to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-8 bg-gradient-to-r from-[var(--sc-surface)] to-transparent" />
+          <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-8 bg-gradient-to-l from-[var(--sc-surface)] to-transparent" />
         </>
       ) : null}
       {wide ? (
@@ -383,7 +396,7 @@ export function ContinentalBracket({
   const ownClubId = ownClub?.id;
 
   return (
-    <Panel className="bg-zinc-950/70" id="bracket">
+    <Panel id="bracket">
       <PanelHeader>
         <div>
           <PanelTitle>Turnierbaum</PanelTitle>

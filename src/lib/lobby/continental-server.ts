@@ -48,6 +48,15 @@ import { areArchetypesEnabled, normalizeApplicablePlayerArchetype } from "@/lib/
 import { buildLineupSnapshotFromPlayers, type LineupSnapshotClubPlayerRow } from "@/lib/lobby/lineup-snapshot";
 import { getClubPlayerDisplayNameFromRow } from "@/lib/lobby/player-names";
 import { getMatchPointsMode, resolveFixture, type FixtureSideInput } from "@/lib/lobby/season";
+import {
+  buildCpuShootoutTeam,
+  buildHumanShootoutTeam,
+  getStoredShootout,
+  playShootout,
+  randomShootoutPicks,
+  type ShootoutPicks,
+  type StoredShootout,
+} from "@/lib/lobby/shootout";
 import type { LobbyGame, SeasonStandingSnapshot } from "@/lib/lobby/types";
 import { touchGameSave } from "./game-context";
 import { loadClubStaffEffects } from "./staff-effects";
@@ -90,6 +99,9 @@ export type ContinentalFixtureRow = {
   away_locked_mid: number | null;
   away_locked_att: number | null;
   status: "scheduled" | "completed";
+  /** "in_progress": drawn, the shootout waits for the managers' corners. */
+  match_state: string;
+  partial_result: Record<string, unknown> | null;
   winner_participant_id: string | null;
 };
 
@@ -403,6 +415,8 @@ const FIXTURE_COLUMNS = {
   away_locked_mid: continentalFixtures.away_locked_mid,
   away_locked_att: continentalFixtures.away_locked_att,
   status: continentalFixtures.status,
+  match_state: continentalFixtures.match_state,
+  partial_result: continentalFixtures.partial_result,
   winner_participant_id: continentalFixtures.winner_participant_id,
 };
 
@@ -611,7 +625,11 @@ async function finalizeContinentalTournament(
   await touchGameSave(db, tournament.game_id, userId);
 }
 
-/** Plays one cup match; does nothing if it was already played. */
+/**
+ * Plays one cup match; does nothing if it was already played. After a draw the
+ * shootout follows: at once between CPU teams, otherwise when the managers have
+ * chosen their corners.
+ */
 async function resolveContinentalFixtureServer(
   db: Queryable,
   fixture: ContinentalFixtureRow,
@@ -643,29 +661,83 @@ async function resolveContinentalFixtureServer(
     home: homeSide,
     matchPointsMode: getMatchPointsMode(game.settings),
   });
-  const winnerParticipantId =
-    resolution.home_match_points > resolution.away_match_points
-      ? home.id
-      : resolution.away_match_points > resolution.home_match_points
-        ? away.id
-        : homeSide.participantId;
-  const loser = winnerParticipantId === home.id ? away : home;
-
   const [homePlayers, awayPlayers] = await Promise.all([
     loadLineupSnapshotPlayers(db, home.club_id),
     loadLineupSnapshotPlayers(db, away.club_id),
   ]);
   const lineupSnapshot = { away: buildLineupSnapshotFromPlayers(awayPlayers), home: buildLineupSnapshotFromPlayers(homePlayers) };
 
+  const scores = {
+    away_score: resolution.away_match_points,
+    away_third_points: resolution.away_third_points,
+    home_score: resolution.home_match_points,
+    home_third_points: resolution.home_third_points,
+  };
+  const result: Record<string, unknown> = { ...resolution, lineup_snapshot: lineupSnapshot };
+  if (scores.home_score !== scores.away_score) {
+    const winner = scores.home_score > scores.away_score ? home : away;
+    await completeContinentalFixture(db, { fixture, participants, result, scores, userId, winnerParticipantId: winner.id });
+    return;
+  }
+
+  const toShootoutTeam = (side: FixtureSideInput, kind: "human" | "cpu") =>
+    kind === "cpu" ? buildCpuShootoutTeam(side.powers) : buildHumanShootoutTeam(side.zone_players ?? []);
+  const shootout: StoredShootout = {
+    home: toShootoutTeam(homeSide, home.kind),
+    away: toShootoutTeam(awaySide, away.kind),
+    picks: {
+      home: home.kind === "cpu" ? randomShootoutPicks() : null,
+      away: away.kind === "cpu" ? randomShootoutPicks() : null,
+    },
+  };
+  if (await finishShootoutIfReady(db, { fixture, participants, result, scores, shootout, userId })) return;
+
+  await db
+    .update(continentalFixtures)
+    .set({ ...scores, match_state: "in_progress", partial_result: { ...result, shootout } })
+    .where(and(eq(continentalFixtures.id, fixture.id), ne(continentalFixtures.status, "completed")));
+  const tournament = await loadTournament(db, fixture.tournament_id);
+  if (tournament) await touchGameSave(db, tournament.game_id, userId);
+}
+
+type FixtureScores = { away_score: number; away_third_points: number; home_score: number; home_third_points: number };
+type FixtureCompletion = {
+  fixture: ContinentalFixtureRow;
+  participants: Map<string, ContinentalParticipantRow>;
+  result: Record<string, unknown>;
+  scores: FixtureScores;
+  userId: string;
+};
+
+/** Plays the shootout once both sides have chosen their corners. */
+async function finishShootoutIfReady(db: Queryable, input: FixtureCompletion & { shootout: StoredShootout }): Promise<boolean> {
+  const { shootout, ...match } = input;
+  const { home, away } = shootout.picks;
+  if (!home || !away) return false;
+  const played = playShootout({ home: shootout.home, away: shootout.away }, { home, away });
+  await completeContinentalFixture(db, {
+    ...match,
+    result: { ...match.result, shootout: played },
+    winnerParticipantId: played.winner === "home" ? match.fixture.home_participant_id : match.fixture.away_participant_id,
+  });
+  return true;
+}
+
+/** Stores the result, knocks out the loser and pays the prizes, exactly once. */
+async function completeContinentalFixture(db: Queryable, input: FixtureCompletion & { winnerParticipantId: string }) {
+  const { fixture, participants, result, scores, userId, winnerParticipantId } = input;
+  const loser = participants.get(winnerParticipantId === fixture.home_participant_id ? fixture.away_participant_id : fixture.home_participant_id);
+  if (!loser) {
+    throw new Error("Continental fixture participants missing.");
+  }
+
   const claimed = await db
     .update(continentalFixtures)
     .set({
-      away_score: resolution.away_match_points,
-      away_third_points: resolution.away_third_points,
+      ...scores,
       completed_at: new Date().toISOString(),
-      home_score: resolution.home_match_points,
-      home_third_points: resolution.home_third_points,
-      result: { ...resolution, lineup_snapshot: lineupSnapshot },
+      partial_result: null,
+      result,
       status: "completed",
       match_state: "completed",
       winner_participant_id: winnerParticipantId,
@@ -741,6 +813,11 @@ export async function initializeContinentalCup(db: Database, params: { gameId: s
   });
 }
 
+function getClubSide(fixture: ContinentalFixtureRow, participants: Map<string, ContinentalParticipantRow>, clubId: string) {
+  if (participants.get(fixture.home_participant_id)?.club_id === clubId) return "home" as const;
+  return participants.get(fixture.away_participant_id)?.club_id === clubId ? ("away" as const) : null;
+}
+
 /** Freezes the strength of the player's own lineup for their cup match. */
 export async function lockContinentalLineup(db: Database, params: { gameId: string; userId: string; fixtureId: string }): Promise<boolean> {
   const { gameId, userId, fixtureId } = params;
@@ -748,17 +825,11 @@ export async function lockContinentalLineup(db: Database, params: { gameId: stri
     const game = await loadCupGame(tx, gameId);
     const clubId = await ownClubId(tx, gameId, userId);
     const fixture = await loadFixture(tx, fixtureId);
-    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed") return false;
+    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed" || fixture.match_state === "in_progress") return false;
     const tournament = await loadTournament(tx, fixture.tournament_id);
     if (tournament?.game_id !== gameId) return false;
 
-    const participants = await getContinentalParticipants(tx, fixture.tournament_id);
-    const side =
-      participants.get(fixture.home_participant_id)?.club_id === clubId
-        ? "home"
-        : participants.get(fixture.away_participant_id)?.club_id === clubId
-          ? "away"
-          : null;
+    const side = getClubSide(fixture, await getContinentalParticipants(tx, fixture.tournament_id), clubId);
     if (!side) return false;
 
     const { powers } = await buildHumanSide(tx, clubId);
@@ -770,6 +841,47 @@ export async function lockContinentalLineup(db: Database, params: { gameId: stri
           : { away_lineup_locked: true, away_locked_def: powers.DEF, away_locked_mid: powers.MID, away_locked_att: powers.ATT },
       )
       .where(eq(continentalFixtures.id, fixtureId));
+    await touchGameSave(tx, gameId, userId);
+    return true;
+  });
+}
+
+/**
+ * Stores a manager's corners for the shootout; they are final and stay secret.
+ * The second manager's corners (or the only one's against the CPU) decide the match.
+ */
+export async function submitContinentalShootout(
+  db: Database,
+  params: { gameId: string; userId: string; fixtureId: string; picks: ShootoutPicks },
+): Promise<boolean> {
+  const { gameId, userId, fixtureId, picks } = params;
+  return withGameTx(db, gameId, async (tx) => {
+    const game = await loadCupGame(tx, gameId);
+    const clubId = await ownClubId(tx, gameId, userId);
+    const fixture = await loadFixture(tx, fixtureId);
+    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed" || fixture.match_state !== "in_progress") return false;
+    const tournament = await loadTournament(tx, fixture.tournament_id);
+    const stored = getStoredShootout(fixture.partial_result);
+    if (tournament?.game_id !== gameId || !stored) return false;
+
+    const participants = await getContinentalParticipants(tx, fixture.tournament_id);
+    const side = getClubSide(fixture, participants, clubId);
+    if (!side || stored.picks[side]) return false;
+
+    const shootout: StoredShootout = { ...stored, picks: { ...stored.picks, [side]: picks } };
+    const result = { ...fixture.partial_result };
+    delete result.shootout;
+    const scores: FixtureScores = {
+      away_score: Number(result.away_match_points),
+      away_third_points: Number(result.away_third_points),
+      home_score: Number(result.home_match_points),
+      home_third_points: Number(result.home_third_points),
+    };
+    if (await finishShootoutIfReady(tx, { fixture, participants, result, scores, shootout, userId })) {
+      await autoSimulateContinentalCpuFixtures(tx, fixture.tournament_id, game, userId);
+      return true;
+    }
+    await tx.update(continentalFixtures).set({ partial_result: { ...result, shootout } }).where(eq(continentalFixtures.id, fixtureId));
     await touchGameSave(tx, gameId, userId);
     return true;
   });
@@ -788,7 +900,7 @@ export async function resolveContinentalFixtureByUser(
     const game = await loadCupGame(tx, gameId);
     const clubId = await ownClubId(tx, gameId, userId);
     const fixture = await loadFixture(tx, fixtureId);
-    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed") return false;
+    if (!game || game.phase !== "champions_league" || !clubId || !fixture || fixture.status === "completed" || fixture.match_state === "in_progress") return false;
     const tournament = await loadTournament(tx, fixture.tournament_id);
     if (tournament?.game_id !== gameId) return false;
 

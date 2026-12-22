@@ -1,5 +1,6 @@
 import { auth } from "@/lib/auth/server";
 import { getContinentalLineupStars, type ContinentalCpuTier } from "@/lib/lobby/continental-cup";
+import { toPublicPartialResult } from "@/lib/lobby/shootout";
 import { normalizeRoomCode } from "./rules";
 import { DRAFT_PLAYER_COLUMNS } from "./draft";
 import { loadChatMessages } from "./chat-server";
@@ -600,6 +601,8 @@ function mapContinentalFixtureSnapshot(
 ): ContinentalFixtureSnapshot {
   return {
     ...fixture,
+    // The corners chosen for a shootout stay secret until it is played.
+    partial_result: toPublicPartialResult(fixture.partial_result),
     home_participant: {
       ...fixture.home_participant,
       cpu_strength_tier: fixture.home_participant.cpu_strength_tier ?? null,

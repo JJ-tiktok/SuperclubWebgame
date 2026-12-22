@@ -201,7 +201,7 @@ export async function trainPlayer(
     if (sponsoring) {
       await onSponsorTrainingUsed(tx, owned.club_id, seasonNumber);
       if (starsGained > 0) {
-        await onSponsorPlayerGrowth(tx, owned.club_id, seasonNumber, starsGained);
+        await onSponsorPlayerGrowth(tx, owned.club_id);
       }
     }
 

@@ -76,6 +76,7 @@ import {
   type SponsorContractRow,
 } from "@/lib/lobby/sponsoring";
 import { SPONSOR_PRESTIGE_LABELS } from "@/lib/lobby/sponsor-deals";
+import { withPlayerGrowthProgress } from "@/lib/lobby/sponsoring-server";
 import {
   getClubOverviewLoadProfileForView as getClubOverviewLoadProfile,
   shouldLoadClubOverviewForView as shouldLoadClubOverviewSnapshot,
@@ -1798,10 +1799,12 @@ async function getClubOverviewSnapshot(
     isOffseasonCardChoicePayload(row.choice_payload),
   );
 
-  const sponsorContracts = (sponsorContractRows as unknown as SponsorContractRow[]).map((row) => ({
-    ...row,
-    progress: normalizeSponsorProgress(row.progress),
-  }));
+  const sponsorContracts = await Promise.all(
+    (sponsorContractRows as unknown as SponsorContractRow[]).map((row) => {
+      const contract = { ...row, progress: normalizeSponsorProgress(row.progress) };
+      return contract.status === "active" ? withPlayerGrowthProgress(db, contract) : contract;
+    }),
+  );
   const sponsorOverview = !isSponsoringEnabled(game.settings)
     ? { ...EMPTY_SPONSOR_OVERVIEW, sponsor_prestige_tier: effectiveStatus, sponsor_prestige_label: SPONSOR_PRESTIGE_LABELS[effectiveStatus] }
     : buildClubSponsorOverview(sponsorContracts, game.phase, effectiveStatus);

@@ -7,7 +7,7 @@ import { upgradeInvestment } from "../../src/lib/lobby/investments-server";
 import { createLobbyGame } from "../../src/lib/lobby/lobby-server";
 import { DEFAULT_LOBBY_SETTINGS } from "../../src/lib/lobby/rules";
 import { buyScoutedPlayer, drawScoutingPlayer, passScoutedPlayer } from "../../src/lib/lobby/scouting-server";
-import { signSponsorDeal } from "../../src/lib/lobby/sponsoring-server";
+import { processSponsorContractsAtSeasonEnd, signSponsorDeal } from "../../src/lib/lobby/sponsoring-server";
 import {
   healInjuredPlayerByMedicalCenter,
   healInjuredPlayerByStaff,
@@ -134,6 +134,39 @@ describe("offseason", () => {
     assert.ok(results.some((r) => !r.ok && r.error === "Bereits ein aktiver Sponsorenvertrag"));
     const contracts = await db.select().from(schema.clubSponsorContracts).where(eq(schema.clubSponsorContracts.club_id, ctx.club.id));
     assert.equal(contracts.length, 1);
+  });
+
+  it("Nadidos Performance Programm: ein Spieler mit +2 pro Jahr genügt, schwächeres Training schadet nicht", async () => {
+    const { game, club, ownedIds } = await offseasonGame();
+    await db.update(schema.clubs).set({ training_level: 4, status: "established" }).where(eq(schema.clubs.id, club.id));
+    await db.update(schema.clubPlayers).set({ current_stars: 1, skill_max_bonus: 5 }).where(eq(schema.clubPlayers.club_id, club.id));
+    const train = async (index: number, die: number, gained: number) => {
+      const result = await trainPlayer(db, { gameId: game.id, userId: user.userId, clubPlayerId: ownedIds[index], rollDie: () => die });
+      assert.equal(result.ok && result.afterStars, 1 + gained);
+    };
+    const contract = async () => {
+      const [row] = await db.select().from(schema.clubSponsorContracts).where(eq(schema.clubSponsorContracts.club_id, club.id));
+      return { status: row.status, years: (row.progress as { player_growth_streak?: number }).player_growth_streak };
+    };
+
+    await train(0, 3, 2); // before signing, same summer
+    assert.equal((await signSponsorDeal(db, { gameId: game.id, userId: user.userId, dealId: "nadidos_performance_programm" })).ok, true);
+    await train(1, 2, 1);
+    assert.deepEqual(await contract(), { status: "active", years: 1 });
+    await train(2, 3, 2);
+    assert.deepEqual(await contract(), { status: "active", years: 1 }, "zwei Spieler sind trotzdem ein Jahr");
+
+    // A contract damaged by the old counting repairs itself.
+    await db.update(schema.clubSponsorContracts).set({ progress: { player_growth_streak: 0 } }).where(eq(schema.clubSponsorContracts.club_id, club.id));
+    await processSponsorContractsAtSeasonEnd(db, game.id, 1);
+    assert.deepEqual(await contract(), { status: "active", years: 1 });
+
+    await db.update(schema.games).set({ settings: { ...game.settings, seasonNumber: 2 } }).where(eq(schema.games.id, game.id));
+    await train(3, 3, 2);
+    await train(4, 2, 1);
+    assert.deepEqual(await contract(), { status: "active", years: 2 });
+    await processSponsorContractsAtSeasonEnd(db, game.id, 2);
+    assert.deepEqual(await contract(), { status: "awaiting_reward_pick", years: 2 });
   });
 
   it("öffnet ein Staff-Angebot einmal und stellt die gewählte Karte einmal ein", async () => {

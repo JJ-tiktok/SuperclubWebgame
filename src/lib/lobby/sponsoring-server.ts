@@ -11,6 +11,7 @@ import {
   players,
   seasonParticipants,
   seasonStandings,
+  transactions,
 } from "@/db/schema";
 import { resolveEffectiveClubStatus } from "@/lib/lobby/club-status";
 import type { LobbyGame } from "@/lib/lobby/types";
@@ -23,6 +24,7 @@ import {
   applySeasonEndToProgress,
   buildSponsorContractSnapshot,
   canSignSponsorDeal,
+  countPlayerGrowthYears,
   createInitialProgress,
   getActiveSponsorContract,
   isObjectiveFailed,
@@ -32,6 +34,7 @@ import {
   rewardNeedsPlayerPick,
   type SponsorContractRow,
   type SponsorProgress,
+  type TrainingGrowthEvent,
 } from "@/lib/lobby/sponsoring";
 
 
@@ -259,7 +262,7 @@ export async function processSponsorContractsAtSeasonEnd(
 
   for (const contract of contracts) {
     if (contract.status !== "active") continue;
-    const snapshot = buildSponsorContractSnapshot(contract);
+    const snapshot = buildSponsorContractSnapshot(await withPlayerGrowthProgress(db, contract));
     const standing = standings.find((s) => s.club_id === contract.club_id);
     const club = await loadClubFields(db, contract.club_id);
 
@@ -313,25 +316,31 @@ export async function processSponsorContractsAtSeasonEnd(
   }
 }
 
-export async function onSponsorPlayerGrowth(
-  db: Queryable,
-  clubId: string,
-  seasonNumber: number,
-  starsGained: number,
-) {
-  const contracts = await loadClubSponsorContracts(db, clubId);
-  const active = getActiveSponsorContract(contracts);
-  if (!active || active.status !== "active") return;
-  const snapshot = buildSponsorContractSnapshot(active);
-  if (snapshot.deal.objective_type !== "consecutive_player_growth") return;
-  const minStars = Number(snapshot.deal.objective_config.min_stars ?? 2);
-  const progress = { ...snapshot.progress };
-  if (starsGained >= minStars) {
-    progress.player_growth_streak = (progress.player_growth_streak ?? 0) + 1;
-  } else {
-    progress.player_growth_streak = 0;
-  }
-  await updateContractProgress(db, active.id, progress);
+/**
+ * Player growth counts per year, not per training: one player with enough new
+ * stars is enough, weaker trainings of the same summer do no harm. The training
+ * log is the source, so trainings before signing in the same summer count too.
+ */
+export async function withPlayerGrowthProgress(db: Queryable, contract: SponsorContractRow): Promise<SponsorContractRow> {
+  const deal = getSponsorDealById(contract.deal_id);
+  if (deal?.objective_type !== "consecutive_player_growth") return contract;
+  const rows = await db
+    .select({ metadata: transactions.metadata })
+    .from(transactions)
+    .where(and(eq(transactions.club_id, contract.club_id), eq(transactions.reason, "training")));
+  const years = countPlayerGrowthYears(
+    rows.map((row) => row.metadata as TrainingGrowthEvent),
+    { fromSeason: contract.signed_season, toSeason: contract.ends_season, minStars: Number(deal.objective_config.min_stars ?? 2) },
+  );
+  return { ...contract, progress: { ...contract.progress, player_growth_streak: years } };
+}
+
+/** Call after the training was logged. */
+export async function onSponsorPlayerGrowth(db: Queryable, clubId: string) {
+  const active = getActiveSponsorContract(await loadClubSponsorContracts(db, clubId));
+  if (active?.status !== "active") return;
+  const updated = await withPlayerGrowthProgress(db, active);
+  if (updated !== active) await updateContractProgress(db, active.id, updated.progress);
 }
 
 export async function applySponsorReward(

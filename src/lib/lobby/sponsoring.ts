@@ -205,6 +205,23 @@ export function createInitialProgress(): SponsorProgress {
   };
 }
 
+/** What the training log says about one attempt. */
+export type TrainingGrowthEvent = { season_number?: number; before_stars?: number; after_stars?: number } | null;
+
+/** Number of contract years in which one training brought a player at least `minStars`. */
+export function countPlayerGrowthYears(
+  events: TrainingGrowthEvent[],
+  params: { fromSeason: number; toSeason: number; minStars: number },
+): number {
+  const years = new Set<number>();
+  for (const event of events) {
+    const season = Number(event?.season_number);
+    const gained = Number(event?.after_stars) - Number(event?.before_stars);
+    if (season >= params.fromSeason && season <= params.toSeason && gained >= params.minStars) years.add(season);
+  }
+  return years.size;
+}
+
 export function describeSponsorProgress(contract: SponsorContractSnapshot): string {
   const p = contract.progress;
   const cfg = contract.deal.objective_config;

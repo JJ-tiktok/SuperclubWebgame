@@ -143,8 +143,14 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                     const isOwn = Boolean(ownClub && standing.participant.club_id === ownClub.id);
                     return (
                       <tr className={cn("text-zinc-300", isOwn && "bg-white/5")} key={standing.participant_id}>
-                        <th className={cn("sticky left-0 z-10 max-w-[11rem] py-3 pr-2 text-left font-semibold text-zinc-50", isOwn ? "bg-[#1d302a]" : "bg-[var(--sc-surface)]")} scope="row">
+                        <th className={cn("sticky left-0 z-10 max-w-[13rem] py-2.5 pr-2 text-left font-semibold text-zinc-50", isOwn ? "bg-[#1d302a]" : "bg-[var(--sc-surface)]")} scope="row">
                           <span className="mr-2 inline-block w-5 text-zinc-400">{standing.rank}</span>
+                          <ClubBadge
+                            className="mr-2 inline-flex h-7 w-7 align-middle"
+                            clubColor={standing.participant.club_id ? clubColorById.get(standing.participant.club_id) : null}
+                            clubName={standing.participant.display_name}
+                            size="sm"
+                          />
                           {standing.participant.display_name}
                           {isOwn ? <span className="ml-2 rounded bg-[var(--sc-lime)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-lime-ink)]">Du</span> : null}
                         </th>
@@ -205,6 +211,7 @@ export function TableView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
                       <tr className={cn("text-zinc-300", isOwn && "bg-white/5")} key={standing.club_id}>
                         <th className={cn("sticky left-0 z-10 py-3 pr-2 text-left font-semibold text-zinc-50", isOwn ? "bg-[#1d302a]" : "bg-[var(--sc-surface)]")} scope="row">
                           <span className="mr-2 inline-block w-5 text-zinc-400">{standing.rank}</span>
+                          <ClubBadge className="mr-2 inline-flex h-7 w-7 align-middle" clubColor={clubColorById.get(standing.club_id)} clubName={standing.club_name} size="sm" />
                           {standing.club_name}
                           {isOwn ? <span className="ml-2 rounded bg-[var(--sc-lime)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--sc-lime-ink)]">Du</span> : null}
                         </th>

@@ -1,13 +1,44 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { Building2, Dumbbell, Flame, Handshake, Landmark, Megaphone, Sprout, Trophy, type LucideIcon } from "lucide-react";
 import { selectPhilosophyAction } from "@/app/lobby/actions";
+import { ClubBadge } from "@/components/game/club-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import { PHILOSOPHIES, getPhilosophyById } from "@/lib/lobby/prestige";
 import type { ActionResult, LobbyClub } from "@/lib/lobby/types";
 import { cn } from "@/lib/utils";
+
+const ICONS: Record<string, LucideIcon> = {
+  talentschmiede: Sprout,
+  transfergenie: Handshake,
+  serienmeister: Trophy,
+  sponsoren_liebling: Megaphone,
+  trainings_weltmeister: Dumbbell,
+  underdog: Flame,
+  traditionsverein: Landmark,
+  vereinsbauer: Building2,
+};
+
+function PhilosophyIcon({ id }: { id: string }) {
+  const Icon = ICONS[id] ?? Trophy;
+  return (
+    <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--sc-surface-2)] text-[var(--sc-lime)]">
+      <Icon className="h-5 w-5" />
+    </span>
+  );
+}
+
+function PrestigeReward({ points }: { points: number }) {
+  return (
+    <span className="shrink-0 text-right">
+      <span className="block text-lg font-bold leading-tight tabular-nums text-[var(--sc-lime)]">+{points}</span>
+      <span className="block text-xs text-[var(--sc-muted)]">Prestige</span>
+    </span>
+  );
+}
 
 export function PhilosophySelectionPanel({
   clubs,
@@ -35,12 +66,12 @@ export function PhilosophySelectionPanel({
   }
 
   return (
-    <Panel>
+    <Panel id="philosophie">
       <PanelHeader>
         <div>
           <PanelTitle>Vereinsphilosophie</PanelTitle>
           <PanelDescription>
-            Wähle dein einmaliges Langzeitziel vor dem Draft. Alle Manager sehen die Strategien der anderen.
+            Dein Langzeitziel für die ganze Runde. Alle sehen, was die anderen gewählt haben.
           </PanelDescription>
         </div>
         <Badge tone={philosophyChosen === clubs.length ? "green" : "neutral"}>
@@ -49,10 +80,13 @@ export function PhilosophySelectionPanel({
       </PanelHeader>
 
       {ownPhilosophy ? (
-        <div className="mb-4 rounded-lg border border-emerald-900/60 bg-emerald-950/30 p-4">
-          <p className="text-sm font-medium text-emerald-200">Deine Philosophie: {ownPhilosophy.label}</p>
-          <p className="mt-1 text-sm text-zinc-400">{ownPhilosophy.goal}</p>
-          <p className="mt-2 text-xs text-emerald-400">Bonus: +{ownPhilosophy.reward} Prestige bei Erfüllung</p>
+        <div className="flex items-center gap-4 rounded-xl border border-[var(--sc-lime)]/60 bg-[var(--sc-lime)]/10 p-4">
+          <PhilosophyIcon id={ownPhilosophy.id} />
+          <div className="min-w-0 flex-1">
+            <p className="font-bold">{ownPhilosophy.label}</p>
+            <p className="text-sm text-[var(--sc-muted)]">{ownPhilosophy.goal}</p>
+          </div>
+          <PrestigeReward points={ownPhilosophy.reward} />
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
@@ -62,20 +96,22 @@ export function PhilosophySelectionPanel({
               <div
                 key={philosophy.id}
                 className={cn(
-                  "rounded-lg border p-4 transition",
+                  "flex flex-col rounded-xl border p-4 transition",
                   isConfirming
-                    ? "border-amber-700/60 bg-amber-950/20"
-                    : "border-zinc-800 bg-zinc-900/60 hover:border-[var(--club-color)] hover:bg-zinc-900",
+                    ? "border-[var(--sc-amber)] bg-[var(--sc-amber)]/10"
+                    : "border-[var(--sc-line)] bg-black/20 hover:border-[var(--sc-line-strong)]",
                   isPending && "pointer-events-none opacity-60",
                   confirmPhilosophyId && !isConfirming && "opacity-50",
                 )}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-medium text-zinc-100">{philosophy.label}</p>
-                  <Badge tone="blue">+{philosophy.reward}</Badge>
+                <div className="flex flex-1 items-start gap-3">
+                  <PhilosophyIcon id={philosophy.id} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-bold">{philosophy.label}</p>
+                    <p className="mt-0.5 text-sm text-[var(--sc-muted)]">{philosophy.goal}</p>
+                  </div>
+                  <PrestigeReward points={philosophy.reward} />
                 </div>
-                <p className="mt-2 text-sm text-zinc-400">{philosophy.description}</p>
-                <p className="mt-2 text-xs text-zinc-500">{philosophy.goal}</p>
 
                 {!isConfirming ? (
                   <Button
@@ -89,7 +125,7 @@ export function PhilosophySelectionPanel({
                   </Button>
                 ) : (
                   <div className="mt-3 space-y-2">
-                    <p className="text-xs text-amber-200">
+                    <p className="text-sm">
                       <span className="font-medium">{philosophy.label}</span> wirklich wählen? Die Entscheidung ist
                       endgültig und kann nicht geändert werden.
                     </p>
@@ -116,17 +152,18 @@ export function PhilosophySelectionPanel({
       )}
 
       <div className="mt-5 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">Strategien im Raum</p>
+        <p className="text-sm font-semibold">Das haben die Manager gewählt</p>
         {clubs.map((club) => {
           const philosophy = club.philosophy_id ? getPhilosophyById(club.philosophy_id) : null;
           return (
             <div
               key={club.id}
-              className="flex items-center justify-between rounded-lg border border-zinc-800/80 bg-zinc-900/40 px-3 py-2"
+              className="flex items-center gap-3 rounded-xl border border-[var(--sc-line)] bg-black/20 px-3 py-2"
             >
-              <div>
-                <p className="text-sm font-medium text-zinc-200">{club.club_name}</p>
-                <p className="text-xs text-zinc-500">{club.manager_name}</p>
+              <ClubBadge clubColor={club.club_color} clubName={club.club_name} size="sm" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">{club.club_name}</p>
+                <p className="truncate text-xs text-[var(--sc-muted)]">{club.manager_name}</p>
               </div>
               {philosophy ? (
                 <Badge tone="blue">{philosophy.label}</Badge>

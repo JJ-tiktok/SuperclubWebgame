@@ -1,420 +1,323 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
+import { useActionState, useState, type ReactNode } from "react";
+import { Check, LogIn, Plus, Star } from "lucide-react";
 import { createGameAction, joinGameAction } from "@/app/lobby/actions";
-import { GameLengthFields } from "@/components/lobby/game-length-fields";
 import { ClubBadge } from "@/components/game/club-badge";
-import { getDefaultGameLength } from "@/lib/lobby/game-length";
-import { CLUB_TEMPLATES } from "@/lib/lobby/club-templates";
-import { RULESETS, type Ruleset } from "@/lib/lobby/ruleset";
-import { CUSTOM_CLUB_COLOR_SWATCHES, CUSTOM_CLUB_TEMPLATE_VALUE } from "@/lib/lobby/custom-clubs";
+import { ClubPicker, describeClubChoice, useClubChoice } from "@/components/lobby/club-picker";
+import { GameLengthFields } from "@/components/lobby/game-length-fields";
+import { FIELD_CLASS, MoneyField, SwitchField, choiceClass } from "@/components/lobby/setting-fields";
+import { Button } from "@/components/ui/button";
 import { CPU_TIER_LABEL, getMinCpuTeamsForLobby, type CpuTeamCatalogRow } from "@/lib/lobby/cpu-teams";
-import type { CpuStrengthTier } from "@/lib/lobby/types";
-import type { ActionResult } from "@/lib/lobby/types";
+import { getDefaultGameLength } from "@/lib/lobby/game-length";
+import { formatGroupedNumber } from "@/lib/lobby/grouped-number";
+import { MIN_STARTING_MONEY, normalizeRoomCode } from "@/lib/lobby/rules";
+import { RULESETS, type Ruleset } from "@/lib/lobby/ruleset";
+import type { ActionResult, CpuStrengthTier } from "@/lib/lobby/types";
+import { cn } from "@/lib/utils";
 
-type LobbyEntryFormsProps = {
-  defaultSettings: {
-    starting_money: number;
-    max_draft_stars: number;
-    turn_timeout_seconds: number;
-    continental_cup_enabled?: boolean;
-    sponsoring_enabled?: boolean;
-    archetypes_enabled?: boolean;
-    season_cap?: number;
-  };
-  cpuTeams: CpuTeamCatalogRow[];
+type DefaultSettings = {
+  starting_money: number;
+  max_draft_stars: number;
+  continental_cup_enabled?: boolean;
+  sponsoring_enabled?: boolean;
+  archetypes_enabled?: boolean;
+  season_cap?: number;
 };
 
-export function LobbyEntryForms({ defaultSettings, cpuTeams }: LobbyEntryFormsProps) {
-  const initialActionState: ActionResult = { ok: false, error: "" };
-  const [createState, createFormAction, createPending] = useActionState<ActionResult, FormData>(
-    createGameAction,
-    initialActionState,
-  );
-  const [joinState, joinFormAction, joinPending] = useActionState<ActionResult, FormData>(
-    joinGameAction,
-    initialActionState,
-  );
-  const [ruleset, setRuleset] = useState<Ruleset>("classic");
+const INITIAL_STATE: ActionResult = { ok: false, error: "" };
+const TABS = [
+  { id: "create", label: "Neue Runde", icon: Plus },
+  { id: "join", label: "Runde beitreten", icon: LogIn },
+] as const;
+
+export function LobbyEntryForms({
+  cpuTeams,
+  defaultSettings,
+  inviteCode,
+}: {
+  cpuTeams: CpuTeamCatalogRow[];
+  defaultSettings: DefaultSettings;
+  /** From an invitation link; opens the join form with the code filled in. */
+  inviteCode?: string;
+}) {
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>(inviteCode ? "join" : "create");
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <Panel>
-        <PanelHeader>
-          <div>
-            <PanelTitle>Neue Runde erstellen</PanelTitle>
-            <PanelDescription>Du wirst automatisch Host und kannst starten, sobald alle bereit sind.</PanelDescription>
+    <section aria-label="Runde erstellen oder beitreten">
+      <div className="mx-auto grid max-w-md grid-cols-2 gap-1 rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)] p-1">
+        {TABS.map(({ icon: Icon, id, label }) => (
+          <button
+            aria-pressed={tab === id}
+            className={cn(
+              "flex min-h-12 items-center justify-center gap-2 rounded-xl px-2 text-sm font-bold transition",
+              tab === id ? "bg-[var(--sc-lime)] text-[var(--sc-lime-ink)]" : "text-[var(--sc-muted)] hover:bg-white/5 hover:text-[var(--sc-text)]",
+            )}
+            key={id}
+            onClick={() => setTab(id)}
+            type="button"
+          >
+            <Icon aria-hidden className="h-4 w-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+      {/* Both stay mounted, so switching does not lose what was entered. */}
+      <div className="mt-5" hidden={tab !== "create"}>
+        <CreateGameForm cpuTeams={cpuTeams} defaultSettings={defaultSettings} />
+      </div>
+      <div className="mt-5" hidden={tab !== "join"}>
+        <JoinGameForm inviteCode={inviteCode} />
+      </div>
+    </section>
+  );
+}
+
+function CreateGameForm({ cpuTeams, defaultSettings }: { cpuTeams: CpuTeamCatalogRow[]; defaultSettings: DefaultSettings }) {
+  const [state, action, pending] = useActionState<ActionResult, FormData>(createGameAction, INITIAL_STATE);
+  const [ruleset, setRuleset] = useState<Ruleset>("classic");
+  const [club, setClub] = useClubChoice();
+  const defaultLength = getDefaultGameLength(ruleset);
+  const [length, setLength] = useState({ target: String(defaultLength.prestigeTarget), cap: String(defaultLength.seasonCap) as string | null });
+  const [money, setMoney] = useState<number | null>(defaultSettings.starting_money);
+  const [draftStars, setDraftStars] = useState(defaultSettings.max_draft_stars);
+  const [cup, setCup] = useState(defaultSettings.continental_cup_enabled ?? true);
+  const [sponsoring, setSponsoring] = useState(defaultSettings.sponsoring_enabled ?? true);
+  const [archetypes, setArchetypes] = useState(defaultSettings.archetypes_enabled ?? true);
+  const [doubleRound, setDoubleRound] = useState(false);
+  const [cpuIds, setCpuIds] = useState<string[]>(() => cpuTeams.map((team) => team.id));
+  const minCpu = getMinCpuTeamsForLobby(null);
+  const ownClub = describeClubChoice(club);
+
+  function chooseRuleset(next: Ruleset) {
+    if (next === ruleset) return;
+    const preset = getDefaultGameLength(next);
+    setRuleset(next);
+    setLength({ target: String(preset.prestigeTarget), cap: String(preset.seasonCap) });
+  }
+
+  return (
+    <form action={action} className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-4">
+        <Step hint="Gilt für die ganze Runde. Bestehende Spielstände behalten ihre Regeln." number={1} title="Spielregeln">
+          <input name="ruleset" type="hidden" value={ruleset} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            {RULESETS.map((option) => {
+              const active = option.id === ruleset;
+              return (
+                <button aria-pressed={active} className={cn(choiceClass(active), "flex flex-col p-4")} key={option.id} onClick={() => chooseRuleset(option.id)} type="button">
+                  <span className="flex w-full items-center justify-between gap-2">
+                    <span className="text-lg font-bold tracking-tight">{option.label}</span>
+                    {option.id === "superclub_2" ? (
+                      <span className="rounded-full bg-[var(--sc-lime)] px-2 py-0.5 text-xs font-bold text-[var(--sc-lime-ink)]">Neu</span>
+                    ) : null}
+                  </span>
+                  <span className="mt-0.5 text-sm text-[var(--sc-muted)]">{option.tagline}</span>
+                  <span className="mt-3 space-y-1.5 text-sm">
+                    {option.highlights.map((highlight) => (
+                      <span className="flex gap-2" key={highlight}>
+                        <Check aria-hidden className={cn("mt-0.5 h-4 w-4 shrink-0", active ? "text-[var(--sc-lime)]" : "text-[var(--sc-line-strong)]")} />
+                        {highlight}
+                      </span>
+                    ))}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </PanelHeader>
-        <form action={createFormAction} className="space-y-4">
-          <RulesetChoice onChange={setRuleset} value={ruleset} />
-          <ClubSelection name="club_template_id" />
-          <CpuTeamSelect teams={cpuTeams} />
-          <div className="grid gap-3 md:grid-cols-3">
-            <BooleanSettingToggle
-              defaultEnabled={defaultSettings.continental_cup_enabled ?? true}
-              description="Nach geraden Saisons ab Saison 2 ein K.o.-Turnier."
-              disabledDescription="Aus: nach Saisonende direkt in die nächste Saisonpause."
-              label="Continental Cup"
-              name="continental_cup_enabled"
-            />
-            <BooleanSettingToggle
-              defaultEnabled={defaultSettings.sponsoring_enabled ?? true}
-              description="Sponsorenverträge, Ziele und Sponsoren-Effekte aktivieren."
-              disabledDescription="Aus: Sponsoring wird im Spiel ausgeblendet und ignoriert."
-              label="Sponsoring"
-              name="sponsoring_enabled"
-            />
-            <BooleanSettingToggle
-              defaultEnabled={defaultSettings.archetypes_enabled ?? true}
-              description="Archetype-Duelle im Angriffsdrittel aktivieren."
-              disabledDescription="Aus: Archetypes bleiben neutral und geben keine Boni/Mali."
-              label="Archetypes"
-              name="archetypes_enabled"
-            />
-            <BooleanSettingToggle
-              defaultEnabled={false}
-              description="Hin- und Rückspiel: jeder spielt zweimal gegen jeden."
-              disabledDescription="Aus: jeder spielt einmal gegen jeden, die Saison ist kürzer."
-              label="Hin- und Rückspiel"
-              name="double_round_robin"
-            />
-          </div>
+        </Step>
+
+        <Step number={2} title="Dein Verein">
+          <ClubPicker onChange={setClub} value={club} />
+        </Step>
+
+        <Step number={3} title="Spiellänge">
           <GameLengthFields
-            defaultPrestigeTarget={getDefaultGameLength(ruleset).prestigeTarget}
-            defaultSeasonCap={defaultSettings.season_cap ?? null}
+            defaultPrestigeTarget={defaultLength.prestigeTarget}
+            defaultSeasonCap={defaultLength.seasonCap}
+            hideLegend
             key={ruleset}
+            onChange={setLength}
             ruleset={ruleset}
           />
-          <div className="grid gap-3 sm:grid-cols-3">
-            <NumberField label="Startgeld" name="starting_money" defaultValue={defaultSettings.starting_money} />
-            <NumberField label="Max Draft" name="max_draft_stars" defaultValue={defaultSettings.max_draft_stars} />
-            <NumberField label="Timer" name="turn_timeout_seconds" defaultValue={defaultSettings.turn_timeout_seconds} />
-          </div>
-          <ActionError state={createState} />
-          <Button type="submit" className="w-full" disabled={createPending}>
-            {createPending ? "Room wird erstellt..." : "Room erstellen"}
-          </Button>
-        </form>
-      </Panel>
+        </Step>
 
-      <Panel>
-        <PanelHeader>
-          <div>
-            <PanelTitle>Room beitreten</PanelTitle>
-            <PanelDescription>Gib den Code aus der Lobby ein, zum Beispiel RUW-7X.</PanelDescription>
+        <Step number={4} title="Start und Spielumfang">
+          <div className="grid gap-5 sm:grid-cols-2">
+            <MoneyField label="Startgeld" minimum={MIN_STARTING_MONEY} name="starting_money" onChange={setMoney} presets={[50, 100, 150, 200]} value={money} />
+            <fieldset>
+              <legend className="text-sm font-semibold">Stärkster Spieler im Draft</legend>
+              <input name="max_draft_stars" type="hidden" value={draftStars} />
+              <div className="mt-2 grid h-12 grid-cols-6 overflow-hidden rounded-xl border border-[var(--sc-line-strong)] bg-[var(--sc-bg)]">
+                {[1, 2, 3, 4, 5, 6].map((stars) => (
+                  <button
+                    aria-label={`Höchstens ${stars} ${stars === 1 ? "Stern" : "Sterne"}`}
+                    aria-pressed={stars === draftStars}
+                    className="flex items-center justify-center hover:bg-white/5"
+                    key={stars}
+                    onClick={() => setDraftStars(stars)}
+                    type="button"
+                  >
+                    <Star aria-hidden className={cn("h-5 w-5", stars <= draftStars ? "fill-[var(--sc-amber)] text-[var(--sc-amber)]" : "text-[var(--sc-line-strong)]")} />
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-[var(--sc-muted)]">
+                Im Draft gibt es Spieler bis {draftStars} {draftStars === 1 ? "Stern" : "Sterne"}. Stärkere kommen später über Scouting und Transfers.
+              </p>
+            </fieldset>
           </div>
-        </PanelHeader>
-        <form action={joinFormAction} className="space-y-4">
-          <label className="block text-sm font-medium text-zinc-300">
-            Room-Code
-            <input
-              className="mt-2 h-11 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 font-mono text-lg uppercase tracking-wide text-zinc-50 outline-none focus:border-lime-300"
-              maxLength={6}
-              name="room_code"
-              placeholder="RUW-7X"
-              required
-            />
-          </label>
-          <ClubSelection name="club_template_id" />
-          <ActionError state={joinState} />
-          <Button type="submit" className="w-full" variant="secondary" disabled={joinPending}>
-            {joinPending ? "Beitritt läuft..." : "Beitreten"}
-          </Button>
-        </form>
-      </Panel>
+          <div className="mt-5 grid gap-2 sm:grid-cols-2">
+            <SwitchField checked={cup} description="K.-o.-Turnier nach jeder zweiten Saison" label="Continental Cup" name="continental_cup_enabled" onChange={setCup} />
+            <SwitchField checked={sponsoring} description="Verträge mit Zielen und Prämien" label="Sponsoring" name="sponsoring_enabled" onChange={setSponsoring} />
+            <SwitchField checked={archetypes} description="Spielertypen beeinflussen das Angriffsdrittel" label="Archetypen" name="archetypes_enabled" onChange={setArchetypes} />
+            <SwitchField checked={doubleRound} description="Jeder zweimal gegen jeden, längere Saisons" label="Hin- und Rückspiel" name="double_round_robin" onChange={setDoubleRound} />
+          </div>
+        </Step>
+
+        <Step
+          hint="Sie füllen die Liga auf, wenn Manager fehlen. Zuerst ausgewählte Teams kommen zuerst dran."
+          number={5}
+          title="CPU-Gegner"
+          aside={`${cpuIds.length} von ${cpuTeams.length}`}
+        >
+          <input name="cpu_team_ids" type="hidden" value={JSON.stringify(cpuIds)} />
+          <div className="grid gap-2 sm:grid-cols-2">
+            {cpuTeams.map((team) => {
+              const active = cpuIds.includes(team.id);
+              return (
+                <button
+                  aria-pressed={active}
+                  className={cn(choiceClass(active), "flex min-h-14 items-center gap-3 px-3 py-2")}
+                  key={team.id}
+                  onClick={() => setCpuIds((ids) => (ids.includes(team.id) ? ids.filter((id) => id !== team.id) : [...ids, team.id]))}
+                  type="button"
+                >
+                  <ClubBadge className={active ? undefined : "opacity-50 grayscale"} clubColor={team.color} clubName={team.display_name} size="md" />
+                  <span className={cn("min-w-0 flex-1 truncate text-sm font-bold", !active && "text-[var(--sc-muted)]")}>{team.display_name}</span>
+                  <CpuTierLabel tier={team.strength_tier} />
+                </button>
+              );
+            })}
+          </div>
+          {cpuIds.length < minCpu ? (
+            <p className="mt-3 text-sm text-[var(--sc-amber)]" role="status">
+              Wähle mindestens {minCpu} Mannschaften, damit die Liga auch mit einem Manager voll wird.
+            </p>
+          ) : null}
+        </Step>
+      </div>
+
+      <aside aria-label="Deine Auswahl" className="rounded-2xl border border-[var(--sc-line-strong)] bg-[var(--sc-surface)] p-5 lg:sticky lg:top-4">
+        <div className="flex items-center gap-3">
+          <ClubBadge clubColor={ownClub.color} clubName={ownClub.name} size="lg" />
+          <div className="min-w-0">
+            <p className="truncate text-lg font-bold tracking-tight">{ownClub.name}</p>
+            <p className="text-sm text-[var(--sc-muted)]">Du bist Host dieser Runde</p>
+          </div>
+        </div>
+        <dl className="mt-4 divide-y divide-[var(--sc-line)] border-y border-[var(--sc-line)] text-sm">
+          <SummaryRow label="Regeln" value={RULESETS.find((option) => option.id === ruleset)?.label ?? ""} />
+          <SummaryRow label="Prestigeziel" value={length.target || "–"} />
+          <SummaryRow label="Saisons" value={length.cap === null ? "ohne Limit" : `höchstens ${length.cap || "–"}`} />
+          <SummaryRow label="Startgeld" value={money === null ? "–" : `${formatGroupedNumber(money)} €`} />
+          <SummaryRow label="Draft" value={`bis ${draftStars} ${draftStars === 1 ? "Stern" : "Sterne"}`} />
+        </dl>
+        <ActionError state={state} />
+        <Button className="mt-4 w-full" disabled={pending || cpuIds.length < minCpu} size="lg" type="submit">
+          {pending ? "Runde wird erstellt …" : "Runde erstellen"}
+        </Button>
+        <p className="mt-3 text-xs text-[var(--sc-muted)]">Danach bekommst du einen Code, mit dem deine Freunde beitreten.</p>
+      </aside>
+    </form>
+  );
+}
+
+function JoinGameForm({ inviteCode }: { inviteCode?: string }) {
+  const [state, action, pending] = useActionState<ActionResult, FormData>(joinGameAction, INITIAL_STATE);
+  const [code, setCode] = useState(inviteCode ?? "");
+  const [club, setClub] = useClubChoice();
+
+  return (
+    <form action={action} className="mx-auto max-w-2xl space-y-4">
+      <Step number={1} title="Raumcode" hint="Den Code zeigt der Host im Warteraum, zum Beispiel ABC-42.">
+        <label>
+          <span className="sr-only">Raumcode</span>
+          <input
+            autoCapitalize="characters"
+            autoComplete="off"
+            className={cn(FIELD_CLASS, "h-16 text-center font-mono text-3xl font-bold uppercase tracking-[0.2em]")}
+            name="room_code"
+            onChange={(event) => setCode(normalizeRoomCode(event.target.value))}
+            placeholder="ABC-42"
+            required
+            spellCheck={false}
+            value={code}
+          />
+        </label>
+      </Step>
+      <Step number={2} title="Dein Verein">
+        <ClubPicker onChange={setClub} value={club} />
+      </Step>
+      <ActionError state={state} />
+      <Button className="w-full" disabled={pending} size="lg" type="submit">
+        {pending ? "Beitritt läuft …" : "Runde beitreten"}
+      </Button>
+    </form>
+  );
+}
+
+function Step({ aside, children, hint, number, title }: { aside?: string; children: ReactNode; hint?: string; number: number; title: string }) {
+  return (
+    <section className="rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)]/90 p-4 sm:p-5">
+      <div className="mb-4 flex items-start gap-3">
+        <span aria-hidden className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--sc-surface-2)] text-sm font-bold text-[var(--sc-lime)]">
+          {number}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold tracking-tight">{title}</h2>
+          {hint ? <p className="mt-0.5 text-sm text-[var(--sc-muted)]">{hint}</p> : null}
+        </div>
+        {aside ? <span className="text-sm tabular-nums text-[var(--sc-muted)]">{aside}</span> : null}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2.5">
+      <dt className="text-[var(--sc-muted)]">{label}</dt>
+      <dd className="text-right font-semibold tabular-nums">{value}</dd>
     </div>
   );
 }
 
-/** The rules of the round; fixed once it is created. */
-function RulesetChoice({ onChange, value }: { onChange: (ruleset: Ruleset) => void; value: Ruleset }) {
+const TIER_STEPS: Record<CpuStrengthTier, number> = { schwach: 1, mittel: 2, stark: 3 };
+
+function CpuTierLabel({ tier }: { tier: CpuStrengthTier }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-medium text-zinc-300">Spielregeln</legend>
-      <input name="ruleset" type="hidden" value={value} />
-      <div className="grid gap-2 sm:grid-cols-2">
-        {RULESETS.map((ruleset) => (
-          <button
-            aria-pressed={value === ruleset.id}
-            className={`rounded-md border p-3 text-left transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sc-focus)] ${
-              value === ruleset.id ? "border-lime-300 bg-zinc-800" : "border-zinc-800 bg-zinc-900 hover:bg-zinc-800/60"
-            }`}
-            key={ruleset.id}
-            onClick={() => onChange(ruleset.id)}
-            type="button"
-          >
-            <span className="block text-sm font-semibold text-zinc-50">{ruleset.label}</span>
-            <span className="mt-0.5 block text-xs text-zinc-400">{ruleset.tagline}</span>
-            <span className="mt-2 block space-y-0.5 text-xs text-zinc-400">
-              {ruleset.highlights.map((highlight) => (
-                <span className="block" key={highlight}>
-                  · {highlight}
-                </span>
-              ))}
-            </span>
-          </button>
-        ))}
-      </div>
-      <p className="text-xs text-zinc-500">Die Wahl gilt für die ganze Runde. Bestehende Spielstände behalten ihre Regeln.</p>
-    </fieldset>
-  );
-}
-
-function BooleanSettingToggle({
-  defaultEnabled,
-  description,
-  disabledDescription,
-  label,
-  name,
-}: {
-  defaultEnabled: boolean;
-  description: string;
-  disabledDescription: string;
-  label: string;
-  name: string;
-}) {
-  const [enabled, setEnabled] = useState(defaultEnabled);
-
-  return (
-    <fieldset className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/50 p-3">
-      <legend className="px-1 text-sm font-medium text-zinc-300">{label}</legend>
-      <input name={name} type="hidden" value={enabled ? "1" : "0"} />
-      <label className="flex cursor-pointer items-start gap-3">
-        <input
-          checked={enabled}
-          className="mt-1 h-4 w-4 rounded border-zinc-600 bg-zinc-900 text-lime-400 focus:ring-lime-300"
-          onChange={(event) => setEnabled(event.target.checked)}
-          type="checkbox"
-        />
-        <span className="text-sm text-zinc-300">
-          {description}
-          <span className="mt-1 block text-xs text-zinc-500">
-            {disabledDescription}
-          </span>
-        </span>
-      </label>
-    </fieldset>
-  );
-}
-
-function CpuTeamSelect({ teams }: { teams: CpuTeamCatalogRow[] }) {
-  const minRequired = getMinCpuTeamsForLobby(null);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set(teams.map((team) => team.id)));
-  const selectedIds = useMemo(() => [...selected], [selected]);
-
-  function toggle(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }
-
-  const selectionOk = selected.size >= minRequired;
-
-  return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-medium text-zinc-300">
-        CPU-Gegner ({selected.size} gewählt, min. {minRequired})
-      </legend>
-      <p className="text-xs text-zinc-500">
-        Wähle die Mannschaften für die Liga. Beim Saisonstart werden so viele Teams eingebunden, wie für die Spieleranzahl nötig sind (Reihenfolge = deine Auswahl).
-      </p>
-      <input name="cpu_team_ids" type="hidden" value={JSON.stringify(selectedIds)} />
-      <div className="grid gap-2 sm:grid-cols-2">
-        {teams.map((team) => {
-          const checked = selected.has(team.id);
-          return (
-            <label
-              className={`group relative cursor-pointer overflow-hidden rounded-md border p-3 transition ${
-                checked ? "border-lime-300 bg-zinc-800" : "border-zinc-800 bg-zinc-900"
-              }`}
-              key={team.id}
-            >
-              <input
-                checked={checked}
-                className="peer sr-only"
-                onChange={() => toggle(team.id)}
-                type="checkbox"
-              />
-              <span className="absolute inset-x-0 top-0 h-1.5" style={{ backgroundColor: team.color }} />
-              <div className="flex items-start justify-between gap-2 pt-2">
-                <span className="text-sm font-semibold text-zinc-50">{team.display_name}</span>
-                <CpuTierBadge tier={team.strength_tier} />
-              </div>
-            </label>
-          );
-        })}
-      </div>
-      {!selectionOk ? (
-        <p className="text-xs text-amber-300" role="status">
-          Mindestens {minRequired} CPU-Mannschaften auswählen (6er-Liga mit einem Manager).
-        </p>
-      ) : null}
-    </fieldset>
-  );
-}
-
-function CpuTierBadge({ tier }: { tier: CpuStrengthTier }) {
-  const tone =
-    tier === "stark" ? "border-rose-500/50 bg-rose-950/80 text-rose-200" : tier === "mittel" ? "border-amber-500/50 bg-amber-950/80 text-amber-200" : "border-zinc-600 bg-zinc-800 text-zinc-300";
-  return (
-    <span className={`shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${tone}`}>
+    <span className="flex shrink-0 items-center gap-2 text-xs text-[var(--sc-muted)]">
       {CPU_TIER_LABEL[tier]}
+      <span aria-hidden className="flex items-end gap-0.5">
+        {[1, 2, 3].map((step) => (
+          <span
+            className={cn("w-1 rounded-sm", step <= TIER_STEPS[tier] ? "bg-[var(--sc-amber)]" : "bg-[var(--sc-line-strong)]")}
+            key={step}
+            style={{ height: 4 + step * 4 }}
+          />
+        ))}
+      </span>
     </span>
   );
 }
 
-function ClubSelection({ name }: { name: string }) {
-  const defaultTemplateId = CLUB_TEMPLATES[0]?.id ?? "";
-  const [selected, setSelected] = useState(defaultTemplateId);
-  const [customClubName, setCustomClubName] = useState("");
-  const [customClubColor, setCustomClubColor] = useState<string>(CUSTOM_CLUB_COLOR_SWATCHES[0]);
-  const customSelected = selected === CUSTOM_CLUB_TEMPLATE_VALUE;
-
-  return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-medium text-zinc-300">Verein</legend>
-      <div className="grid gap-2 sm:grid-cols-2">
-        {CLUB_TEMPLATES.map((template) => (
-          <label
-            className="group relative cursor-pointer overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-3 transition has-[:checked]:border-lime-300 has-[:checked]:bg-zinc-800"
-            key={template.id}
-          >
-            <input
-              checked={selected === template.id}
-              className="peer sr-only"
-              name={name}
-              onChange={() => setSelected(template.id)}
-              required
-              type="radio"
-              value={template.id}
-            />
-            <span className="absolute inset-x-0 top-0 h-1.5" style={{ backgroundColor: template.color }} />
-            <span className="block pt-2 text-sm font-semibold text-zinc-50">{template.name}</span>
-            <span className="mt-1 block text-xs text-zinc-500">{template.slogan}</span>
-          </label>
-        ))}
-        <label className="group relative cursor-pointer overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 p-3 transition has-[:checked]:border-lime-300 has-[:checked]:bg-zinc-800">
-          <input
-            checked={customSelected}
-            className="peer sr-only"
-            name={name}
-            onChange={() => setSelected(CUSTOM_CLUB_TEMPLATE_VALUE)}
-            required
-            type="radio"
-            value={CUSTOM_CLUB_TEMPLATE_VALUE}
-          />
-          <span className="absolute inset-x-0 top-0 h-1.5" style={{ backgroundColor: customClubColor }} />
-          <span className="flex items-center gap-2 pt-2">
-            <ClubBadge clubColor={customClubColor} clubName={customClubName || "Eigener Club"} size="sm" />
-            <span>
-              <span className="block text-sm font-semibold text-zinc-50">Eigener Club</span>
-              <span className="mt-1 block text-xs text-zinc-500">Name und Farbe selbst festlegen.</span>
-            </span>
-          </span>
-        </label>
-      </div>
-      {customSelected ? (
-        <div className="rounded-md border border-zinc-800 bg-zinc-950/70 p-3">
-          <div className="grid gap-3 md:grid-cols-[1fr_220px]">
-            <label className="block text-sm font-medium text-zinc-300">
-              Clubname
-              <input
-                className="mt-2 h-11 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-zinc-50 outline-none focus:border-lime-300"
-                maxLength={40}
-                name="custom_club_name"
-                onChange={(event) => setCustomClubName(event.target.value)}
-                placeholder="z. B. Nordstadt FC"
-                required={customSelected}
-                value={customClubName}
-              />
-            </label>
-            <div className="block text-sm font-medium text-zinc-300">
-              Hex-Farbe
-              <div className="mt-2 grid grid-cols-[44px_1fr] gap-2">
-                <label
-                  className="relative h-11 cursor-pointer overflow-hidden rounded-md border border-zinc-800 bg-zinc-900 focus-within:border-lime-300"
-                  title="Farbe wählen"
-                >
-                  <span className="absolute inset-1 rounded" style={{ backgroundColor: customClubColor }} />
-                  <input
-                    aria-label="Clubfarbe per Farbauswahl wählen"
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    onChange={(event) => setCustomClubColor(event.target.value.toUpperCase())}
-                    type="color"
-                    value={customClubColor}
-                  />
-                </label>
-                <input
-                  className="h-11 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 font-mono text-zinc-50 outline-none focus:border-lime-300"
-                  name="custom_club_color"
-                  onChange={(event) => setCustomClubColor(event.target.value)}
-                  pattern="^#[0-9A-Fa-f]{6}$"
-                  required={customSelected}
-                  value={customClubColor}
-                />
-              </div>
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2" aria-label="Clubfarbe wählen">
-            {CUSTOM_CLUB_COLOR_SWATCHES.map((color) => (
-              <button
-                aria-label={`Clubfarbe ${color}`}
-                className={`h-8 w-8 rounded-full border transition ${
-                  customClubColor.toUpperCase() === color ? "border-lime-300 ring-2 ring-lime-300/30" : "border-zinc-700"
-                }`}
-                key={color}
-                onClick={() => setCustomClubColor(color)}
-                style={{ backgroundColor: color }}
-                type="button"
-              />
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </fieldset>
-  );
-}
-
 function ActionError({ state }: { state: ActionResult }) {
-  if (state.ok || !state.error) {
-    return null;
-  }
-
+  if (state.ok || !state.error) return null;
   return (
-    <p className="rounded-md border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-100" role="alert">
+    <p className="mt-4 rounded-xl border border-[var(--sc-danger)]/50 bg-[var(--sc-danger)]/10 px-4 py-3 text-sm" role="alert">
       {state.error}
     </p>
-  );
-}
-
-function NumberField({
-  label,
-  name,
-  defaultValue,
-}: {
-  label: string;
-  name: string;
-  defaultValue: number;
-}) {
-  return (
-    <label className="block text-sm font-medium text-zinc-300">
-      {label}
-      <input
-        className="mt-2 h-11 w-full rounded-md border border-zinc-800 bg-zinc-900 px-3 text-zinc-50 outline-none focus:border-lime-300"
-        defaultValue={defaultValue}
-        min={1}
-        name={name}
-        type="number"
-      />
-    </label>
   );
 }

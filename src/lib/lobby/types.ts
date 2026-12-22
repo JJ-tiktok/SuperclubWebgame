@@ -980,6 +980,9 @@ export type SavedGameSummary = {
   club_count: number;
   ready_count: number;
   own_club_name?: string;
+  own_club_color?: string | null;
+  season_number: number;
+  clubs: Array<{ id: string; name: string; color?: string | null; own: boolean }>;
 };
 
 export type ActionResult =

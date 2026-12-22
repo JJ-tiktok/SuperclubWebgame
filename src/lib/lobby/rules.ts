@@ -6,6 +6,8 @@ import type { LobbyClub, LobbyGame, LobbySettings } from "./types";
 const ROOM_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 const ROOM_DIGITS = "23456789";
 
+export const MIN_STARTING_MONEY = 10_000_000;
+
 export const DEFAULT_LOBBY_SETTINGS: LobbySettings = {
   starting_money: 100_000_000,
   max_draft_stars: 3,
@@ -136,7 +138,7 @@ export function parseLobbySettings(input: Partial<Record<string, FormDataEntryVa
   }
 
   const base = {
-    starting_money: Number.isFinite(startingMoney) ? Math.max(10_000_000, Math.trunc(startingMoney)) : DEFAULT_LOBBY_SETTINGS.starting_money,
+    starting_money: Number.isFinite(startingMoney) ? Math.max(MIN_STARTING_MONEY, Math.trunc(startingMoney)) : DEFAULT_LOBBY_SETTINGS.starting_money,
     max_draft_stars: Number.isFinite(maxDraftStars) ? Math.min(Math.max(Math.trunc(maxDraftStars), 1), 6) : DEFAULT_LOBBY_SETTINGS.max_draft_stars,
     turn_timeout_seconds: Number.isFinite(turnTimeout) ? Math.min(Math.max(Math.trunc(turnTimeout), 15), 180) : DEFAULT_LOBBY_SETTINGS.turn_timeout_seconds,
     continental_cup_enabled: continentalCupEnabled,

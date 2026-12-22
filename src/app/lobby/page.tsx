@@ -1,18 +1,21 @@
 import { UserButton } from "@clerk/nextjs";
 import { DevAdminMenu } from "@/components/dev/dev-admin-menu";
+import { LobbyArt } from "@/components/game/art/game-art";
 import { LobbyEntryForms } from "@/components/lobby/lobby-entry-forms";
 import { SavedGamesList } from "@/components/lobby/saved-games-list";
 import { getActiveCpuTeams } from "@/lib/lobby/cpu-teams";
 import { getDb } from "@/db/client";
 import { getSavedGamesForCurrentUser } from "@/lib/lobby/data";
-import { DEFAULT_LOBBY_SETTINGS } from "@/lib/lobby/rules";
+import { DEFAULT_LOBBY_SETTINGS, normalizeRoomCode, validateRoomCode } from "@/lib/lobby/rules";
 import type { SavedGameSummary } from "@/lib/lobby/types";
 import { getErrorMessage } from "@/lib/errors";
 import { isDevEnvironment } from "@/lib/dev/dev-tools";
 
 export const dynamic = "force-dynamic";
 
-export default async function LobbyPage() {
+export default async function LobbyPage({ searchParams }: { searchParams: Promise<{ code?: string | string[] }> }) {
+  const { code } = await searchParams;
+  const inviteCode = typeof code === "string" && validateRoomCode(code) ? normalizeRoomCode(code) : undefined;
   let savedGames: SavedGameSummary[] = [];
   let savedGamesIssue = "";
   let cpuTeamsIssue = "";
@@ -38,36 +41,32 @@ export default async function LobbyPage() {
   const showDevMenu = isDevEnvironment();
 
   return (
-    <main className="min-h-screen bg-[#07120d] px-4 py-6 text-zinc-100 sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-        <header className="flex flex-col gap-4 rounded-lg border border-zinc-800 bg-zinc-950 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-lime-300">Superclub Lobby</p>
-            <h1 className="mt-1 text-2xl font-semibold text-zinc-50">Spiel erstellen oder beitreten</h1>
-            {showDevMenu ? (
-              <div className="mt-3">
-                <DevAdminMenu variant="compact" />
-              </div>
-            ) : null}
+    <main className="min-h-screen bg-[var(--sc-bg)] px-4 py-4 text-[var(--sc-text)] sm:px-6 sm:py-6 lg:px-8">
+      <div className="mx-auto w-full max-w-6xl space-y-8">
+        <header className="relative isolate flex min-h-52 flex-col justify-between gap-8 overflow-hidden rounded-3xl border border-[var(--sc-line)] p-5 sm:min-h-64 sm:p-8">
+          <LobbyArt />
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-2xl font-black italic tracking-tighter">
+              SUPER<span className="text-[var(--sc-lime)]">CLUB</span>
+            </p>
+            <UserButton />
           </div>
-          <UserButton />
+          <div>
+            <h1 className="max-w-xl text-balance text-3xl font-bold tracking-tight sm:text-5xl">Bau deinen Club. Schlag deine Freunde.</h1>
+            <p className="mt-2 max-w-lg text-zinc-200">Starte eine neue Runde, tritt mit einem Code bei oder spiel dort weiter, wo ihr aufgehört habt.</p>
+          </div>
         </header>
 
-        {savedGamesIssue ? (
-          <div className="rounded-md border border-amber-800 bg-amber-950 px-4 py-3 text-sm text-amber-100">
-            {savedGamesIssue}
-          </div>
-        ) : null}
+        {[savedGamesIssue, cpuTeamsIssue].filter(Boolean).map((issue) => (
+          <p className="rounded-xl border border-[var(--sc-amber)]/50 bg-[var(--sc-amber)]/10 px-4 py-3 text-sm" key={issue} role="alert">
+            {issue}
+          </p>
+        ))}
 
-        {cpuTeamsIssue ? (
-          <div className="rounded-md border border-amber-800 bg-amber-950 px-4 py-3 text-sm text-amber-100">
-            {cpuTeamsIssue}
-          </div>
-        ) : null}
-
-        <SavedGamesList games={savedGames} />
+        {inviteCode ? null : <SavedGamesList games={savedGames} />}
+        <LobbyEntryForms cpuTeams={cpuTeams} defaultSettings={DEFAULT_LOBBY_SETTINGS} inviteCode={inviteCode} />
+        {inviteCode ? <SavedGamesList games={savedGames} /> : null}
         {showDevMenu ? <DevAdminMenu variant="panel" /> : null}
-        <LobbyEntryForms cpuTeams={cpuTeams} defaultSettings={DEFAULT_LOBBY_SETTINGS} />
       </div>
     </main>
   );

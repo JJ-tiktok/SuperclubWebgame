@@ -33,6 +33,7 @@ export type ManagerTaskView =
   | "game_end";
 
 export type ManagerTaskKind =
+  | "philosophy"
   | "ready"
   | "start_game"
   | "draft_pick"
@@ -123,6 +124,7 @@ const KIND_ORDER: Record<ManagerTaskKind, number> = {
   third: 4,
   continental: 4,
   season_summary: 4,
+  philosophy: 3,
   ready: 4,
   game_end: 4,
   phase_done: 5,
@@ -215,6 +217,9 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
   // Lobby: readiness of clubs, not phase_done.
   if (phase === "lobby") {
     const ready = snapshot.clubs.filter((club) => club.is_ready).length;
+    if (!ownClub.philosophy_id) {
+      add({ id: key("philosophy"), group: "now", kind: "philosophy", title: "Vereinsphilosophie wählen", reason: "Dein Langzeitziel für Extra-Prestige. Ohne Philosophie kann das Spiel nicht starten.", view: "dashboard", anchor: "philosophie" });
+    }
     if (!ownClub.is_ready) {
       add({ id: key("ready"), group: "now", kind: "ready", title: "Bereitschaft melden", reason: "Danach kann der Host das Spiel starten.", view: "dashboard" });
     } else {

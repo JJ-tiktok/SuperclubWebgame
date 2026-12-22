@@ -1,6 +1,6 @@
 # Grafik-Assets
 
-Diese Liste nennt alle 66 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
+Diese Liste nennt alle 67 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
 
 ## So kommt eine Grafik ins Spiel
 
@@ -18,18 +18,18 @@ Zu sehen in: Kopfzeile, Tabelle, Spieltag, Zeitung.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `crests/apex-river-united` | Wappen Apex River United | 512 × 512 | transparent | nein |
-| `crests/blackwood-athletic` | Wappen Blackwood Athletic | 512 × 512 | transparent | nein |
-| `crests/crimson-cape-fc` | Wappen Crimson Cape FC | 512 × 512 | transparent | nein |
-| `crests/fc-dynamo-draft` | Wappen FC Dynamo Draft | 512 × 512 | transparent | nein |
-| `crests/golden-meadow-united` | Wappen Golden Meadow United | 512 × 512 | transparent | nein |
-| `crests/vanguard-fc` | Wappen Vanguard FC | 512 × 512 | transparent | nein |
-| `crests/desert-falcons` | Wappen Desert Falcons | 512 × 512 | transparent | nein |
-| `crests/harbor-town` | Wappen Harbor Town | 512 × 512 | transparent | nein |
-| `crests/ironvale-athletic` | Wappen Ironvale Athletic | 512 × 512 | transparent | nein |
-| `crests/lakeside-rovers` | Wappen Lakeside Rovers | 512 × 512 | transparent | nein |
-| `crests/mountain-united` | Wappen Mountain United | 512 × 512 | transparent | nein |
-| `crests/northbridge-city` | Wappen Northbridge City | 512 × 512 | transparent | nein |
+| `crests/apex-river-united` | Wappen Apex River United | 512 × 512 | transparent | ja |
+| `crests/blackwood-athletic` | Wappen Blackwood Athletic | 512 × 512 | transparent | ja |
+| `crests/crimson-cape-fc` | Wappen Crimson Cape FC | 512 × 512 | transparent | ja |
+| `crests/fc-dynamo-draft` | Wappen FC Dynamo Draft | 512 × 512 | transparent | ja |
+| `crests/golden-meadow-united` | Wappen Golden Meadow United | 512 × 512 | transparent | ja |
+| `crests/vanguard-fc` | Wappen Vanguard FC | 512 × 512 | transparent | ja |
+| `crests/desert-falcons` | Wappen Desert Falcons | 512 × 512 | transparent | ja |
+| `crests/harbor-town` | Wappen Harbor Town | 512 × 512 | transparent | ja |
+| `crests/ironvale-athletic` | Wappen Ironvale Athletic | 512 × 512 | transparent | ja |
+| `crests/lakeside-rovers` | Wappen Lakeside Rovers | 512 × 512 | transparent | ja |
+| `crests/mountain-united` | Wappen Mountain United | 512 × 512 | transparent | ja |
+| `crests/northbridge-city` | Wappen Northbridge City | 512 × 512 | transparent | ja |
 | `crest-kit/symbol-1` | Wappenbaukasten: Löwe | 256 × 256 | transparent | nein |
 | `crest-kit/symbol-2` | Wappenbaukasten: Adler | 256 × 256 | transparent | nein |
 | `crest-kit/symbol-3` | Wappenbaukasten: Stern | 256 × 256 | transparent | nein |
@@ -68,10 +68,10 @@ Zu sehen in: Vereinsgelände.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `stadium/level-1` | Stadion Stufe 1 | 1600 × 600 | deckend | nein |
-| `stadium/level-2` | Stadion Stufe 2 | 1600 × 600 | deckend | nein |
-| `stadium/level-3` | Stadion Stufe 3 | 1600 × 600 | deckend | nein |
-| `stadium/level-4` | Stadion Stufe 4 | 1600 × 600 | deckend | nein |
+| `stadium/level-1` | Stadion Stufe 1 | 1600 × 600 | deckend | ja |
+| `stadium/level-2` | Stadion Stufe 2 | 1600 × 600 | deckend | ja |
+| `stadium/level-3` | Stadion Stufe 3 | 1600 × 600 | deckend | ja |
+| `stadium/level-4` | Stadion Stufe 4 | 1600 × 600 | deckend | ja |
 
 Prompts:
 
@@ -86,9 +86,9 @@ Zu sehen in: Trophäenschrank, Zeitung.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `trophies/league` | Meisterschale | 512 × 512 | transparent | nein |
-| `trophies/cup` | Continental Cup | 512 × 512 | transparent | nein |
-| `trophies/best-manager` | Bester Manager | 512 × 512 | transparent | nein |
+| `trophies/league` | Meisterschale | 512 × 512 | transparent | ja |
+| `trophies/cup` | Continental Cup | 512 × 512 | transparent | ja |
+| `trophies/best-manager` | Bester Manager | 512 × 512 | transparent | ja |
 
 Prompts:
 
@@ -103,7 +103,7 @@ Zu sehen in: Chronik und Saisonende.
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
 | `newspaper/paper` | Zeitungspapier | 1200 × 1600 | deckend | nein |
-| `newspaper/title-photo` | Titelbild | 1200 × 675 | deckend | nein |
+| `newspaper/title-photo` | Titelbild | 1200 × 675 | deckend | ja |
 
 Prompts:
 
@@ -200,16 +200,18 @@ Prompts:
 
 ## G7 Stimmungsbilder
 
-Zu sehen in: Kopf der Ansichten Draft, Deadline Day und Saisonende.
+Zu sehen in: Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
-| `moods/draft` | Draft | 1600 × 500 | deckend | nein |
+| `moods/lobby` | Lobby | 1600 × 500 | deckend | ja |
+| `moods/draft` | Draft | 1600 × 500 | deckend | ja |
 | `moods/deadline-day` | Deadline Day | 1600 × 500 | deckend | nein |
-| `moods/season-end` | Saisonende | 1600 × 500 | deckend | nein |
+| `moods/season-end` | Saisonende | 1600 × 500 | deckend | ja |
 
 Prompts:
 
+- `moods/lobby`: Hell erleuchtetes Stadion bei Nacht, Blick vom Spielertunnel auf den Rasen, Flutlicht und leichter Nebel. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/draft`: Dunkler Konferenzraum mit großer Taktikwand und Spielerkarten im Lichtkegel. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/deadline-day`: Nächtliches Vereinsbüro, Uhr kurz vor Mitternacht, klingelnde Telefone, Regen am Fenster. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/season-end`: Leeres Stadion nach dem Abpfiff, Konfetti auf dem Rasen, Abendsonne. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.

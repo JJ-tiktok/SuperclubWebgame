@@ -69,8 +69,11 @@ describe("turn attention", () => {
     assert.equal(getTurnAttention(snap({ phase: "deadline_day", done: all, auctionTurn: "club-u2" }), "u1")?.message.includes("Auktion"), false);
   });
 
-  it("lobby asks for readiness, nothing after the game", () => {
-    assert.match(getTurnAttention(snap({ phase: "lobby" }), "u1")?.message ?? "", /Bereitschaft/);
+  it("lobby asks for the philosophy, then for readiness, nothing after the game", () => {
+    const lobby = snap({ phase: "lobby" });
+    assert.match(getTurnAttention(lobby, "u1")?.message ?? "", /Vereinsphilosophie/);
+    const chosen = { ...lobby, clubs: lobby.clubs.map((club) => ({ ...club, philosophy_id: "serienmeister" })) } as typeof lobby;
+    assert.match(getTurnAttention(chosen, "u1")?.message ?? "", /Bereitschaft/);
     assert.equal(getTurnAttention(snap({ phase: "completed" }), "u1"), null);
   });
 });

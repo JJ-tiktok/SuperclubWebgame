@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FIELD_CLASS, SwitchField, choiceClass } from "@/components/lobby/setting-fields";
 import {
   DEFAULT_GAME_LENGTH,
   MAX_PRESTIGE_TARGET,
@@ -12,14 +13,12 @@ import {
 import type { Ruleset } from "@/lib/lobby/ruleset";
 import { cn } from "@/lib/utils";
 
-const INPUT_CLASS =
-  "mt-2 h-11 w-full rounded-md border border-[var(--sc-line-strong)] bg-[var(--sc-bg)] px-3 text-zinc-50 outline-none focus:border-[var(--sc-focus)] disabled:opacity-50";
-
 /** Prestige target and season cap; submits `prestige_target` and `season_cap` (empty = no cap) with the surrounding form. */
 export function GameLengthFields({
   defaultPrestigeTarget,
   defaultSeasonCap,
   hideLegend = false,
+  onChange,
   prestigeEnabled = true,
   ruleset,
 }: {
@@ -27,81 +26,83 @@ export function GameLengthFields({
   defaultSeasonCap: number | null;
   /** When the surrounding panel already has the title. */
   hideLegend?: boolean;
+  /** For a summary next to the form; cap is null without a season limit. */
+  onChange?: (length: { target: string; cap: string | null }) => void;
   prestigeEnabled?: boolean;
   /** Decides which presets are offered. */
   ruleset?: Ruleset;
 }) {
-  const [target, setTarget] = useState(String(defaultPrestigeTarget));
-  const [cap, setCap] = useState(String(defaultSeasonCap ?? DEFAULT_GAME_LENGTH.seasonCap));
-  const [capped, setCapped] = useState(defaultSeasonCap !== null);
+  const [length, setLength] = useState({
+    target: String(defaultPrestigeTarget),
+    cap: String(defaultSeasonCap ?? DEFAULT_GAME_LENGTH.seasonCap),
+    capped: defaultSeasonCap !== null,
+  });
+  const { cap, capped, target } = length;
+
+  function update(change: Partial<typeof length>) {
+    const next = { ...length, ...change };
+    setLength(next);
+    onChange?.({ target: next.target, cap: next.capped ? next.cap : null });
+  }
 
   return (
-    <fieldset className="space-y-3">
-      <legend className={hideLegend ? "sr-only" : "text-sm font-medium text-zinc-300"}>Spiellänge</legend>
+    <fieldset className="space-y-4">
+      <legend className={hideLegend ? "sr-only" : "text-sm font-semibold"}>Spiellänge</legend>
       <div className="grid grid-cols-3 gap-2">
         {getGameLengthPresets(ruleset).map((preset) => {
           const active = capped && Number(target) === preset.prestigeTarget && Number(cap) === preset.seasonCap;
           return (
             <button
               aria-pressed={active}
-              className={cn(
-                "min-h-11 rounded-lg border px-2 py-2 text-center text-sm font-semibold transition",
-                active ? "border-zinc-100 bg-zinc-100 text-zinc-950" : "border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5",
-              )}
+              className={cn(choiceClass(active), "min-h-16 px-2 py-3 text-center sm:px-4")}
               key={preset.id}
-              onClick={() => {
-                setTarget(String(preset.prestigeTarget));
-                setCap(String(preset.seasonCap));
-                setCapped(true);
-              }}
+              onClick={() => update({ target: String(preset.prestigeTarget), cap: String(preset.seasonCap), capped: true })}
               type="button"
             >
-              {preset.label}
-              <span className={cn("block text-xs font-normal", active ? "text-zinc-700" : "text-[var(--sc-muted)]")}>
+              <span className="block font-bold">{preset.label}</span>
+              <span className="mt-0.5 block text-xs text-[var(--sc-muted)]">
+                {preset.prestigeTarget} Prestige
+                <br />
                 max. {preset.seasonCap} Saisons
               </span>
             </button>
           );
         })}
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-medium text-zinc-300">
+      <div className="grid items-end gap-3 sm:grid-cols-3">
+        <label className="block text-sm font-semibold">
           Prestigeziel
           <input
-            className={INPUT_CLASS}
+            className={cn(FIELD_CLASS, "mt-2 tabular-nums")}
             inputMode="numeric"
             max={MAX_PRESTIGE_TARGET}
             min={MIN_PRESTIGE_TARGET}
             name="prestige_target"
-            onChange={(event) => setTarget(event.target.value)}
+            onChange={(event) => update({ target: event.target.value })}
             required
             type="number"
             value={target}
           />
         </label>
-        <div>
-          <label className="block text-sm font-medium text-zinc-300">
-            Höchstens Saisons
-            <input
-              className={INPUT_CLASS}
-              disabled={!capped}
-              inputMode="numeric"
-              max={MAX_SEASON_CAP}
-              min={MIN_SEASON_CAP}
-              onChange={(event) => setCap(event.target.value)}
-              required={capped}
-              type="number"
-              value={capped ? cap : ""}
-            />
-          </label>
-          <input name="season_cap" type="hidden" value={capped ? cap : ""} />
-          <label className="mt-1 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-zinc-300">
-            <input checked={!capped} className="h-4 w-4" onChange={(event) => setCapped(!event.target.checked)} type="checkbox" />
-            Kein Saisonlimit
-          </label>
-        </div>
+        <label className="block text-sm font-semibold">
+          Höchstens Saisons
+          <input
+            className={cn(FIELD_CLASS, "mt-2 tabular-nums")}
+            disabled={!capped}
+            inputMode="numeric"
+            max={MAX_SEASON_CAP}
+            min={MIN_SEASON_CAP}
+            onChange={(event) => update({ cap: event.target.value })}
+            placeholder="ohne Limit"
+            required={capped}
+            type="number"
+            value={capped ? cap : ""}
+          />
+        </label>
+        <input name="season_cap" type="hidden" value={capped ? cap : ""} />
+        <SwitchField checked={capped} label="Saisonlimit" onChange={(checked) => update({ capped: checked })} />
       </div>
-      <p className="text-xs text-[var(--sc-muted)]">
+      <p className="text-sm text-[var(--sc-muted)]">
         {prestigeEnabled ? `Erreicht ein Manager ${target || "das Ziel an"} Prestige, wird die nächste Saison die letzte. ` : ""}
         {capped ? `Spätestens nach Saison ${cap || "…"} wird abgerechnet.` : "Ohne Limit läuft das Spiel, bis jemand das Ziel erreicht oder der Host die letzte Saison einleitet."}
       </p>

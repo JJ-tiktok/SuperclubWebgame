@@ -9,6 +9,7 @@ type SnapInput = {
   host?: string;
   done?: Record<string, boolean>;
   ready?: Record<string, boolean>;
+  noPhilosophy?: boolean;
   turn?: string | null;
   overview?: Record<string, unknown> | null;
   scouting?: Record<string, unknown> | null;
@@ -34,6 +35,7 @@ function snap(p: SnapInput): LobbySnapshot {
       squad_size: 16,
       money: 30_000_000,
       is_ready: p.ready?.[u] ?? false,
+      philosophy_id: p.noPhilosophy ? null : "serienmeister",
     })),
     members: users.map((u) => ({ clerk_user_id: u, display_name: u, phase_done: p.done?.[u] ?? false })),
     draft: null,
@@ -123,6 +125,7 @@ describe("manager tasks: state matrix", () => {
     group?: string;
   }> = [
     { name: "lobby, not ready", snapshot: snap({ phase: "lobby" }), user: "u2", primary: /Bereitschaft melden/, open: 1 },
+    { name: "lobby, philosophy missing", snapshot: snap({ phase: "lobby", noPhilosophy: true }), user: "u2", primary: /Vereinsphilosophie wählen/, open: 2 },
     { name: "draft, own turn", snapshot: snap({ phase: "draft", turn: "club-u1" }), user: "u1", primary: /Spieler auswählen/, open: 1 },
     { name: "draft, other turn", snapshot: snap({ phase: "draft", turn: "club-u1" }), user: "u2", primary: /Club u1 wählt gerade/, open: 0, group: "waiting" },
     { name: "draft finished", snapshot: snap({ phase: "draft" }), user: "u2", primary: /Draft abschließen/, open: 1 },

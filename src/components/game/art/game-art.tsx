@@ -10,6 +10,7 @@ export function GameArt({
   fallback,
   fit = "contain",
   id,
+  preload = false,
   sizes,
 }: {
   alt?: string;
@@ -18,12 +19,13 @@ export function GameArt({
   fallback: ReactNode;
   fit?: "contain" | "cover";
   id: string;
+  preload?: boolean;
   sizes: string;
 }) {
   const src = getArtSrc(id);
   return (
     <div aria-hidden={alt ? undefined : true} className={cn("relative overflow-hidden", className)}>
-      {src ? <Image alt={alt} className={fit === "cover" ? "object-cover" : "object-contain"} fill sizes={sizes} src={src} /> : fallback}
+      {src ? <Image alt={alt} className={fit === "cover" ? "object-cover" : "object-contain"} fill preload={preload} sizes={sizes} src={src} /> : fallback}
     </div>
   );
 }
@@ -143,6 +145,16 @@ export function SponsorArt({ className, name }: { className?: string; name: stri
       id={`sponsors/${toArtSlug(name)}`}
       sizes="160px"
     />
+  );
+}
+
+/** Background of the lobby and the waiting room; needs a positioned, isolated parent. */
+export function LobbyArt() {
+  return (
+    <>
+      <GameArt className="absolute inset-0 -z-10" fallback={<StadiumDrawing stage={4} />} fit="cover" id="moods/lobby" preload sizes="(min-width: 1152px) 1152px, 100vw" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#06100d]/90 via-[#06100d]/75 to-[#06100d]/45 sm:via-[#06100d]/50 sm:to-transparent" />
+    </>
   );
 }
 

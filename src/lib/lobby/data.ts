@@ -1916,6 +1916,9 @@ export async function getSavedGamesForCurrentUser() {
       club_count: gameClubs.length,
       ready_count: gameClubs.filter((club) => club.is_ready).length,
       own_club_name: ownClub?.club_name,
+      own_club_color: ownClub?.club_color,
+      season_number: Number(game.settings?.seasonNumber ?? 1),
+      clubs: gameClubs.map((club) => ({ id: club.id, name: club.club_name, color: club.club_color, own: club.id === ownClub?.id })),
     };
   });
 }

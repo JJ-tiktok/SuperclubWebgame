@@ -171,8 +171,9 @@ export const ART_GROUPS: ArtGroup[] = [
   {
     id: "G7",
     title: "Stimmungsbilder",
-    where: "Kopf der Ansichten Draft, Deadline Day und Saisonende",
+    where: "Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende",
     slots: [
+      { id: "moods/lobby", title: "Lobby", prompt: "Hell erleuchtetes Stadion bei Nacht, Blick vom Spielertunnel auf den Rasen, Flutlicht und leichter Nebel" },
       { id: "moods/draft", title: "Draft", prompt: "Dunkler Konferenzraum mit großer Taktikwand und Spielerkarten im Lichtkegel" },
       { id: "moods/deadline-day", title: "Deadline Day", prompt: "Nächtliches Vereinsbüro, Uhr kurz vor Mitternacht, klingelnde Telefone, Regen am Fenster" },
       { id: "moods/season-end", title: "Saisonende", prompt: "Leeres Stadion nach dem Abpfiff, Konfetti auf dem Rasen, Abendsonne" },

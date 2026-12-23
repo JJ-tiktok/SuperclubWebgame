@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PlayerArt } from "@/components/game/art/game-art";
 import { getPlayerHighlights } from "@/components/game/lib/player-highlights";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
 import type { ClubPlayerSnapshot } from "@/lib/lobby/types";
@@ -30,25 +31,26 @@ export function PlayerHighlightsPanel({
     <Panel id="player-highlights">
       <PanelHeader>
         <div>
-          <PanelTitle>Kader-Highlights</PanelTitle>
-          <PanelDescription>Deine prägenden Spieler — inklusive eigener Namen.</PanelDescription>
+          <PanelTitle>Deine Gesichter der Saison</PanelTitle>
+          <PanelDescription>Die Spieler, die deinen Verein prägen.</PanelDescription>
         </div>
         <Users size={18} className="text-[var(--club-text)]" aria-hidden />
       </PanelHeader>
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 2xl:grid-cols-4">
         {highlights.map((entry) => {
           const Icon = CATEGORY_ICONS[entry.category];
           return (
             <div
-              className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3"
+              className="relative isolate min-h-36 overflow-hidden rounded-xl border border-zinc-800 bg-[radial-gradient(circle_at_85%_30%,rgba(var(--club-rgb),0.55),transparent_60%)] p-4 pr-28"
               key={entry.category}
             >
-              <div className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-zinc-500">
-                <Icon size={14} className="text-[var(--club-text)]" aria-hidden />
+              <PlayerArt className="absolute -right-1 bottom-0 -z-10 h-[8.25rem] w-[6.6rem] rounded-none bg-transparent" name={entry.displayName} position={entry.player.player.position} sizes="128px" />
+              <div className="mb-2 flex items-start gap-1.5 text-xs font-semibold text-[var(--sc-muted)]">
+                <Icon size={14} className="mt-px shrink-0 text-[var(--sc-amber)]" aria-hidden />
                 {entry.label}
               </div>
-              <p className="text-base font-semibold text-zinc-50">{entry.displayName}</p>
+              <p className="text-lg font-extrabold leading-tight text-zinc-50">{entry.displayName}</p>
               <p className="mt-1 text-sm text-zinc-400">{entry.detail}</p>
               <p className="mt-2 text-xs text-zinc-500">
                 {entry.player.player.position}

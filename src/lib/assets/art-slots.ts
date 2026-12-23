@@ -199,12 +199,20 @@ export const ART_GROUPS: ArtGroup[] = [
   {
     id: "G7",
     title: "Stimmungsbilder",
-    where: "Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende",
+    where: "Lobby und Kopf der meisten Ansichten",
     slots: [
       { id: "moods/lobby", title: "Lobby", prompt: "Hell erleuchtetes Stadion bei Nacht, Blick vom Spielertunnel auf den Rasen, Flutlicht und leichter Nebel" },
       { id: "moods/draft", title: "Draft", prompt: "Dunkler Konferenzraum mit großer Taktikwand und Spielerkarten im Lichtkegel" },
       { id: "moods/deadline-day", title: "Deadline Day", prompt: "Nächtliches Vereinsbüro, Uhr kurz vor Mitternacht, klingelnde Telefone, Regen am Fenster" },
       { id: "moods/season-end", title: "Saisonende", prompt: "Leeres Stadion nach dem Abpfiff, Konfetti auf dem Rasen, Abendsonne" },
+      { id: "moods/transfer", title: "Transfermarkt", prompt: "Handschlag zwischen Manager und Berater nachts vor einem Privatjet auf nassem Rollfeld, junger Spieler mit Sporttasche" },
+      { id: "moods/squad", title: "Kader", prompt: "Moderne Umkleide mit grünen Trikots in Holzspinden, nachdenklicher Trainer auf der Bank" },
+      { id: "moods/office", title: "Büro", prompt: "Abendliches Vereinsbüro mit Holzschreibtisch und Blick auf das beleuchtete Stadion" },
+      { id: "moods/table", title: "Tabelle", prompt: "Erfundene Meistertrophäe aus smaragdgrünem Kristall mit goldenem Fußball, volles Stadion, goldenes Konfetti" },
+      { id: "moods/offseason", title: "Saisonpause und Training", prompt: "Training bei Sonnenuntergang, Trainer mit Klemmbrett von hinten" },
+      { id: "moods/matchday", title: "Spieltag", prompt: "Zwei Mannschaften laufen durch den Tunnel in ein volles Flutlichtstadion" },
+      { id: "moods/cup", title: "Continental Cup", prompt: "Großer goldener Pokal vor einem Stadion mit Feuerwerk" },
+      { id: "moods/scouting", title: "Scouting", prompt: "Scout im Mantel mit Fernglas auf der Tribüne eines kleinen Platzes in der Dämmerung" },
     ].map((slot) => ({
       ...slot,
       width: 1600,

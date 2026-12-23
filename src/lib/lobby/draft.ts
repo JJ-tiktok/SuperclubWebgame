@@ -25,11 +25,11 @@ export const DRAFT_PLAYER_SELECT = DRAFT_PLAYER_COLUMNS.join(", ");
 export type DraftOverviewPositionKey = "GK" | "DEF" | "MID" | "ATT" | "UTIL";
 
 export const DRAFT_OVERVIEW_POSITIONS: Array<{ key: DraftOverviewPositionKey; label: string }> = [
-  { key: "GK", label: "GK" },
-  { key: "DEF", label: "DEF" },
-  { key: "MID", label: "MID" },
-  { key: "ATT", label: "ATT" },
-  { key: "UTIL", label: "UTIL" },
+  { key: "GK", label: "TW" },
+  { key: "DEF", label: "ABW" },
+  { key: "MID", label: "MF" },
+  { key: "ATT", label: "ANG" },
+  { key: "UTIL", label: "Allr." },
 ];
 
 const positions = new Set<PlayerCardPosition>(["GK", "DEF", "MID", "ATT"]);

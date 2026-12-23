@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Check, ChevronDown, ChevronRight, Clock, Crown } from "lucide-react";
+import { MoodBackdrop, type Mood } from "@/components/game/art/game-art";
 import { ClubBadge } from "@/components/game/club-badge";
 import { TaskAction, TaskGroups, taskHref } from "@/components/game/tasks/task-ui";
 import type { ManagerTasks } from "@/lib/lobby/manager-tasks";
@@ -17,6 +18,16 @@ function heroTag(tasks: ManagerTasks) {
   if (primary.group === "waiting") return "Warten";
   if (primary.host) return "Spielleitung";
   return tasks.openCount > 1 ? `Du bist dran · ${tasks.openCount} offen` : "Du bist dran";
+}
+
+/** The picture behind the next step follows the phase of the game. */
+function heroMood(phase: LobbySnapshot["game"]["phase"]): Mood {
+  if (phase === "lobby") return "lobby";
+  if (phase === "draft") return "draft";
+  if (phase === "deadline_day") return "deadline-day";
+  if (phase === "champions_league") return "cup";
+  if (phase === "season_end" || phase === "completed") return "season-end";
+  return phase === "season" || phase === "prematch" || phase === "match" ? "matchday" : "offseason";
 }
 
 /** The own next step with exactly one primary action, or the reason we wait. */
@@ -45,17 +56,17 @@ export function NextStepHero({
   return (
     <section
       aria-live="polite"
-      className="relative overflow-hidden rounded-2xl border border-[#416858] bg-[var(--sc-surface)] p-4 sm:p-6"
+      className="relative isolate flex flex-col justify-end overflow-hidden rounded-2xl border border-[#416858] bg-[var(--sc-surface)] p-5 shadow-xl shadow-black/40 sm:min-h-[340px] sm:p-7"
       id="naechster-schritt"
-      style={{ backgroundImage: "radial-gradient(ellipse at 100% 0, rgba(var(--club-rgb, 35 81 64), 0.45), transparent 65%)" }}
     >
+      <MoodBackdrop mood={heroMood(snapshot.game.phase)} preload />
       <p className={cn("text-xs font-bold uppercase tracking-[0.1em]", waiting ? "text-[var(--sc-muted)]" : "text-[var(--sc-lime)]")}>
         {heroTag(tasks)}
       </p>
-      <h2 className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-[var(--sc-text)] sm:text-[32px]">
+      <h2 className="mt-1.5 max-w-xl text-[28px] font-extrabold leading-[1.08] tracking-tight text-[var(--sc-text)] sm:text-[42px]">
         {tasks.state === "loading" ? "Einen Moment …" : primary?.title ?? (tasks.state === "spectator" ? "Du siehst bei diesem Spiel zu." : "Alles erledigt")}
       </h2>
-      <p className="mt-2 max-w-2xl text-[15px] text-[var(--sc-muted)] sm:text-base">
+      <p className="mt-3 max-w-lg text-[15px] text-zinc-200 sm:text-lg">
         {tasks.state === "loading"
           ? "Die Daten für deine nächste Aufgabe werden geladen."
           : primary?.reason ?? (tasks.progress || "Für dich ist gerade nichts zu tun.")}
@@ -117,7 +128,7 @@ export function NextStepHero({
       ) : null}
 
       {rest.length > 0 && !(showChecklist && rest.length === optionalTasks.length) ? (
-        <details className="group mt-5 rounded-xl border border-[var(--sc-line)] bg-black/15">
+        <details className="group mt-5 rounded-xl border border-white/15 bg-[#07120e]/80">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 text-sm font-semibold [&::-webkit-details-marker]:hidden">
             <span>
               Alle Aufgaben ({rest.length})

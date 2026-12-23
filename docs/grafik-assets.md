@@ -1,6 +1,6 @@
 # Grafik-Assets
 
-Diese Liste nennt alle 231 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
+Diese Liste nennt alle 239 Grafiken, für die das Spiel einen Platz hat. Sie entsteht aus `src/lib/assets/art-slots.ts` (`npm run assets:doc`).
 
 ## So kommt eine Grafik ins Spiel
 
@@ -312,7 +312,7 @@ Prompts:
 
 ## G7 Stimmungsbilder
 
-Zu sehen in: Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende.
+Zu sehen in: Lobby und Kopf der meisten Ansichten.
 
 | Datei | Inhalt | Größe | Hintergrund | Vorhanden |
 | --- | --- | --- | --- | --- |
@@ -320,6 +320,14 @@ Zu sehen in: Lobby und Kopf der Ansichten Draft, Deadline Day und Saisonende.
 | `moods/draft` | Draft | 1600 × 500 | deckend | ja |
 | `moods/deadline-day` | Deadline Day | 1600 × 500 | deckend | ja |
 | `moods/season-end` | Saisonende | 1600 × 500 | deckend | ja |
+| `moods/transfer` | Transfermarkt | 1600 × 500 | deckend | ja |
+| `moods/squad` | Kader | 1600 × 500 | deckend | ja |
+| `moods/office` | Büro | 1600 × 500 | deckend | ja |
+| `moods/table` | Tabelle | 1600 × 500 | deckend | ja |
+| `moods/offseason` | Saisonpause und Training | 1600 × 500 | deckend | ja |
+| `moods/matchday` | Spieltag | 1600 × 500 | deckend | ja |
+| `moods/cup` | Continental Cup | 1600 × 500 | deckend | ja |
+| `moods/scouting` | Scouting | 1600 × 500 | deckend | ja |
 
 Prompts:
 
@@ -327,6 +335,14 @@ Prompts:
 - `moods/draft`: Dunkler Konferenzraum mit großer Taktikwand und Spielerkarten im Lichtkegel. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/deadline-day`: Nächtliches Vereinsbüro, Uhr kurz vor Mitternacht, klingelnde Telefone, Regen am Fenster. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 - `moods/season-end`: Leeres Stadion nach dem Abpfiff, Konfetti auf dem Rasen, Abendsonne. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/transfer`: Handschlag zwischen Manager und Berater nachts vor einem Privatjet auf nassem Rollfeld, junger Spieler mit Sporttasche. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/squad`: Moderne Umkleide mit grünen Trikots in Holzspinden, nachdenklicher Trainer auf der Bank. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/office`: Abendliches Vereinsbüro mit Holzschreibtisch und Blick auf das beleuchtete Stadion. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/table`: Erfundene Meistertrophäe aus smaragdgrünem Kristall mit goldenem Fußball, volles Stadion, goldenes Konfetti. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/offseason`: Training bei Sonnenuntergang, Trainer mit Klemmbrett von hinten. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/matchday`: Zwei Mannschaften laufen durch den Tunnel in ein volles Flutlichtstadion. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/cup`: Großer goldener Pokal vor einem Stadion mit Feuerwerk. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
+- `moods/scouting`: Scout im Mantel mit Fernglas auf der Tribüne eines kleinen Platzes in der Dämmerung. Breites Querformat, linke Hälfte ruhig und dunkel für Text. Stil: moderne, klare Fußball-Illustration, kräftige Flächen, feine Lichtkanten, dunkles Grün und Limette als Grundstimmung. Keine Schrift, keine echten Marken, Vereine oder Personen.
 
 ## G8 Gebäude in Ausbaustufen
 

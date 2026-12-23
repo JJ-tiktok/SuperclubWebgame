@@ -72,31 +72,31 @@ const formationLayouts: Record<FormationKey, FormationSlot[]> = {
     ...rowSlots("ATT", 3, 16),
     ...rowSlots("MID", 4, 44),
     ...rowSlots("DEF", 3, 72),
-    { id: "gk", label: "GK", required: true, zone: "GK", x: 50, y: 89 },
+    { id: "gk", label: "TW", required: true, zone: "GK", x: 50, y: 89 },
   ],
   "4-4-2": [
     ...rowSlots("ATT", 2, 16),
     ...rowSlots("MID", 4, 44),
     ...rowSlots("DEF", 4, 72),
-    { id: "gk", label: "GK", required: true, zone: "GK", x: 50, y: 89 },
+    { id: "gk", label: "TW", required: true, zone: "GK", x: 50, y: 89 },
   ],
   "4-3-3": [
     ...rowSlots("ATT", 3, 16),
     ...rowSlots("MID", 3, 44),
     ...rowSlots("DEF", 4, 72),
-    { id: "gk", label: "GK", required: true, zone: "GK", x: 50, y: 89 },
+    { id: "gk", label: "TW", required: true, zone: "GK", x: 50, y: 89 },
   ],
   "3-5-2": [
     ...rowSlots("ATT", 2, 16),
     ...rowSlots("MID", 5, 44),
     ...rowSlots("DEF", 3, 72),
-    { id: "gk", label: "GK", required: true, zone: "GK", x: 50, y: 89 },
+    { id: "gk", label: "TW", required: true, zone: "GK", x: 50, y: 89 },
   ],
   "5-3-2": [
     ...rowSlots("ATT", 2, 16),
     ...rowSlots("MID", 3, 44),
     ...rowSlots("DEF", 5, 72),
-    { id: "gk", label: "GK", required: true, zone: "GK", x: 50, y: 89 },
+    { id: "gk", label: "TW", required: true, zone: "GK", x: 50, y: 89 },
   ],
 };
 
@@ -690,7 +690,7 @@ function rowSlots(zone: "ATT" | "DEF" | "MID", count: number, y: number): Format
 
   return (xByCount[count] ?? []).map((x, index) => ({
     id: `${zone.toLowerCase()}-${index + 1}`,
-    label: zone,
+    label: zone === "DEF" ? "ABW" : zone === "MID" ? "MF" : "ANG",
     required: true,
     x,
     y,
@@ -967,7 +967,7 @@ function LineupPlayerCard({
   variant: "draft" | "lineup";
 }) {
   const isOffPos = offPosPenalty > 0;
-  const penaltyLabel = !isFinite(offPosPenalty) || offPosPenalty >= 10 ? "GK" : `-${offPosPenalty}★`;
+  const penaltyLabel = !isFinite(offPosPenalty) || offPosPenalty >= 10 ? "TW" : `-${offPosPenalty}★`;
 
   return (
     <div className={cn("relative", isLineupPlayerBlocked(player) ? "opacity-55 grayscale" : "")}>

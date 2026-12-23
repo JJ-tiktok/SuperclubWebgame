@@ -18,11 +18,11 @@ export function Metric({
   value: string;
 }) {
   return (
-    <div className="min-w-0 rounded-xl border border-[var(--sc-line)] bg-black/20 p-3 sm:p-4">
+    <div className="min-w-0 rounded-2xl border border-[var(--sc-line)] bg-[var(--sc-surface)] bg-gradient-to-b from-white/[0.04] to-transparent p-3 sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--sc-muted)]">{label}</p>
-          <p className="sc-num mt-1 break-words text-lg font-bold text-zinc-50 sm:mt-2 sm:text-xl">{value}</p>
+          <p className="text-sm text-[var(--sc-muted)]">{label}</p>
+          <p className="sc-num mt-1 break-words text-xl font-extrabold text-zinc-50 sm:text-2xl">{value}</p>
           <p className="mt-0.5 text-xs text-[var(--sc-muted)] sm:mt-1">{detail}</p>
         </div>
         <Icon size={16} className="hidden shrink-0 text-[var(--club-text)] sm:block" aria-hidden />

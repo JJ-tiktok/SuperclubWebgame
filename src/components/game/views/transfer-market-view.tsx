@@ -4,22 +4,15 @@ import {
   ArrowDown,
   ArrowLeftRight,
   ArrowUp,
-  Banknote,
-  CalendarDays,
   Gavel,
   ShoppingCart,
   Target,
   UserCheck,
-  UserMinus,
-  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
-import {
-  sellClubPlayerAction,
-} from "@/app/games/actions/scouting";
+import { useState, type ReactNode } from "react";
 import {
   acceptPoachRequestAction,
   cancelPoachRequestAction,
@@ -35,17 +28,17 @@ import {
 import {
   formatMoney,
   formatSavedAt,
-  formatStars,
   getScoutingCheckLabel,
 } from "@/components/game/lib/dashboard-helpers";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
-import { Metric, SmallInfo } from "@/components/game/shared/metric";
-import { SquadPositionBreakdown } from "@/components/game/shared/squad-breakdown";
+import { SellPlayerCard } from "@/components/game/transfer/sell-player-card";
+import { MoodBanner } from "@/components/game/art/game-art";
+import { ClubBadge } from "@/components/game/club-badge";
+import { FilterChip, playsFilteredPosition, SQUAD_POSITION_FILTERS, type SquadPositionFilter } from "@/components/game/shared/filter-chip";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
-import { isQualifiedTransferProfit } from "@/lib/lobby/prestige";
 import { resolvePoachAttractivenessStars } from "@/lib/lobby/club-status";
 import { MAX_SQUAD_SIZE } from "@/lib/game/rules";
 import {
@@ -72,14 +65,29 @@ import type {
   TransferOfferSnapshot,
 } from "@/lib/lobby/types";
 
-import { formatTransferPlayerMeta, getPlayerPositionLabel } from "@/components/game/dashboard-shared";
-import { getPhaseLabel } from "@/lib/lobby/phases";
+import { formatTransferPlayerMeta } from "@/components/game/dashboard-shared";
 import { cn } from "@/lib/utils";
 
-const ZONE_LABEL: Record<string, string> = { GK: "Tor", DEF: "Abwehr", MID: "Mittelfeld", ATT: "Angriff" };
+type TransferTab = "sell" | "offers" | "poach";
+
+/** Figure in the head of the market. */
+function HeadFigure({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 backdrop-blur-sm sm:px-4">
+      <dt className="text-xs text-zinc-300">{label}</dt>
+      <dd className={cn("sc-num text-base font-extrabold sm:text-xl", warn ? "text-[var(--sc-amber)]" : "text-white")}>{value}</dd>
+    </div>
+  );
+}
+
+function EmptyNote({ children }: { children: ReactNode }) {
+  return <div className="rounded-xl border border-dashed border-[var(--sc-line-strong)] bg-black/15 px-4 py-6 text-center text-sm text-[var(--sc-muted)]">{children}</div>;
+}
 
 export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const searchParams = useSearchParams();
+  const [positionFilter, setPositionFilter] = useState<SquadPositionFilter>("all");
+  const [chosenTab, setChosenTab] = useState<TransferTab | null>(null);
   const [sort, setSort] = useState<{ key: SquadSortKey; ascending: boolean }>({ key: "position", ascending: false });
   const poachError = searchParams.get("poach_error");
   const poachSuccess = searchParams.get("poach_success") === "1";
@@ -129,6 +137,23 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
     (snapshot.rules2?.contracts ?? []).filter((contract) => contract.state === "pending").map((contract) => contract.club_player_id),
   );
 
+  const incomingCount = (transferMarket?.incoming_offers.length ?? 0) + (transferMarket?.incoming_poach_requests.length ?? 0);
+  const outgoingCount = (transferMarket?.outgoing_offers.length ?? 0) + (transferMarket?.outgoing_poach_requests.length ?? 0);
+  const poachableCount = poachingEnabled ? (transferMarket?.poachable_clubs ?? []).reduce((sum, entry) => sum + entry.players.length, 0) : 0;
+  // Until the manager picks a tab: whatever is waiting for an answer comes first.
+  const tab: TransferTab = chosenTab ?? (poachError || poachSuccess ? "poach" : incomingCount > 0 ? "offers" : "sell");
+  const tabs: Array<{ count: number; key: TransferTab; label: string }> = [
+    { count: squadSize, key: "sell", label: "Verkaufen" },
+    { count: incomingCount + outgoingCount, key: "offers", label: "Angebote" },
+    { count: poachableCount, key: "poach", label: "Abwerben" },
+  ];
+  const visibleSquad = sortSquad(
+    overview.squad.filter((owned) => playsFilteredPosition(owned.player, positionFilter)),
+    getSortValues,
+    sort.key,
+    sort.ascending,
+  );
+
   return (
     <div className="space-y-4">
       {poachError ? (
@@ -141,42 +166,51 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
           Abwerbungsangebot wurde gesendet.
         </div>
       ) : null}
-      <Panel>
-        <PanelHeader>
-          <div>
-            <PanelTitle>Transfermarkt</PanelTitle>
-            <PanelDescription>Verkaufe Spieler an den Pool und verwalte offene Manager-Angebote.</PanelDescription>
-          </div>
-          <ShoppingCart size={18} className="text-[var(--club-text)]" aria-hidden />
-        </PanelHeader>
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
-          <Metric detail="aktueller Kontostand" icon={Banknote} label="Budget" value={formatMoney(overview.finance.money)} />
-          <Metric detail="Verkäufe an den Pool" icon={UserMinus} label="Verkäufe" value={`${salesCount} von 2`} />
-          <Metric detail="an andere Manager" icon={ArrowLeftRight} label="Abgänge" value={`${managerDeparturesCount} von ${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} />
-          <Metric
-            detail={transfersBlocked ? "durch Game-Changer gesperrt" : isOffseason ? "Transfers möglich" : "Transfers nur in der Saisonpause"}
-            icon={CalendarDays}
-            label="Phase"
-            value={getPhaseLabel(snapshot.game.phase)}
-          />
-        </div>
-        <nav aria-label="Bereiche im Transfermarkt" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-          {[
-            { href: "#pool", label: "Verkaufen" },
-            { href: "#incoming", label: `Angebote${(transferMarket?.incoming_offers.length ?? 0) > 0 ? ` (${transferMarket!.incoming_offers.length})` : ""}` },
-            { href: "#outgoing", label: `Deine Anfragen${(transferMarket?.outgoing_offers.length ?? 0) > 0 ? ` (${transferMarket!.outgoing_offers.length})` : ""}` },
-            { href: "#poaching", label: "Abwerben" },
-          ].map((item) => (
-            <a
-              className="inline-flex h-11 shrink-0 items-center rounded-lg border border-[var(--sc-line-strong)] px-3 text-sm font-semibold text-zinc-100 hover:bg-white/5"
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </a>
-          ))}
-        </nav>
-      </Panel>
+      <MoodBanner
+        mood="transfer"
+        text={
+          transfersBlocked
+            ? "Eine Karte sperrt gerade alle Transfers."
+            : isOffseason
+              ? "Der Markt ist offen. Verkaufe, verhandle oder wirb der Konkurrenz einen Star ab."
+              : "Der Markt ist zu. In der Saisonpause geht es weiter."
+        }
+        title="Transfermarkt"
+      >
+        <dl className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+          <HeadFigure label="Budget" value={formatMoney(overview.finance.money)} />
+          <HeadFigure label="Kader" value={`${squadSize} / ${MAX_SQUAD_SIZE}`} warn={squadOverCapacity} />
+          <HeadFigure label="Verkäufe" value={`${salesCount} / 2`} warn={salesCount >= 2} />
+          <HeadFigure label="An Manager" value={`${managerDeparturesCount} / ${MANAGER_TRANSFER_DEPARTURE_LIMIT}`} warn={managerDeparturesCount >= MANAGER_TRANSFER_DEPARTURE_LIMIT} />
+        </dl>
+      </MoodBanner>
+
+      <div aria-label="Bereiche im Transfermarkt" className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--sc-line)] bg-black/30 p-1" role="group">
+        {tabs.map((item) => (
+          <button
+            aria-pressed={tab === item.key}
+            className={cn(
+              "flex min-h-12 items-center justify-center gap-1 rounded-xl px-1 text-[13px] font-bold transition sm:gap-2 sm:text-base",
+              tab === item.key ? "bg-[var(--sc-lime)] text-[var(--sc-lime-ink)]" : "text-zinc-200 hover:bg-white/5",
+            )}
+            key={item.key}
+            onClick={() => setChosenTab(item.key)}
+            type="button"
+          >
+            {item.label}
+            {item.count > 0 ? (
+              <span
+                className={cn(
+                  "sc-num rounded-full px-1.5 py-0.5 text-xs sm:px-2",
+                  tab === item.key ? "bg-black/15" : item.key === "offers" && incomingCount > 0 ? "bg-[var(--sc-amber)] text-black" : "bg-white/10",
+                )}
+              >
+                {item.count}
+              </span>
+            ) : null}
+          </button>
+        ))}
+      </div>
 
       {transferMarket?.setup_error ? (
         <Panel className="border-amber-700 bg-amber-950/25">
@@ -190,145 +224,86 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       ) : null}
 
-      <Panel id="pool">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Eigener Kader</PanelTitle>
-            <PanelDescription>
-              {squadOverCapacity
-                ? `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${squadSize - MAX_SQUAD_SIZE} Entlassung(en) nötig`
-                : `${squadSize} / ${MAX_SQUAD_SIZE} Spieler · ${MAX_SQUAD_SIZE - squadSize} Plätze frei`}
-            </PanelDescription>
-          </div>
-          <Users size={18} className="text-[var(--club-text)]" aria-hidden />
-        </PanelHeader>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Badge tone={isReleaseMode ? "amber" : saleCheck.ok ? "green" : "red"}>
-            {isReleaseMode ? "Entlassungen nötig" : saleCheck.ok ? "Verkauf möglich" : getScoutingCheckLabel(saleCheck)}
-          </Badge>
-          <Badge tone={squadOverCapacity ? "red" : squadSize >= MAX_SQUAD_SIZE ? "amber" : "neutral"}>
-            {squadSize} / {MAX_SQUAD_SIZE} Spieler
-          </Badge>
-        </div>
-        {overview.squad.length > 0 ? <div className="mb-4"><SquadPositionBreakdown squad={overview.squad} /></div> : null}
-        {overview.squad.length > 1 ? (
-          <div className="mb-4">
-            <p className="mb-2 text-xs font-medium text-[var(--sc-muted)]" id="pool-sort-label">Sortieren nach</p>
-            <div aria-labelledby="pool-sort-label" className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" role="group">
-              {SQUAD_SORT_OPTIONS.map((option) => {
-                const active = sort.key === option.key;
-                const Arrow = sort.ascending ? ArrowUp : ArrowDown;
-                return (
+      {tab === "sell" ? (
+        <Panel id="pool">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <PanelTitle>Wen gibst du ab?</PanelTitle>
+              <PanelDescription>
+                {squadOverCapacity
+                  ? `Dein Kader ist zu groß: ${squadSize - MAX_SQUAD_SIZE} Entlassung(en) nötig. Dafür gibt es kein Geld.`
+                  : saleCheck.ok
+                    ? "Das Geld ist sofort da, der Spieler sofort weg."
+                    : getScoutingCheckLabel(saleCheck)}
+              </PanelDescription>
+            </div>
+            {overview.squad.length > 1 ? (
+              <div className="flex items-center gap-2">
+                <label className="text-sm text-[var(--sc-muted)]" htmlFor="pool-sort">Sortieren</label>
+                <select
+                  className="h-11 rounded-lg border border-[var(--sc-line-strong)] bg-[var(--sc-bg)] px-3 text-sm font-semibold text-zinc-100"
+                  id="pool-sort"
+                  onChange={(event) => setSort({ key: event.target.value as SquadSortKey, ascending: false })}
+                  value={sort.key}
+                >
+                  {SQUAD_SORT_OPTIONS.map((option) => (
+                    <option key={option.key} value={option.key}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+                {sort.key !== "position" ? (
                   <button
-                    aria-label={active && option.key !== "position" ? `${option.label}, ${sort.ascending ? "niedrigste" : "höchste"} zuerst` : undefined}
-                    aria-pressed={active}
-                    className={cn(
-                      "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-semibold transition",
-                      active ? "border-zinc-100 bg-zinc-100 text-zinc-950" : "border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5",
-                    )}
-                    key={option.key}
-                    onClick={() => setSort({ key: option.key, ascending: active && option.key !== "position" && !sort.ascending })}
+                    aria-label={sort.ascending ? "Niedrigste zuerst, umdrehen" : "Höchste zuerst, umdrehen"}
+                    className="grid h-11 w-11 place-items-center rounded-lg border border-[var(--sc-line-strong)] hover:bg-white/5"
+                    onClick={() => setSort({ ...sort, ascending: !sort.ascending })}
                     type="button"
                   >
-                    {option.label}
-                    {active && option.key !== "position" ? <Arrow size={14} aria-hidden /> : null}
+                    {sort.ascending ? <ArrowUp className="h-4 w-4" aria-hidden /> : <ArrowDown className="h-4 w-4" aria-hidden />}
                   </button>
-                );
-              })}
-            </div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-        {overview.squad.length === 0 ? (
-          <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-4 text-sm text-zinc-400">Keine Spieler im Kader.</div>
-        ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {sortSquad(overview.squad, getSortValues, sort.key, sort.ascending).map((owned) => {
-              const card = mapOwnedPlayerToCardData(owned);
-              const positionLabel = getPlayerPositionLabel(owned.player);
-              const currentStars = Number(owned.current_stars);
-              const maxStars = Number(owned.player.skill_max ?? card.skill.max);
-              const salePayout = squadOverCapacity ? 0 : getCardScoutingMoney(card.market);
-              const purchasePrice = owned.purchase_price ?? null;
-              const poolProfit = purchasePrice != null ? salePayout - purchasePrice : null;
-              const isUnavailable = isPlayerUnavailableForSeason(seasonNumber, owned.unavailable_until_season);
-              const contractPending = pendingContractIds.has(owned.id);
-              const poolProfitLabel =
-                poolProfit == null ? "—" : `${poolProfit > 0 ? "+" : ""}${formatMoney(poolProfit)}`;
-              const poolProfitClassName =
-                poolProfit == null
-                  ? "text-zinc-500"
-                  : isQualifiedTransferProfit(salePayout, purchasePrice)
-                    ? "text-lime-300"
-                    : poolProfit > 0
-                      ? "text-emerald-300"
-                      : poolProfit < 0
-                        ? "text-red-400"
-                        : "text-zinc-500";
+          {overview.squad.length === 0 ? (
+            <EmptyNote>Noch keine Spieler im Kader.</EmptyNote>
+          ) : (
+            <>
+              <div aria-label="Nach Position filtern" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0" role="group">
+                {SQUAD_POSITION_FILTERS.map((filter) => (
+                  <FilterChip
+                    active={positionFilter === filter.key}
+                    count={overview.squad.filter((owned) => playsFilteredPosition(owned.player, filter.key)).length}
+                    key={filter.key}
+                    label={filter.label}
+                    onClick={() => setPositionFilter(filter.key)}
+                  />
+                ))}
+              </div>
+              {visibleSquad.length === 0 ? <EmptyNote>Auf dieser Position hast du niemanden.</EmptyNote> : null}
+              <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-8 xl:grid-cols-4 2xl:grid-cols-5">
+                {visibleSquad.map((owned) => (
+                  <SellPlayerCard
+                    contractPending={pendingContractIds.has(owned.id)}
+                    countsForGoal={ownClub.philosophy_id === "transfergenie"}
+                    key={owned.id}
+                    owned={owned}
+                    releaseMode={isReleaseMode}
+                    saleAllowed={saleCheck.ok}
+                    salePaysNothing={squadOverCapacity}
+                    snapshot={snapshot}
+                    unavailable={isPlayerUnavailableForSeason(seasonNumber, owned.unavailable_until_season)}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </Panel>
+      ) : null}
 
-              return (
-                <div className="grid gap-3 rounded-lg border border-zinc-800 bg-zinc-900/55 p-3 sm:grid-cols-[132px_minmax(0,1fr)]" key={owned.id}>
-                  <div className="hidden sm:block">
-                    <PlayerCard disabled={owned.injured || isUnavailable} player={card} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
-                  </div>
-                  <div className="flex min-w-0 flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="break-words text-base font-semibold text-zinc-50">{getClubPlayerDisplayName(owned)}</p>
-                          <p className="mt-1 text-sm text-zinc-400">{positionLabel}</p>
-                        </div>
-                        <Badge tone={isUnavailable ? "amber" : owned.injured ? "red" : "green"}>
-                          {isUnavailable ? "gesperrt (Saison)" : owned.injured ? "verletzt" : "fit"}
-                        </Badge>
-                      </div>
-                      <dl className="sc-num mt-2 divide-y divide-white/5 text-sm">
-                        {[
-                          ["Stärke", `${formatStars(currentStars)} von max. ${formatStars(maxStars)} Sternen`, ""],
-                          ["Einsatz", owned.current_zone === "bench" ? "Bank" : (ZONE_LABEL[owned.current_zone] ?? owned.current_zone), ""],
-                          ["Kaufpreis", purchasePrice != null ? formatMoney(purchasePrice) : "—", ""],
-                          ["Transferwert", formatMoney(getCardTransferMoney(card.market)), ""],
-                          [squadOverCapacity ? "Erlös bei Entlassung" : "Erlös beim Verkauf", formatMoney(salePayout), "font-semibold text-zinc-50"],
-                          ["Gewinn ggü. Kaufpreis", poolProfitLabel, poolProfitClassName],
-                        ].map(([label, value, valueClass]) => (
-                          <div className="flex items-baseline justify-between gap-3 py-1" key={label}>
-                            <dt className="text-xs text-zinc-400">{label}</dt>
-                            <dd className={cn("text-right text-zinc-200", valueClass)}>{value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </div>
-                    {contractPending ? (
-                      <div className="space-y-2">
-                        <p className="text-sm text-[var(--sc-amber)]">Vertrag ausgelaufen: kein Verkauf möglich. Entscheide erst, ob du verlängerst oder ihn ziehen lässt.</p>
-                        <Link
-                          className="inline-flex min-h-11 items-center rounded-lg border border-[var(--sc-line-strong)] px-3 text-sm font-semibold text-zinc-100 hover:bg-white/5"
-                          href={`/games/${snapshot.game.room_code}?view=office#contracts`}
-                        >
-                          Zum Vertrag
-                        </Link>
-                      </div>
-                    ) : (
-                    <form action={sellClubPlayerAction}>
-                      <input name="game_id" type="hidden" value={snapshot.game.id} />
-                      <input name="room_code" type="hidden" value={snapshot.game.room_code} />
-                      <input name="club_player_id" type="hidden" value={owned.id} />
-                      <input name="return_view" type="hidden" value="transfer" />
-                      <Button disabled={!saleCheck.ok} size="sm" type="submit" variant={isReleaseMode ? "secondary" : "outline"}>
-                        <UserMinus size={14} aria-hidden />
-                        {isReleaseMode ? `Entlassen · ${formatMoney(salePayout)}` : `Für ${formatMoney(salePayout)} verkaufen`}
-                      </Button>
-                    </form>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Panel>
-
+      {tab === "offers" ? (
       <div className="grid gap-4 xl:grid-cols-2">
-        <Panel className="bg-zinc-950/75" id="incoming">
+        <Panel id="incoming">
           <PanelHeader>
             <div>
               <PanelTitle>Eingehende Angebote</PanelTitle>
@@ -337,9 +312,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             <Gavel size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {!transferMarket || transferMarket.incoming_offers.length === 0 ? (
-            <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-              Keine eingehenden Angebote.
-            </div>
+            <EmptyNote>Keine eingehenden Angebote.</EmptyNote>
           ) : (
             <div className="space-y-3">
               {transferMarket.incoming_offers.map((offer) => (
@@ -348,7 +321,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             </div>
           )}
         </Panel>
-        <Panel className="bg-zinc-950/75" id="outgoing">
+        <Panel id="outgoing">
           <PanelHeader>
             <div>
               <PanelTitle>Ausgehende Anfragen</PanelTitle>
@@ -357,9 +330,12 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
             <ShoppingCart size={18} className="text-[var(--club-text)]" aria-hidden />
           </PanelHeader>
           {!transferMarket || transferMarket.outgoing_offers.length === 0 ? (
-            <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-              Keine ausgehenden Angebote.
-            </div>
+            <EmptyNote>
+              Du hast gerade nichts angefragt.
+              <Link className="mt-3 flex min-h-11 items-center justify-center font-semibold text-[var(--sc-lime)] underline-offset-4 hover:underline" href={`/games/${snapshot.game.room_code}?view=squad`}>
+                Kader der Konkurrenz ansehen
+              </Link>
+            </EmptyNote>
           ) : (
             <div className="space-y-3">
               {transferMarket.outgoing_offers.map((offer) => (
@@ -370,8 +346,9 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       </div>
 
-      <div className="scroll-mt-24" id="poaching" />
-      {transferMarket?.poach_setup_error ? (
+      ) : null}
+
+      {tab === "sell" ? null : transferMarket?.poach_setup_error ? (
         <Panel className="border-amber-700 bg-amber-950/25">
           <PanelHeader>
             <div>
@@ -383,29 +360,26 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
         </Panel>
       ) : (
         <>
-          <Panel className="bg-zinc-950/75" id="poaching-panel">
+          {tab === "poach" ? (
+          <Panel id="poaching-panel">
             <PanelHeader>
               <div>
-                <PanelTitle>Abwerbung unzufriedener Spieler</PanelTitle>
+                <PanelTitle>Unzufriedene Stars der Konkurrenz</PanelTitle>
                 <PanelDescription>
-                  Nur in der Saisonpause. Dein Vereinsstatus ({ownPoachAttractiveness} Sterne) erlaubt Abwerbungen von Spielern, die beim Gegner über seinem Status liegen. Pro Saison nur ein Angebot pro anderem Verein.
+                  Wer besser ist als sein Verein, will weg, aber nur zu einem Verein, der zu ihm passt. Du lockst Spieler mit bis zu {ownPoachAttractiveness} Sternen. Pro Saison ein Angebot je Verein.
                 </PanelDescription>
               </div>
               <Target size={18} className="text-[var(--club-text)]" aria-hidden />
             </PanelHeader>
             {!poachingEnabled ? (
-              <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-                Abwerbungen sind aktuell nicht möglich.
-              </div>
+              <EmptyNote>Abwerbungen sind aktuell nicht möglich.</EmptyNote>
             ) : !transferMarket || transferMarket.poachable_clubs.length === 0 ? (
-              <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-                Aktuell keine abwerbbaren Spieler bei anderen Managern.
-              </div>
+              <EmptyNote>Aktuell keine abwerbbaren Spieler bei anderen Managern.</EmptyNote>
             ) : (
               <div className="space-y-4">
                 {transferMarket.poachable_clubs.map((entry) => (
                   <div
-                    className="overflow-hidden rounded-md border border-zinc-800 bg-zinc-900/55"
+                    className="overflow-hidden rounded-xl border border-zinc-800 bg-black/20"
                     key={entry.club.id}
                   >
                     <div
@@ -414,15 +388,17 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                     />
                     <div className="p-3">
                       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="font-semibold text-zinc-100">{entry.club.club_name}</p>
-                          <p className="text-xs text-zinc-500">
-                            {entry.club.manager_name} · Status {entry.attractiveness_stars} Sterne
-                          </p>
+                        <div className="flex items-center gap-3">
+                          <ClubBadge clubColor={entry.club.club_color} clubName={entry.club.club_name} size="sm" />
+                          <div>
+                            <p className="font-semibold text-zinc-100">{entry.club.club_name}</p>
+                            <p className="text-xs text-zinc-500">
+                              {entry.club.manager_name} · Status {entry.attractiveness_stars} Sterne
+                            </p>
+                          </div>
                         </div>
-                        <Badge tone="neutral">Gegner</Badge>
                       </div>
-                      <div className="grid gap-3 lg:grid-cols-2">
+                      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {entry.players.map((player) => (
                           <PoachPlayerOfferCard
                             archetypesEnabled={archetypesEnabled}
@@ -440,9 +416,11 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               </div>
             )}
           </Panel>
+          ) : null}
 
+          {tab === "offers" ? (
           <div className="grid gap-4 xl:grid-cols-2">
-            <Panel className="bg-zinc-950/75" id="poach-incoming">
+            <Panel id="poach-incoming">
               <PanelHeader>
                 <div>
                   <PanelTitle>Eingehende Abwerbungen</PanelTitle>
@@ -451,9 +429,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                 <Gavel size={18} className="text-[var(--club-text)]" aria-hidden />
               </PanelHeader>
               {!transferMarket || transferMarket.incoming_poach_requests.length === 0 ? (
-                <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-                  Keine eingehenden Abwerbungen.
-                </div>
+                <EmptyNote>Keine eingehenden Abwerbungen.</EmptyNote>
               ) : (
                 <div className="space-y-3">
                   {transferMarket.incoming_poach_requests.map((request) => (
@@ -468,7 +444,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                 </div>
               )}
             </Panel>
-            <Panel className="bg-zinc-950/75" id="poach-outgoing">
+            <Panel id="poach-outgoing">
               <PanelHeader>
                 <div>
                   <PanelTitle>Ausgehende Abwerbungen</PanelTitle>
@@ -477,9 +453,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
                 <Target size={18} className="text-[var(--club-text)]" aria-hidden />
               </PanelHeader>
               {!transferMarket || transferMarket.outgoing_poach_requests.length === 0 ? (
-                <div className="rounded-md border border-dashed border-zinc-800 bg-zinc-900/45 p-4 text-sm text-zinc-500">
-                  Keine ausgehenden Abwerbungen.
-                </div>
+                <EmptyNote>Keine ausgehenden Abwerbungen.</EmptyNote>
               ) : (
                 <div className="space-y-3">
                   {transferMarket.outgoing_poach_requests.map((request) => (
@@ -495,6 +469,7 @@ export function TransferMarketView({ ownClub, snapshot }: { ownClub: LobbyClub |
               )}
             </Panel>
           </div>
+          ) : null}
         </>
       )}
       <ViewGuidePanel roomCode={snapshot.game.room_code} view="transfer" />
@@ -720,11 +695,15 @@ export function TransferOfferCard({
           </div>
         </div>
       ) : (
-        <div className="mt-3 grid gap-2 text-xs text-zinc-400 sm:grid-cols-2">
-          <SmallInfo label="Angefragt" value={targetName} />
-          <SmallInfo label="Position / Stärke" value={formatTransferPlayerMeta(targetPlayer)} />
-          <SmallInfo label="Geld" value={formatMoney(offer.cash_amount)} />
-          <SmallInfo label="Von" value={offer.from_club.club_name} />
+        <div className="mt-3 grid items-center gap-4 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]">
+          {targetPlayer ? (
+            <PlayerCard disabled={targetPlayer.injured} player={mapOwnedPlayerToCardData(targetPlayer)} showArchetypes={archetypesEnabled} variant="draft" />
+          ) : null}
+          <div>
+            <p className="text-sm text-[var(--sc-muted)]">{direction === "incoming" ? `${counterparty} bietet für ${targetName}` : `Du bietest für ${targetName}`}</p>
+            <p className="sc-num mt-1 text-3xl font-black text-[var(--sc-lime)]">{formatMoney(offer.cash_amount)}</p>
+            <p className="mt-2 text-xs text-[var(--sc-muted)]">{formatTransferPlayerMeta(targetPlayer)}</p>
+          </div>
         </div>
       )}
       <div className="mt-3 flex flex-wrap gap-2">

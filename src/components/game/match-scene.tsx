@@ -42,6 +42,7 @@ export function toScenePowers(lineup: FixtureLineupLike, boosts?: Partial<Record
   };
 }
 
+const ZONE_SHORT: Record<Zone, string> = { ATT: "ANG", MID: "MF", DEF: "ABW" };
 const DUELS: Array<{ title: string; home: Zone; away: Zone }> = [
   { title: "Mittelfeld", home: "MID", away: "MID" },
   { title: "Angriff Heim", home: "ATT", away: "DEF" },
@@ -226,11 +227,11 @@ export function MatchScene({
             <div key={duel.title}>
               <div className="flex items-baseline justify-between gap-2 text-sm">
                 <span className="sc-num w-20 font-bold">
-                  {left === null ? "?" : formatStars(left)} <span className="text-xs font-normal text-[var(--sc-muted)]">{duel.home}</span>
+                  {left === null ? "?" : formatStars(left)} <span className="text-xs font-normal text-[var(--sc-muted)]">{ZONE_SHORT[duel.home]}</span>
                 </span>
                 <span className="text-xs text-[var(--sc-muted)]">{duel.title}</span>
                 <span className="sc-num w-20 text-right font-bold">
-                  <span className="text-xs font-normal text-[var(--sc-muted)]">{duel.away}</span> {right === null ? "?" : formatStars(right)}
+                  <span className="text-xs font-normal text-[var(--sc-muted)]">{ZONE_SHORT[duel.away]}</span> {right === null ? "?" : formatStars(right)}
                 </span>
               </div>
               <div className="mt-1 flex h-2 overflow-hidden rounded-full bg-[#5a7a8f]" aria-hidden>

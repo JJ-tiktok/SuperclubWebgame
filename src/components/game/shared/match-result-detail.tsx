@@ -242,9 +242,9 @@ export function MatchResultDetail({
     const defenderType = effect.defender_archetype ? ARCHETYPE_META[effect.defender_archetype].defenseLabel : "neutral";
     const delta =
       effect.winner === "attacker"
-        ? `ATT +${effect.attacker_delta} / DEF ${effect.defender_delta}`
+        ? `Angriff +${effect.attacker_delta} / Abwehr ${effect.defender_delta}`
         : effect.winner === "defender"
-          ? `DEF +${effect.defender_delta} / ATT ${effect.attacker_delta}`
+          ? `Abwehr +${effect.defender_delta} / Angriff ${effect.attacker_delta}`
           : "neutral";
 
     return `${effect.pair === "best" ? "Top" : "Low"}: ${attackerName} (${attackerType}) vs ${defenderName} (${defenderType}) - ${delta}`;
@@ -272,7 +272,7 @@ export function MatchResultDetail({
               ].map(({ z, v }) =>
                 v != null ? (
                   <div className="flex flex-col items-center rounded bg-zinc-800/60 px-2 py-1" key={z}>
-                    <span className="text-zinc-500">{z}</span>
+                    <span className="text-zinc-500">{{ DEF: "ABW", MID: "MF", ATT: "ANG" }[z]}</span>
                     <span className={cn("font-bold", homeWins ? "text-emerald-300" : "text-zinc-200")}>
                       {formatLockedZonePower(v, z, homeZoneBoosts)}
                     </span>
@@ -335,7 +335,7 @@ export function MatchResultDetail({
               ].map(({ z, v }) =>
                 v != null ? (
                   <div className="flex flex-col items-center rounded bg-zinc-800/60 px-2 py-1" key={z}>
-                    <span className="text-zinc-500">{z}</span>
+                    <span className="text-zinc-500">{{ DEF: "ABW", MID: "MF", ATT: "ANG" }[z]}</span>
                     <span className={cn("font-bold", awayWins ? "text-emerald-300" : "text-zinc-200")}>
                       {formatLockedZonePower(v, z, awayZoneBoosts)}
                     </span>

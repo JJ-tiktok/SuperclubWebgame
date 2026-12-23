@@ -61,56 +61,16 @@ export type PlayerCardData = {
 };
 
 export type PlayerCardTheme = "blue" | "green" | "gold" | "purple" | "dark";
-export type PositionTheme = {
-  background: string;
-  border: string;
-  muted: string;
-  text: string;
-};
 
-export const positionThemes: Record<PlayerPositionGroup, PositionTheme> = {
-  ALL: {
-    background: "bg-violet-700",
-    border: "border-violet-300/70",
-    muted: "text-violet-100/75",
-    text: "text-white",
-  },
-  ATT: {
-    background: "bg-emerald-600",
-    border: "border-emerald-200/70",
-    muted: "text-emerald-50/75",
-    text: "text-white",
-  },
-  DEF: {
-    background: "bg-rose-700",
-    border: "border-rose-200/70",
-    muted: "text-rose-50/75",
-    text: "text-white",
-  },
-  DEF_MID: {
-    background: "bg-orange-600",
-    border: "border-orange-200/70",
-    muted: "text-orange-50/75",
-    text: "text-white",
-  },
-  GK: {
-    background: "bg-zinc-50",
-    border: "border-rose-400/80",
-    muted: "text-rose-500/75",
-    text: "text-rose-600",
-  },
-  MID: {
-    background: "bg-amber-400",
-    border: "border-amber-100/80",
-    muted: "text-amber-950/65",
-    text: "text-amber-950",
-  },
-  MID_ATT: {
-    background: "bg-teal-500",
-    border: "border-teal-100/75",
-    muted: "text-teal-50/80",
-    text: "text-white",
-  },
+/** One signal colour per position; the card itself stays dark. */
+const POSITION_ACCENTS: Record<PlayerPositionGroup, string> = {
+  ALL: "#b39dfb",
+  ATT: "#43dd9d",
+  DEF: "#ff7d92",
+  DEF_MID: "#ff9d57",
+  GK: "#dfe8ee",
+  MID: "#ffc845",
+  MID_ATT: "#3fd8c9",
 };
 
 export function getPositionGroup(positions: PlayerCardPosition[]): PlayerPositionGroup {
@@ -131,20 +91,20 @@ export function getPositionGroup(positions: PlayerCardPosition[]): PlayerPositio
   return "ALL";
 }
 
-export function getPositionTheme(player: Pick<PlayerCardData, "position" | "positions">) {
-  return positionThemes[getPositionGroup(player.positions.length > 0 ? player.positions : [player.position])];
+export function getPositionAccent(player: Pick<PlayerCardData, "position" | "positions">) {
+  return POSITION_ACCENTS[getPositionGroup(player.positions.length > 0 ? player.positions : [player.position])];
 }
 
 export function getPositionLabel(positions: PlayerCardPosition[]) {
   const group = getPositionGroup(positions);
   const labels: Record<PlayerPositionGroup, string> = {
-    ALL: "ALL",
-    ATT: "ATT",
-    DEF: "DEF",
-    DEF_MID: "DEF/MID",
-    GK: "GK",
-    MID: "MID",
-    MID_ATT: "MID/ATT",
+    ALL: "ALLE",
+    ATT: "ANG",
+    DEF: "ABW",
+    DEF_MID: "ABW/MF",
+    GK: "TW",
+    MID: "MF",
+    MID_ATT: "MF/ANG",
   };
 
   return labels[group];

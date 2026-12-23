@@ -1,16 +1,15 @@
 import { Circle, Square, Triangle } from "lucide-react";
+import type { CSSProperties } from "react";
 import { PlayerArt } from "@/components/game/art/game-art";
-import { CardBadge } from "@/components/player-card/CardBadge";
 import { ChemistryLinks } from "@/components/player-card/ChemistryLinks";
 import { MarketValues } from "@/components/player-card/MarketValues";
 import { SkillStars } from "@/components/player-card/SkillStars";
 import { cn } from "@/lib/utils";
 import {
   getCardSkillRating,
+  getPositionAccent,
   getPositionLabel,
-  getPositionTheme,
   getSkillStarStates,
-  getTotalSkillValue,
   type PlayerCardArchetype,
   type PlayerCardData,
 } from "@/types/player-card";
@@ -25,109 +24,88 @@ type PlayerCardProps = {
   variant?: PlayerCardVariant;
 };
 
-export function PlayerCard({ disabled = false, player, selected = false, showArchetypes = true, variant = "draft" }: PlayerCardProps) {
-  const theme = getPositionTheme(player);
-  const starStates = getSkillStarStates(player);
+/** From this rating on a card gets the golden frame. */
+const STAR_PLAYER_RATING = 5;
 
-  if (variant === "lineup") {
-    return <LineupPlayerCard disabled={disabled} player={player} selected={selected} showArchetypes={showArchetypes} starStates={starStates} theme={theme} />;
-  }
-
-  return <DraftPlayerCard disabled={disabled} player={player} selected={selected} showArchetypes={showArchetypes} starStates={starStates} theme={theme} />;
+export function PlayerCard({ variant = "draft", ...props }: PlayerCardProps) {
+  return variant === "lineup" ? <LineupPlayerCard {...props} /> : <DraftPlayerCard {...props} />;
 }
 
-function DraftPlayerCard({
-  disabled,
-  player,
-  selected,
-  showArchetypes,
-  starStates,
-  theme,
-}: {
-  disabled: boolean;
-  player: PlayerCardData;
-  selected: boolean;
-  showArchetypes: boolean;
-  starStates: ReturnType<typeof getSkillStarStates>;
-  theme: ReturnType<typeof getPositionTheme>;
-}) {
+/** On the pitch there is room for one name only. */
+function getSurname(name: string) {
+  return name.trim().split(/\s+/).slice(1).join(" ") || name;
+}
+
+function getCardStyle(player: PlayerCardData) {
+  const gold = getCardSkillRating(player) >= STAR_PLAYER_RATING;
+  const accent = getPositionAccent(player);
+  return {
+    "--pc": accent,
+    background: `radial-gradient(circle at 68% 26%, color-mix(in srgb, ${accent} 58%, transparent), transparent 62%), linear-gradient(165deg, color-mix(in srgb, ${accent} 34%, #0b1713), #0a1411 70%)`,
+    borderColor: gold ? "#f5c26b" : `color-mix(in srgb, ${accent} 55%, #0b1713)`,
+    boxShadow: gold ? "0 0 0 1px rgb(245 194 107 / 0.45), 0 6px 22px -6px rgb(245 194 107 / 0.45)" : undefined,
+  } as CSSProperties;
+}
+
+/** Collector's card: rating and position on the left, portrait on the right, name plate below. */
+function DraftPlayerCard({ disabled = false, player, selected = false, showArchetypes = true }: Omit<PlayerCardProps, "variant">) {
+  const role = player.role ?? getPositionLabel(player.positions);
   return (
     <article
       className={cn(
-        "relative flex min-h-[172px] flex-col overflow-hidden rounded-md border p-3 shadow-sm transition",
-        theme.background,
-        theme.border,
-        theme.text,
-        selected ? "ring-2 ring-white/80" : "",
-        disabled ? "opacity-45 grayscale" : "hover:-translate-y-0.5 hover:shadow-lg",
+        "group/card relative isolate mx-auto flex min-h-[256px] w-full max-w-[250px] flex-col overflow-hidden rounded-xl border text-white transition duration-200",
+        selected ? "ring-2 ring-[var(--sc-lime)]" : "",
+        disabled ? "opacity-50 grayscale" : "hover:-translate-y-0.5",
       )}
+      style={getCardStyle(player)}
     >
-      <PositionCardShape />
-      <PlayerArt className="pointer-events-none absolute bottom-[3.55rem] right-10 h-[5.1rem] w-[4.08rem] rounded-none bg-transparent" name={player.name} position={player.position} />
+      <div className="pointer-events-none absolute inset-0 -z-10 opacity-[0.09]" style={{ background: "repeating-linear-gradient(115deg, #fff 0 1px, transparent 1px 14px)" }} />
+      <PlayerArt
+        className="pointer-events-none absolute right-0 top-3 -z-10 h-[122px] w-[98px] sm:h-[142px] sm:w-[114px] rounded-none bg-transparent transition duration-300 group-hover/card:scale-105 sm:right-3"
+        name={player.name}
+        position={player.position}
+        sizes="128px"
+      />
       <ChemistryLinks enabled={player.chemistry.left} side="left" />
       <ChemistryLinks enabled={player.chemistry.right} side="right" />
-      <div className="relative z-10 flex flex-1 flex-col justify-between gap-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="line-clamp-2 hyphens-auto break-words text-sm font-black leading-tight" title={player.name}>{player.name}</p>
-            <p className={cn("mr-6 mt-1 truncate text-xs font-semibold", theme.muted)} title={player.role ?? getPositionLabel(player.positions)}>{player.role ?? getPositionLabel(player.positions)}</p>
-          </div>
-          <div className="flex shrink-0 flex-col items-end gap-1">
-            <CardBadge position={player.position} positions={player.positions} />
-            <ArchetypeBadges player={player} show={showArchetypes} />
-          </div>
-        </div>
 
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <SkillStars label="Skill" size="sm" states={starStates} />
-          </div>
-          <p className="text-right text-2xl font-black leading-none">{getCardSkillRating(player)}</p>
-        </div>
+      <div className={cn("p-3 pb-0", player.chemistry.left ? "pl-7" : "")}>
+        <p className="sc-num text-[40px] font-black leading-none drop-shadow-[0_2px_6px_rgb(0_0_0/0.6)]">{getCardSkillRating(player)}</p>
+        <p className="mt-1 text-xs font-black tracking-wide text-[var(--pc)]">{getPositionLabel(player.positions)}</p>
+        <ArchetypeBadges player={player} show={showArchetypes} />
+      </div>
 
+      <div className={cn("mt-auto bg-gradient-to-t from-[#07100d] via-[#07100d]/92 to-transparent px-3 pb-3 pt-9", player.chemistry.left ? "pl-7" : "", player.chemistry.right ? "pr-7" : "")}>
+        <p className="line-clamp-2 break-words text-[15px] font-extrabold leading-tight" title={player.name}>{player.name}</p>
+        <p className="mt-0.5 truncate text-xs text-zinc-300" title={role}>{role}</p>
+        <SkillStars className="mt-1.5 text-[#ffd36e] [&>div]:justify-start" label="Skill" size="sm" states={getSkillStarStates(player)} />
         <MarketValues compact market={player.market} />
       </div>
     </article>
   );
 }
 
-function LineupPlayerCard({
-  disabled,
-  player,
-  selected,
-  showArchetypes,
-  starStates,
-  theme,
-}: {
-  disabled: boolean;
-  player: PlayerCardData;
-  selected: boolean;
-  showArchetypes: boolean;
-  starStates: ReturnType<typeof getSkillStarStates>;
-  theme: ReturnType<typeof getPositionTheme>;
-}) {
+function LineupPlayerCard({ disabled = false, player, selected = false, showArchetypes = true }: Omit<PlayerCardProps, "variant">) {
   return (
     <article
       className={cn(
-        "relative flex aspect-[4/5] min-h-[86px] w-full min-w-[68px] flex-col justify-between overflow-hidden rounded-md border p-2 text-center shadow-sm",
-        theme.background,
-        theme.border,
-        theme.text,
+        "relative isolate flex aspect-[4/5] min-h-[86px] w-full min-w-[68px] flex-col justify-between overflow-hidden rounded-lg border text-center text-white shadow-lg shadow-black/40",
         selected ? "ring-2 ring-white/80" : "",
         disabled ? "opacity-45 grayscale" : "",
       )}
+      style={getCardStyle(player)}
     >
-      <PositionCardShape subtle />
+      <PlayerArt className="pointer-events-none absolute left-1/2 top-1 -z-10 h-[74%] w-[74%] -translate-x-1/2 rounded-none bg-transparent" name={player.name} position={player.position} />
       <ChemistryLinks enabled={player.chemistry.left} side="left" size="sm" />
       <ChemistryLinks enabled={player.chemistry.right} side="right" size="sm" />
-      <div className="relative z-10 flex items-start justify-between gap-1 text-[10px] font-black">
-        <span>{getPositionLabel(player.positions)}</span>
-        <span>{getTotalSkillValue(player)}</span>
+      <div className="flex items-start justify-between gap-1 px-1.5 pt-1 text-[10px] font-black drop-shadow-[0_1px_3px_rgb(0_0_0/0.9)]">
+        <span className="text-[var(--pc)]">{getPositionLabel(player.positions)}</span>
+        <span className="sc-num text-base leading-none">{getCardSkillRating(player)}</span>
       </div>
-      <ArchetypeBadges compact player={player} show={showArchetypes} />
-      <div className="relative z-10 min-w-0">
-        <p className="truncate text-[11px] font-black leading-tight">{player.name}</p>
-        <SkillStars className="mx-auto mt-1 max-w-[58px]" label="Skill" size="xs" states={starStates} wrap />
+      <div className="min-w-0 bg-gradient-to-t from-[#07100d] via-[#07100d]/85 to-transparent px-1 pb-1 pt-3">
+        <ArchetypeBadges compact player={player} show={showArchetypes} />
+        <p className="truncate text-[11px] font-extrabold leading-tight" title={player.name}>{getSurname(player.name)}</p>
+        <SkillStars className="mt-0.5 text-[#ffd36e]" label="Skill" size="2xs" states={getSkillStarStates(player)} />
       </div>
     </article>
   );
@@ -141,7 +119,7 @@ function ArchetypeBadges({ compact = false, player, show }: { compact?: boolean;
   if (items.length === 0) return null;
 
   return (
-    <div className={cn("flex items-center gap-1", compact ? "justify-center" : "justify-end")}>
+    <div className={cn("flex items-center gap-1", compact ? "mb-0.5 justify-center" : "mt-1.5")}>
       {items.map((archetype) => (
         <span
           className={cn(
@@ -171,19 +149,4 @@ function ArchetypeIcon({ archetype, compact }: { archetype: PlayerCardArchetype;
   }
 
   return <Square className={className} fill="currentColor" strokeWidth={2.4} />;
-}
-
-function PositionCardShape({ subtle = false }: { subtle?: boolean }) {
-  return (
-    <>
-      <div
-        className={cn("pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-white", subtle ? "opacity-10" : "opacity-16")}
-        style={{ clipPath: "polygon(72% 0, 100% 0, 100% 100%, 20% 100%, 56% 52%, 100% 52%, 100% 30%)" }}
-      />
-      <div
-        className={cn("pointer-events-none absolute right-0 top-0 h-12 w-12 bg-white", subtle ? "opacity-25" : "opacity-45")}
-        style={{ clipPath: "polygon(45% 0, 100% 0, 100% 55%)" }}
-      />
-    </>
-  );
 }

@@ -15,8 +15,8 @@ export function ChemistryLinks({ enabled, side, size = "md" }: ChemistryLinksPro
   return (
     <div
       className={cn(
-        "pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center rounded-full border border-yellow-100/70 bg-yellow-400 text-yellow-950 shadow-[0_0_18px_rgba(250,204,21,0.75)]",
-        side === "left" ? "left-0 -translate-x-1/2" : "right-0 translate-x-1/2",
+        "pointer-events-none absolute top-1/2 z-20 flex -translate-y-1/2 items-center justify-center border border-yellow-100/70 bg-yellow-400 text-yellow-950 shadow-[0_0_18px_rgba(250,204,21,0.75)]",
+        side === "left" ? "left-0 rounded-r-full border-l-0 pr-0.5" : "right-0 rounded-l-full border-r-0 pl-0.5",
         size === "sm" ? "h-6 w-4" : "h-8 w-5",
       )}
       aria-label={`${side} chemistry link`}

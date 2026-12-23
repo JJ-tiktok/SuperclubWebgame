@@ -19,7 +19,7 @@ import { PlayerHighlightsPanel } from "@/components/game/player-highlights-panel
 import { HallOfFameView } from "@/components/game/hall-of-fame-view";
 import { PrestigeView } from "@/components/game/prestige-view";
 import { PrestigeSeasonAwardsSummary } from "@/components/game/prestige-awards-summary";
-import { MoodBanner } from "@/components/game/art/game-art";
+import { MoodBanner, type Mood } from "@/components/game/art/game-art";
 import { ChronicleView, SeasonPaper } from "@/components/game/chronicle-view";
 import { OfficeView } from "@/components/game/office/office-view";
 import { FinalSeasonBanner } from "@/components/game/final-season-banner";
@@ -170,7 +170,10 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
                 <LobbySetupView isHost={isHost} ownClub={ownClub} snapshot={snapshot} />
               </>
             ) : (
-              renderView(view, viewProps)
+              <>
+                {VIEW_BANNERS[view] ? <MoodBanner {...VIEW_BANNERS[view]} /> : null}
+                {renderView(view, viewProps)}
+              </>
             )}
           </section>
         </div>
@@ -334,7 +337,7 @@ function DashboardView(props: ViewProps) {
       {ownClub ? (
         <section aria-label="Vereinszahlen" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           <Metric icon={Banknote} label="Budget" value={formatMoney(ownClub.money)} detail="Kontostand" />
-          <Metric icon={Sparkles} label="Kaderstärke" value={`${formatStars(ownClub.squad_stars ?? 0)} Sterne`} detail="gesamter Kader" />
+          <Metric icon={Sparkles} label="Kaderstärke" value={`${formatStars(snapshot.club_overview?.finance.squad_stars ?? ownClub.squad_stars ?? 0)} Sterne`} detail="gesamter Kader" />
           <Metric
             icon={Target}
             label="Positionierung"
@@ -566,6 +569,16 @@ function SeasonEndSummary({
     </Panel>
   );
 }
+
+/** Title pictures. Views without one start with their own picture or with the work itself. */
+const VIEW_BANNERS: Partial<Record<GameView, { mood: Mood; text: string; title: string }>> = {
+  continental: { mood: "cup", title: "Continental Cup", text: "Eine Nacht, ein Gegner, ein Pokal." },
+  office: { mood: "office", title: "Dein Büro", text: "Verträge, Vorstand und die großen Entscheidungen." },
+  scouting: { mood: "scouting", title: "Scouting", text: "Irgendwo da draußen spielt dein nächster Star." },
+  squad: { mood: "squad", title: "Dein Kader", text: "Deine Mannschaft und die der Konkurrenz." },
+  table: { mood: "table", title: "Tabelle", text: "Nur einer holt den Titel." },
+  training: { mood: "offseason", title: "Training", text: "Hier werden aus Talenten Stars." },
+};
 
 function renderView(
   view: GameView,

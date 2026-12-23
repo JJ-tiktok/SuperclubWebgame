@@ -4,9 +4,9 @@ import { cn } from "@/lib/utils";
 
 const starClasses: Record<StarState, string> = {
   disabled: "fill-transparent stroke-current opacity-20",
-  empty: "fill-transparent stroke-current",
+  empty: "fill-transparent stroke-current opacity-45",
   filled: "fill-current stroke-current",
-  veteran: "fill-black/45 stroke-black/55 text-black/55",
+  veteran: "fill-white/25 stroke-white/50",
 };
 
 export function SkillStars({
@@ -18,7 +18,7 @@ export function SkillStars({
 }: {
   className?: string;
   label: string;
-  size?: "xs" | "sm" | "md";
+  size?: "2xs" | "xs" | "sm" | "md";
   states: StarState[];
   wrap?: boolean;
 }) {
@@ -26,13 +26,14 @@ export function SkillStars({
     md: "h-[18px] w-[18px]",
     sm: "h-[14px] w-[14px]",
     xs: "h-[11px] w-[11px]",
+    "2xs": "h-[9px] w-[9px]",
   }[size];
 
   return (
     <div className={className}>
       <span className="sr-only">{label}</span>
       <div
-        className={cn("flex items-center justify-center gap-0.5", wrap ? "flex-wrap" : "", size === "md" ? "min-h-5" : "min-h-4")}
+        className={cn("flex items-center justify-center", size === "2xs" ? "gap-px" : "gap-0.5", wrap ? "flex-wrap" : "", size === "md" ? "min-h-5" : size === "2xs" ? "" : "min-h-4")}
         aria-label={`${label}: ${states.join(", ")}`}
       >
         {states.map((state, index) => (

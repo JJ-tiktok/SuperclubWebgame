@@ -20,6 +20,19 @@
   --sc-focus: #ffcb74;
 }
 
+/* The grey scale of older blocks, tinted to match the design values above. */
+@theme {
+  --color-zinc-950: #0b1714;
+  --color-zinc-900: #142520;
+  --color-zinc-800: #2a3e37;
+  --color-zinc-700: #3f574e;
+  --color-zinc-600: #7b9489;
+  --color-zinc-500: #93aaa0;
+  --color-zinc-400: #b3c5bc;
+  --color-zinc-300: #cfdcd5;
+  --color-zinc-200: #e0e9e4;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);

@@ -59,8 +59,10 @@ import {
   type EndgameFacilityAction,
 } from "@/lib/lobby/endgame-facilities";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
+import { ClubBadge } from "@/components/game/club-badge";
 import { AccountStatementPanel } from "@/components/game/account-statement-panel";
 import { BuildingArt, CardArt, StadiumArt, StaffArt } from "@/components/game/art/game-art";
+import { FilterChip, playsFilteredPosition, SQUAD_POSITION_FILTERS, type SquadPositionFilter } from "@/components/game/shared/filter-chip";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { SquadArchetypeOverview } from "@/components/game/shared/squad-archetype-overview";
 import { Metric, SmallInfo } from "@/components/game/shared/metric";
@@ -737,14 +739,7 @@ export function SquadHubPanel({
 
   return (
     <div className="space-y-4">
-      <Panel id="hub">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Kaderübersicht</PanelTitle>
-            <PanelDescription>Wähle einen Verein. Dein eigener Kader ist vorausgewählt.</PanelDescription>
-          </div>
-          <Users size={18} className="text-[var(--club-text)]" aria-hidden />
-        </PanelHeader>
+      <nav aria-label="Verein wählen" className="scroll-mt-24" id="hub">
         <div className="overflow-x-auto pb-1">
           <div className="flex min-w-max gap-2">
             {clubSquads.map((clubSquad) => {
@@ -761,6 +756,7 @@ export function SquadHubPanel({
                   href={`/games/${snapshot.game.room_code}?view=squad&club=${clubSquad.club.id}`}
                   key={clubSquad.club.id}
                 >
+                  <ClubBadge className="h-7 w-7" clubColor={clubSquad.club.club_color} clubName={clubSquad.club.club_name} size="sm" />
                   <span className="max-w-[12rem] truncate">{clubSquad.club.club_name}</span>
                   <Badge tone={clubSquad.club.id === ownClub.id ? "green" : "blue"}>{clubSquad.player_count}</Badge>
                 </Link>
@@ -768,7 +764,7 @@ export function SquadHubPanel({
             })}
           </div>
         </div>
-      </Panel>
+      </nav>
 
       {ownSelected ? (
         <SquadPanel archetypesEnabled={archetypesEnabled} ownClub={ownClub} overview={overview} snapshot={snapshot} title={ownClub.club_name} />
@@ -1014,15 +1010,6 @@ export function TransferOfferModal({
   );
 }
 
-const SQUAD_POSITION_FILTERS = [
-  { key: "all", label: "Alle" },
-  { key: "GK", label: "TW" },
-  { key: "DEF", label: "ABW" },
-  { key: "MID", label: "MF" },
-  { key: "ATT", label: "ANG" },
-] as const;
-type SquadPositionFilter = (typeof SQUAD_POSITION_FILTERS)[number]["key"];
-
 const SQUAD_STATUS_FILTERS = [
   { key: "all", label: "Alle" },
   { key: "lineup", label: "Aufgestellt" },
@@ -1032,22 +1019,6 @@ const SQUAD_STATUS_FILTERS = [
 type SquadStatusFilter = (typeof SQUAD_STATUS_FILTERS)[number]["key"];
 
 const ZONE_LABELS: Record<string, string> = { GK: "Tor", DEF: "Abwehr", MID: "Mittelfeld", ATT: "Angriff", bench: "Bank" };
-
-function FilterChip({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) {
-  return (
-    <button
-      aria-pressed={active}
-      className={cn(
-        "h-11 shrink-0 rounded-lg border px-3 text-sm font-semibold transition",
-        active ? "border-zinc-100 bg-zinc-100 text-zinc-950" : "border-[var(--sc-line-strong)] text-zinc-200 hover:bg-white/5",
-      )}
-      onClick={onClick}
-      type="button"
-    >
-      {label}
-    </button>
-  );
-}
 
 export function SquadPanel({
   archetypesEnabled,
@@ -1077,11 +1048,7 @@ export function SquadPanel({
   });
   const playerCount = overview.squad.length;
   const visibleSquad = sortedSquad
-    .filter((owned) => {
-      if (positionFilter === "all") return true;
-      const positions = owned.player.eligible_positions?.length ? owned.player.eligible_positions : [owned.player.position];
-      return positions.includes(positionFilter);
-    })
+    .filter((owned) => playsFilteredPosition(owned.player, positionFilter))
     .filter((owned) => {
       if (statusFilter === "all") return true;
       const out = owned.injured || isPlayerUnavailableForSeason(seasonForFilter, owned.unavailable_until_season);
@@ -1111,15 +1078,15 @@ export function SquadPanel({
         {MAX_SQUAD_SIZE - playerCount} Plätze frei
       </p>
       {miraHealCharges > 0 && (
-        <div className="rounded-md border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-300">
-          <p className="font-semibold">Mira Cleure aktiv — noch {miraHealCharges} Heilung(en) bis zum nächsten Spieltag</p>
+        <div className="mb-4 rounded-md border border-amber-800 bg-amber-950/30 p-3 text-xs text-amber-300">
+          <p className="font-semibold">Mira Cleure aktiv: noch {miraHealCharges} Heilung(en) bis zum nächsten Spieltag</p>
           <p className="mt-0.5 text-amber-400">Klicke auf &quot;Heilen&quot; bei einem verletzten Spieler.</p>
         </div>
       )}
       {hasMedicalHeals ? (
-        <div className="rounded-md border border-rose-900/60 bg-rose-950/20 p-3 text-xs text-rose-200">
+        <div className="mb-4 rounded-md border border-rose-900/60 bg-rose-950/20 p-3 text-xs text-rose-200">
           <p className="font-semibold">
-            Medizin-Zentrum — {Number.isFinite(medicalHealsRemaining) ? medicalHealsRemaining : "∞"} Heilung(en) diese Saison
+            Medizin-Zentrum: {Number.isFinite(medicalHealsRemaining) ? medicalHealsRemaining : "∞"} Heilung(en) diese Saison
           </p>
         </div>
       ) : null}
@@ -1148,20 +1115,18 @@ export function SquadPanel({
         {visibleSquad.length === 0 ? (
           <p className="rounded-lg border border-dashed border-[var(--sc-line)] p-3 text-sm text-zinc-400">Kein Spieler passt zu diesem Filter.</p>
         ) : null}
-        <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 sm:gap-x-4 sm:gap-y-6 xl:grid-cols-4 2xl:grid-cols-5">
           {visibleSquad.map((owned) => {
             const card = mapOwnedPlayerToCardData(owned);
             const seasonNumber = Number(snapshot?.game.settings?.seasonNumber ?? 1);
             const isUnavailable = isPlayerUnavailableForSeason(seasonNumber, owned.unavailable_until_season);
 
             return (
-              <div className="min-w-0 rounded-lg border border-zinc-800 bg-zinc-900/45 p-1 sm:p-2" key={owned.id}>
+              <div className="min-w-0" key={owned.id}>
                 <PlayerCard disabled={owned.injured || isUnavailable} player={card} showArchetypes={archetypesEnabled} variant="draft" />
-                {/* Full name: the narrow card may cut it off on phones. */}
-                <p className="mt-1.5 break-words px-1 text-xs font-semibold text-zinc-100 sm:hidden">{getClubPlayerDisplayName(owned)}</p>
                 <p
                   className={cn(
-                    "mt-1.5 rounded-md px-2 py-1 text-center text-xs font-semibold",
+                    "mx-auto mt-2 w-fit rounded-full px-3 py-1 text-center text-xs font-semibold",
                     isUnavailable || owned.injured
                       ? "bg-rose-950/60 text-rose-200"
                       : owned.current_zone === "bench"
@@ -1178,7 +1143,7 @@ export function SquadPanel({
                         : `Aufgestellt · ${ZONE_LABELS[owned.current_zone] ?? owned.current_zone}`}
                 </p>
                 {ownClub && snapshot ? (
-                  <Button className="mt-2 w-full text-xs" onClick={() => setRenameTarget(owned)} size="sm" type="button" variant="outline">
+                  <Button className="mt-1 w-full text-xs" onClick={() => setRenameTarget(owned)} size="sm" type="button" variant="ghost">
                     <Pencil size={13} aria-hidden />
                     Umbenennen
                   </Button>

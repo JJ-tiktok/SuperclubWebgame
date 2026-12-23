@@ -122,7 +122,7 @@ export function BuildingArt({ action, className, level }: { action: string; clas
 const POSITION_COLORS: Record<string, string> = { GK: "#f5c26b", DEF: "#7dd3fc", MID: "#c2f565", ATT: "#fda4af" };
 
 /** Portrait by position; the same player always gets the same variant. */
-export function PlayerArt({ className, name, position }: { className?: string; name: string; position: string | null | undefined }) {
+export function PlayerArt({ className, name, position, sizes = "96px" }: { className?: string; name: string; position: string | null | undefined; sizes?: string }) {
   const key = ["GK", "DEF", "MID", "ATT"].includes(position ?? "") ? (position as string) : "MID";
   const color = POSITION_COLORS[key];
   return (
@@ -138,7 +138,7 @@ export function PlayerArt({ className, name, position }: { className?: string; n
       }
       fit="cover"
       id={`players/${key.toLowerCase()}-${pickVariant(name, PORTRAITS_PER_POSITION) + 1}`}
-      sizes="96px"
+      sizes={sizes}
     />
   );
 }
@@ -183,27 +183,50 @@ export function LobbyArt() {
   );
 }
 
+const MOOD_FALLBACK = "radial-gradient(circle at 78% 30%, rgba(194,245,101,.22), transparent 50%), linear-gradient(110deg, #0d1f19, #1d4938)";
 const MOODS = {
   draft: "radial-gradient(circle at 78% 20%, rgba(194,245,101,.32), transparent 45%), linear-gradient(110deg, #0d1f19, #1d4938)",
   "deadline-day": "radial-gradient(circle at 80% 30%, rgba(245,194,107,.38), transparent 42%), linear-gradient(110deg, #12131f, #3a2a3f)",
   "season-end": "radial-gradient(circle at 76% 80%, rgba(255,203,116,.42), transparent 48%), linear-gradient(110deg, #10221b, #57431f)",
+  transfer: MOOD_FALLBACK,
+  squad: MOOD_FALLBACK,
+  office: MOOD_FALLBACK,
+  table: MOOD_FALLBACK,
+  offseason: MOOD_FALLBACK,
+  matchday: MOOD_FALLBACK,
+  cup: MOOD_FALLBACK,
+  scouting: MOOD_FALLBACK,
+  lobby: MOOD_FALLBACK,
 } as const;
+export type Mood = keyof typeof MOODS;
 
-/** Wide picture with a title on the calm left half. */
-export function MoodBanner({ mood, text, title }: { mood: keyof typeof MOODS; text: string; title: string }) {
+/** Picture behind a block of text: calm on the left, open on the right. Needs a positioned, isolated parent. */
+export function MoodBackdrop({ mood, preload }: { mood: Mood; preload?: boolean }) {
   return (
-    <div className="relative isolate flex min-h-28 items-end overflow-hidden rounded-2xl border border-[var(--sc-line)] p-4 sm:min-h-36 sm:p-5">
+    <>
       <GameArt
-        className="absolute inset-0 -z-10"
+        className="absolute inset-0 -z-10 [&_img]:object-[72%_22%]"
         fallback={<span className="block h-full w-full" style={{ background: MOODS[mood] }} />}
         fit="cover"
         id={`moods/${mood}`}
-        sizes="(min-width: 1024px) 1100px, 100vw"
+        preload={preload}
+        sizes="(min-width: 1024px) 1200px, 100vw"
       />
-      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/70 to-transparent" />
-      <div>
-        <p className="text-2xl font-bold tracking-tight">{title}</p>
-        <p className="mt-1 max-w-xl text-sm text-zinc-200">{text}</p>
+      <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#07120e]/90 via-[#07120e]/60 to-[#07120e]/25 sm:via-[#07120e]/45 sm:via-45% sm:to-transparent sm:to-80%" />
+      <div className="absolute inset-0 -z-10 bg-gradient-to-t from-[#07120e]/85 to-transparent sm:from-[#07120e]/55 sm:to-50%" />
+    </>
+  );
+}
+
+/** Wide picture with a title on the calm left half. */
+export function MoodBanner({ children, mood, text, title }: { children?: ReactNode; mood: Mood; text: string; title: string }) {
+  return (
+    <div className="relative isolate flex min-h-32 items-end overflow-hidden rounded-2xl border border-[var(--sc-line)] p-4 shadow-xl shadow-black/30 sm:min-h-48 sm:p-6">
+      <MoodBackdrop mood={mood} preload />
+      <div className="min-w-0">
+        <h1 className="text-[26px] font-extrabold leading-none tracking-tight sm:text-4xl">{title}</h1>
+        <p className="mt-2 max-w-xl text-sm text-zinc-200 sm:text-[15px]">{text}</p>
+        {children}
       </div>
     </div>
   );

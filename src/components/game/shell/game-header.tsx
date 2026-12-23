@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActiveEffectsChip } from "@/components/game/active-effects-chip";
 import { ClubBadge } from "@/components/game/club-badge";
 import { formatMoney, formatSavedLine, getEffectiveClubStatusLabel } from "@/components/game/lib/dashboard-helpers";
+import { MusicControls } from "@/components/game/music-player";
 import { TaskSheetButton } from "@/components/game/tasks/task-ui";
 import { isClubStatusOverrideActive } from "@/lib/lobby/club-status";
 import type { ManagerTasks } from "@/lib/lobby/manager-tasks";
@@ -184,6 +185,9 @@ function GameMenu({ snapshot }: { snapshot: LobbySnapshot }) {
         </div>
         <p className="px-3 text-xs text-[var(--sc-muted)]">Regeln: {getRulesetLabel(snapshot.game.settings)}</p>
         <p className="px-3 pb-2 text-xs text-[var(--sc-muted)]">{formatSavedLine(snapshot.game.last_saved_at)}</p>
+        <div className="border-t border-[var(--sc-line)]">
+          <MusicControls />
+        </div>
         <div className="border-t border-[var(--sc-line)] pt-1">
           <Link className="flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm hover:bg-white/5" href={`/games/${roomCode}?view=settings`} onClick={close}>
             <Settings className="h-4 w-4" aria-hidden />

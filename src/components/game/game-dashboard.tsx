@@ -47,6 +47,7 @@ import { cn } from "@/lib/utils";
 import { LastResultCard, NextStepHero, RoundPanel } from "@/components/game/dashboard/next-step";
 import { GameHeader } from "@/components/game/shell/game-header";
 import { GameSidebar, MobileBottomNav } from "@/components/game/shell/game-nav";
+import { GameMusic } from "@/components/game/music-player";
 import { TurnAttentionAlert } from "@/components/game/turn-attention-alert";
 import { BottomStack, useDockHeightVariable } from "@/components/game/shared/bottom-stack";
 import { GameChat } from "@/components/game/game-chat";
@@ -123,6 +124,7 @@ function GameDashboardContent({ activeView, currentUserId, snapshot }: GameDashb
     >
       <GameRealtimeBridge currentUserId={currentUserId} currentView={view} snapshot={snapshot} />
       <BottomStack />
+      <GameMusic phase={snapshot.game.phase} />
       <TurnAttentionAlert currentUserId={currentUserId} currentView={view} snapshot={snapshot} />
       <GameChat currentUserId={currentUserId} snapshot={snapshot} />
       <GameChangerPopup

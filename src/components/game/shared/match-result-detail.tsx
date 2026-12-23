@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ArrowDownRight, ArrowLeftRight, ArrowUpRight } from "lucide-react";
+import { inZone } from "@/lib/game/game-changer-effects";
 import { getThirdLabel } from "@/components/game/lib/dashboard-helpers";
 import { ARCHETYPE_META, type PlayerArchetype } from "@/lib/lobby/archetypes";
 import { resolveDisplayZoneBoosts, type ZoneModifier } from "@/lib/game/game-changer-effects";
@@ -467,11 +468,11 @@ export function MatchResultDetail({
                         ) : (
                           "Spieler verletzt"
                         )}{" "}
-                        in Zone {zoneLabel} · Wurf {event.dice.join("+")}
+                        {inZone(event.zone)} · Wurf {event.dice.join("+")}
                       </>
                     ) : (
                       <>
-                        Zone {zoneLabel} · Wurf {event.dice.join("+")}
+                        {zoneLabel} · Wurf {event.dice.join("+")}
                       </>
                     )}
                   </p>

@@ -7,6 +7,7 @@ import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchu
 import { MoodBanner } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { ClubBadge } from "@/components/game/club-badge";
+import { FilterChip, playsFilteredPosition, SQUAD_POSITION_FILTERS, type SquadPositionFilter } from "@/components/game/shared/filter-chip";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
 import { Button } from "@/components/ui/button";
 import { Panel, PanelDescription, PanelHeader, PanelTitle } from "@/components/ui/panel";
@@ -37,26 +38,10 @@ export function getDraftPlayerPositionLabel(player: DraftPlayerRow | undefined) 
     : getPositionLabel(mapDbPlayerToPlayerCardData(player).positions);
 }
 
-const POOL_POSITION_FILTERS = [
-  { key: "all", label: "Alle" },
-  { key: "GK", label: "TW" },
-  { key: "DEF", label: "ABW" },
-  { key: "MID", label: "MF" },
-  { key: "ATT", label: "ANG" },
-] as const;
-
 const POSITION_SHORT: Record<string, string> = { GK: "TW", DEF: "ABW", MID: "MF", ATT: "ANG", UTIL: "Allr." };
-type PoolPositionFilter = (typeof POOL_POSITION_FILTERS)[number]["key"];
-
-function playsPosition(player: DraftPlayerRow, position: PoolPositionFilter) {
-  if (position === "all") return true;
-  const positions = player.eligible_positions?.length ? player.eligible_positions : [player.position];
-  return positions.includes(position);
-}
-
 export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const draft = snapshot.draft;
-  const [positionFilter, setPositionFilter] = useState<PoolPositionFilter>("all");
+  const [positionFilter, setPositionFilter] = useState<SquadPositionFilter>("all");
   const [hidePicked, setHidePicked] = useState(false);
 
   if (!draft) {
@@ -218,21 +203,8 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
             </div>
           ) : null}
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            {POOL_POSITION_FILTERS.map((filter) => (
-              <button
-                aria-pressed={positionFilter === filter.key}
-                className={cn(
-                  "h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold transition",
-                  positionFilter === filter.key
-                    ? "border-[var(--club-color)] bg-[var(--club-color)] text-white"
-                    : "border-zinc-700 bg-zinc-900 text-zinc-300 hover:bg-zinc-800",
-                )}
-                key={filter.key}
-                onClick={() => setPositionFilter(filter.key)}
-                type="button"
-              >
-                {filter.label}
-              </button>
+            {SQUAD_POSITION_FILTERS.map((filter) => (
+              <FilterChip active={positionFilter === filter.key} key={filter.key} label={filter.label} onClick={() => setPositionFilter(filter.key)} />
             ))}
             <label className="flex min-h-11 items-center gap-2 text-sm text-zinc-300 sm:ml-auto">
               <input className="h-5 w-5" checked={hidePicked} onChange={(event) => setHidePicked(event.target.checked)} type="checkbox" />
@@ -241,7 +213,7 @@ export function DraftView({ ownClub, snapshot }: { ownClub: LobbyClub | undefine
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-[repeat(auto-fill,minmax(170px,1fr))] sm:gap-3">
             {[...draft.board_players]
-              .filter((player) => playsPosition(player, positionFilter) && !(hidePicked && pickByPlayerId.has(player.id)))
+              .filter((player) => playsFilteredPosition(player, positionFilter) && !(hidePicked && pickByPlayerId.has(player.id)))
               // Free players first, strongest first.
               .sort(
                 (a, b) =>

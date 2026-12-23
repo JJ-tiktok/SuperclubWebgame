@@ -22,7 +22,7 @@ import {
 } from "@/components/game/lib/dashboard-helpers";
 import { MoodBanner } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
-import { SmallInfo } from "@/components/game/shared/metric";
+import { HeadFigure } from "@/components/game/shared/metric";
 import { PlayerCard } from "@/components/player-card/PlayerCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,7 +40,6 @@ import type {
   LobbySnapshot,
 } from "@/lib/lobby/types";
 
-import { getPlayerPositionLabel } from "@/components/game/dashboard-shared";
 
 export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; ownClub: LobbyClub | undefined; snapshot: LobbySnapshot }) {
   const deadline = snapshot.deadline;
@@ -85,28 +84,21 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
   return (
     <div className="space-y-4">
-      <Panel id="overview">
-        <PanelHeader>
-          <div>
-            <PanelTitle>Deadline Day</PanelTitle>
-            <PanelDescription>Reihum bieten, passen oder den Zuschlag mitnehmen.</PanelDescription>
-          </div>
-          <Gavel size={18} className="text-[var(--club-text)]" aria-hidden />
-        </PanelHeader>
-        <dl className="sc-num grid grid-cols-2 gap-2 md:grid-cols-4">
-          <SmallInfo label="Auktionen beendet" value={`${deadline.completed_count} von ${deadline.auction_count}`} />
-          <SmallInfo label="Am Zug" value={isMyTurn ? "Du" : (currentClub?.club_name ?? "niemand")} />
-          <SmallInfo label="Dein Budget" value={formatMoney(ownClub.money)} />
-          <SmallInfo label="Dein Kader" value={`${ownSquadSize} von max. ${MAX_SQUAD_SIZE}`} />
-        </dl>
-        <p className="mt-3 text-xs text-[var(--sc-muted)]">
-          Richtwert {DEADLINE_TURN_SECONDS} Sekunden Bedenkzeit je Zug{activeAuction?.turn_started_at ? ` · dieser Zug seit ${softTimerStarted}` : ""}. Es gibt keine automatische Frist.
-        </p>
-      </Panel>
+      <div className="scroll-mt-24" id="overview">
+        <MoodBanner
+          mood="deadline-day"
+          text={deadline.auctions.length === 0 ? "Die letzten Transfers vor dem Saisonstart. Gleich klingeln die Telefone." : allDone ? "Das Fenster ist zu. Kein Telefon klingelt mehr." : "Reihum bieten oder passen. Das höchste Gebot gewinnt."}
+          title="Deadline Day"
+        >
+          <dl className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <HeadFigure label="Dein Budget" value={formatMoney(ownClub.money)} />
+            <HeadFigure label="Dein Kader" value={`${ownSquadSize} / ${MAX_SQUAD_SIZE}`} warn={ownSquadSize >= MAX_SQUAD_SIZE} />
+            <HeadFigure label="Auktionen beendet" value={`${deadline.completed_count} / ${deadline.auction_count}`} />
+            {activeAuction ? <HeadFigure label="Am Zug" value={isMyTurn ? "Du" : (currentClub?.club_name ?? "niemand")} warn={isMyTurn} /> : null}
+          </dl>
+        </MoodBanner>
+      </div>
 
-      {deadline.auctions.length === 0 ? (
-        <MoodBanner mood="deadline-day" text="Die letzten Transfers vor dem Saisonstart. Gleich klingeln die Telefone." title="Deadline Day" />
-      ) : null}
       {deadline.auctions.length === 0 ? (
         <Panel>
           <PanelHeader>
@@ -138,20 +130,31 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
           <Panel>
             <PanelHeader>
               <div>
-                <PanelTitle>Aktive Auktion #{activeAuction.auction_index + 1}</PanelTitle>
+                <PanelTitle>{activeAuction.player.display_name} unter dem Hammer</PanelTitle>
                 <PanelDescription>
-                  {highestBidClub
-                    ? `Höchstgebot ${formatMoney(activeAuction.current_amount)} von ${highestBidClub.id === ownClub.id ? "dir" : highestBidClub.club_name}`
-                    : `Noch kein Gebot · Mindestpreis ${formatMoney(displayMinimumBid)}`}
+                  Auktion {activeAuction.auction_index + 1} von {deadline.auction_count}
                 </PanelDescription>
               </div>
               <Badge tone="green">aktiv</Badge>
             </PanelHeader>
-            <div className="grid gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
+            <div className="grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]">
               <div className="mx-auto w-full max-w-[200px] lg:mx-0 lg:max-w-[220px]">
                 <PlayerCard player={mapCatalogPlayerToCardData(activeAuction.player)} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
               </div>
               <div className="min-w-0 space-y-3">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--sc-line)] bg-black/25 p-4">
+                  <div>
+                    <p className="text-sm text-[var(--sc-muted)]">{highestBidClub ? "Höchstgebot" : "Noch kein Gebot, Mindestpreis"}</p>
+                    <p className="sc-num text-3xl font-black text-[var(--sc-lime)] sm:text-4xl">{formatMoney(highestBidClub ? activeAuction.current_amount : displayMinimumBid)}</p>
+                    <p className="sc-num mt-1 text-xs text-[var(--sc-muted)]">Nächstes Gebot ab {formatMoney(nextBid)}</p>
+                  </div>
+                  {highestBidClub ? (
+                    <div className="flex flex-col items-center gap-1 text-center">
+                      <ClubBadge clubColor={highestBidClub.club_color} clubName={highestBidClub.club_name} size="lg" />
+                      <p className="max-w-28 text-xs font-semibold">{highestBidClub.id === ownClub.id ? "Du führst" : `${highestBidClub.club_name} führt`}</p>
+                    </div>
+                  ) : null}
+                </div>
                 {isMyTurn ? (
                   <DeadlineBidBox
                     auctionId={activeAuction.id}
@@ -171,13 +174,9 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                       : "Du kannst bieten, sobald du wieder dran bist."}
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-2">
-                  <SmallInfo label="Position" value={getPlayerPositionLabel(activeAuction.player)} />
-                  <SmallInfo label="Mindestpreis" value={formatMoney(displayMinimumBid)} />
-                  <SmallInfo label="Höchstgebot" value={activeAuction.current_amount > 0 ? formatMoney(activeAuction.current_amount) : "Noch kein Gebot"} />
-                  <SmallInfo label="Führt" value={highestBidClub ? (highestBidClub.id === ownClub.id ? "Du" : highestBidClub.club_name) : "niemand"} />
-                  <SmallInfo label="Nächstes Mindestgebot" value={formatMoney(nextBid)} />
-                </div>
+                <p className="text-xs text-[var(--sc-muted)]">
+                  Richtwert {DEADLINE_TURN_SECONDS} Sekunden Bedenkzeit je Zug{activeAuction.turn_started_at ? ` · dieser Zug seit ${softTimerStarted}` : ""}. Es gibt keine automatische Frist.
+                </p>
                 {isHost && activeAuction.status === "resolving" ? (
                   <form action={resolveDeadlineAuctionAction}>
                     <input name="game_id" type="hidden" value={snapshot.game.id} />
@@ -214,9 +213,10 @@ export function DeadlineView({ isHost, ownClub, snapshot }: { isHost: boolean; o
                         {club.id === ownClub.id ? " (Du)" : ""}
                       </span>
                     </span>
-                    <Badge tone={activeAuction.current_bid_club_id === club.id ? "green" : passed ? "red" : bid?.amount ? "blue" : "neutral"}>
-                      {activeAuction.current_bid_club_id === club.id ? "am Zug" : passed ? "gepasst" : bid?.amount ? formatMoney(Number(bid.amount)) : "noch kein Gebot"}
-                    </Badge>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {activeAuction.current_bid_club_id === club.id ? <Badge tone="amber">am Zug</Badge> : null}
+                      {passed ? <Badge tone="red">gepasst</Badge> : <span className="sc-num text-sm font-bold">{bid?.amount ? formatMoney(Number(bid.amount)) : "–"}</span>}
+                    </span>
                   </div>
                 );
               })}
@@ -266,8 +266,8 @@ export function DeadlineAuctionList({ deadline, snapshot }: { deadline: NonNulla
                 <div className="min-w-0">
                   {hidden ? (
                     <>
-                      <p className="text-sm font-semibold text-zinc-500">#{auction.auction_index + 1} — noch verdeckt</p>
-                      <p className="mt-1 text-xs text-zinc-700">Spieler wird beim Start der Auktion enthüllt</p>
+                      <p className="text-sm font-semibold text-zinc-500">#{auction.auction_index + 1}: noch verdeckt</p>
+                      <p className="mt-1 text-xs text-zinc-500">Spieler wird beim Start der Auktion enthüllt</p>
                     </>
                   ) : (
                     <>
@@ -280,12 +280,12 @@ export function DeadlineAuctionList({ deadline, snapshot }: { deadline: NonNulla
               </div>
               {!hidden ? (
                 <>
-                  <div className="mt-3 max-w-[180px]">
+                  <div className="mx-auto mt-3 max-w-[220px]">
                     <PlayerCard player={mapCatalogPlayerToCardData(auction.player)} showArchetypes={snapshot.game.settings.archetypes_enabled !== false} variant="draft" />
                   </div>
                   <p className="mt-3 text-xs text-zinc-400">
                     {auction.winning_club_id
-                      ? `${clubNames.get(auction.winning_club_id) ?? "Club"} — ${formatMoney(auction.current_amount)}`
+                      ? `${clubNames.get(auction.winning_club_id) ?? "Club"}, ${formatMoney(auction.current_amount)}`
                       : "Noch kein Zuschlag"}
                   </p>
                 </>

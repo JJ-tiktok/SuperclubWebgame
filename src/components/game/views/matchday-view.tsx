@@ -16,6 +16,7 @@ import {
 import { resolveDisplayZoneBoosts, type ZoneModifier } from "@/lib/game/game-changer-effects";
 import { CPU_TIER_LABEL } from "@/lib/lobby/cpu-teams";
 import { getLineupLockValidation } from "@/lib/lobby/lineup-lock-validation";
+import { MoodBanner } from "@/components/game/art/game-art";
 import { MatchScene, toScenePowers } from "@/components/game/match-scene";
 import { isSuperclub2 } from "@/lib/lobby/ruleset";
 import { TEAM_TALKS } from "@/lib/lobby/superclub2";
@@ -127,15 +128,15 @@ export function MatchdayView({ isHost, ownClub, snapshot }: { isHost: boolean; o
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.1em] text-[var(--sc-lime)]">Spieltag {season.current_matchday} von {lastMatchday}</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-tight sm:text-3xl">{ownFixtures.length > 0 ? "Dein Spiel" : "Spieltag"}</h2>
-        </div>
-        <Badge tone={completedCount === matchdayFixtures.length && matchdayFixtures.length > 0 ? "green" : "blue"}>
+      <MoodBanner
+        mood="matchday"
+        text={ownFixtures.length > 0 ? "Raus aus dem Tunnel. Jetzt zählt es." : "Heute schaust du den anderen zu."}
+        title={`Spieltag ${season.current_matchday} von ${lastMatchday}`}
+      >
+        <Badge className="mt-3" tone={completedCount === matchdayFixtures.length && matchdayFixtures.length > 0 ? "green" : "blue"}>
           {completedCount} von {matchdayFixtures.length} Spielen beendet
         </Badge>
-      </div>
+      </MoodBanner>
 
       <div className="grid gap-4" id="fixtures">
         {ownFixtures.map((fixture) => (

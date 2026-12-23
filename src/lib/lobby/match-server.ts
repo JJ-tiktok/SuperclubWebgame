@@ -18,6 +18,7 @@ import {
   applyAndKeepUnmatchedModifiers,
   buildZoneModifiers,
   mergeModifiersIntoPartialResult,
+  inZone,
   parseEffects,
   pickWeightedIndex,
   rollRetroWin,
@@ -373,7 +374,7 @@ async function applyFixtureInjuryEvent(
     fixtureId: params.fixtureId,
     clubId: params.clubId,
     category: "injury",
-    headline: `Verletzung in Zone ${params.zone}`,
+    headline: `Verletzung ${inZone(params.zone)}`,
     detail: injured
       ? `${getClubPlayerDisplayNameFromRow({ custom_name: injured.custom_name, player: { display_name: injured.display_name } })} verletzt`
       : undefined,

@@ -31,6 +31,7 @@ import {
   getScoutingCheckLabel,
 } from "@/components/game/lib/dashboard-helpers";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
+import { HeadFigure } from "@/components/game/shared/metric";
 import { SellPlayerCard } from "@/components/game/transfer/sell-player-card";
 import { MoodBanner } from "@/components/game/art/game-art";
 import { ClubBadge } from "@/components/game/club-badge";
@@ -69,16 +70,6 @@ import { formatTransferPlayerMeta } from "@/components/game/dashboard-shared";
 import { cn } from "@/lib/utils";
 
 type TransferTab = "sell" | "offers" | "poach";
-
-/** Figure in the head of the market. */
-function HeadFigure({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 backdrop-blur-sm sm:px-4">
-      <dt className="text-xs text-zinc-300">{label}</dt>
-      <dd className={cn("sc-num text-base font-extrabold sm:text-xl", warn ? "text-[var(--sc-amber)]" : "text-white")}>{value}</dd>
-    </div>
-  );
-}
 
 function EmptyNote({ children }: { children: ReactNode }) {
   return <div className="rounded-xl border border-dashed border-[var(--sc-line-strong)] bg-black/15 px-4 py-6 text-center text-sm text-[var(--sc-muted)]">{children}</div>;

@@ -259,6 +259,14 @@ describe("manager tasks: rules", () => {
     assert.equal(result.openCount, 1);
   });
 
+  it("deadline day: finishing is offered only after the last auction", () => {
+    const running = getManagerTasks(snap({ phase: "deadline_day", overview: baseOverview, deadline: auction("club-u2") }), "u1");
+    assert.match(running.primary?.title ?? "", /Club u2 ist am Zug/);
+    assert.equal(running.tasks.some((task) => task.kind === "phase_done"), false);
+    const over = { auctions: [{ id: "a1", status: "sold" }], auction_count: 1, active_auction: null, completed_count: 1 };
+    assert.equal(getManagerTasks(snap({ phase: "deadline_day", overview: baseOverview, deadline: over }), "u1").primary?.kind, "phase_done");
+  });
+
   it("deadline day without a market: host prepares it, nobody can finish yet", () => {
     const deadline = { auctions: [], auction_count: 3, active_auction: null, completed_count: 0 };
     const host = getManagerTasks(snap({ phase: "deadline_day", overview: baseOverview, deadline }), "u1");

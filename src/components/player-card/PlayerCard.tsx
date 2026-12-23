@@ -61,7 +61,7 @@ function DraftPlayerCard({ disabled = false, player, selected = false, showArche
     >
       <div className="pointer-events-none absolute inset-0 -z-10 opacity-[0.09]" style={{ background: "repeating-linear-gradient(115deg, #fff 0 1px, transparent 1px 14px)" }} />
       <PlayerArt
-        className="pointer-events-none absolute right-0 top-3 -z-10 h-[122px] w-[98px] sm:h-[142px] sm:w-[114px] rounded-none bg-transparent transition duration-300 group-hover/card:scale-105 sm:right-3"
+        className="pointer-events-none absolute right-0 top-3 -z-10 h-[112px] w-[90px] sm:h-[142px] sm:w-[114px] rounded-none bg-transparent transition duration-300 group-hover/card:scale-105 sm:right-3"
         name={player.name}
         position={player.position}
         sizes="128px"

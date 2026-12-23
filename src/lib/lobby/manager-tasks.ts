@@ -569,7 +569,11 @@ export function getManagerTasks(snapshot: LobbySnapshot | null | undefined, user
     }
     const auction = deadline.active_auction;
     const unresolved = deadline.auctions.filter((entry) => entry.status === "open" || entry.status === "scheduled" || entry.status === "resolving");
-    if (unresolved.length > 0) phaseBlocker = `Noch ${unresolved.length} Auktion${unresolved.length === 1 ? "" : "en"} offen.`;
+    if (unresolved.length > 0) {
+      // The next turn can come any time: do not offer to finish while auctions are running.
+      ownStepRunning = true;
+      phaseBlocker = `Noch ${unresolved.length} Auktion${unresolved.length === 1 ? "" : "en"} offen.`;
+    }
     if (!auction) return;
 
     const leaderId = [...auction.bids].sort((a, b) => b.amount - a.amount)[0]?.club_id ?? null;

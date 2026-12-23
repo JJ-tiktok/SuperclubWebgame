@@ -31,6 +31,16 @@ export function Metric({
   );
 }
 
+/** Figure on a title picture. Needs a `dl` around it. */
+export function HeadFigure({ label, value, warn = false }: { label: string; value: string; warn?: boolean }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-black/45 px-3 py-2 backdrop-blur-sm sm:px-4">
+      <dt className="text-xs text-zinc-300">{label}</dt>
+      <dd className={cn("sc-num text-base font-extrabold sm:text-xl", warn ? "text-[var(--sc-amber)]" : "text-white")}>{value}</dd>
+    </div>
+  );
+}
+
 /**
  * Small label/value pair tile for dense info grids.
  */
@@ -45,7 +55,7 @@ export function SmallInfo({
 }) {
   return (
     <div className="min-w-0 rounded-lg border border-[var(--sc-line)] bg-black/20 p-2">
-      <p className="text-xs font-medium uppercase text-[var(--sc-muted)]">{label}</p>
+      <p className="text-xs text-[var(--sc-muted)]">{label}</p>
       <p className={cn("sc-num mt-1 break-words text-sm text-zinc-100", valueClassName)}>{value}</p>
     </div>
   );

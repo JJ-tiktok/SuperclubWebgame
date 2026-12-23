@@ -205,6 +205,13 @@ const FACILITY_LABEL: Record<FacilityKey, string> = {
   stadium: "Stadion",
 };
 
+const IN_ZONE: Record<string, string> = { ATT: "im Angriff", MID: "im Mittelfeld", DEF: "in der Abwehr", GK: "im Tor" };
+
+/** "im Angriff" and so on; without a zone the manager picks one. */
+export function inZone(zone: string | null | undefined): string {
+  return zone ? (IN_ZONE[zone] ?? zone) : "in einem Drittel deiner Wahl";
+}
+
 export function describeEffect(effect: GameChangerEffect): string {
   switch (effect.type) {
     case "money_change":
@@ -212,13 +219,13 @@ export function describeEffect(effect: GameChangerEffect): string {
         ? `+${Math.round(effect.amount / 1_000_000)}M Einnahmen`
         : `${Math.round(effect.amount / 1_000_000)}M Verlust`;
     case "third_boost":
-      return `+${effect.stars} Sterne in Zone ${effect.zone} (${effect.for === "self" ? "eigen" : "Gegner"})`;
+      return `+${effect.stars} Sterne ${inZone(effect.zone)} (${effect.for === "self" ? "eigen" : "Gegner"})`;
     case "third_penalty":
-      return `-${effect.stars} Sterne in Zone ${effect.zone} (${effect.for === "self" ? "eigen" : "Gegner"})`;
+      return `-${effect.stars} Sterne ${inZone(effect.zone)} (${effect.for === "self" ? "eigen" : "Gegner"})`;
     case "reroll_third":
-      return effect.zone ? `Neuauswurf in Zone ${effect.zone}` : "Neuauswurf beliebige Zone";
+      return effect.zone ? `Neuauswurf ${inZone(effect.zone)}` : "Neuauswurf beliebige Zone";
     case "swap_dice_with_opponent":
-      return `Würfeltausch mit Gegner in Zone ${effect.zone}`;
+      return `Würfeltausch mit Gegner ${inZone(effect.zone)}`;
     case "heal_random_injury":
       return "Zufälliger Spieler wird geheilt";
     case "injure_random_opponent":
@@ -253,7 +260,7 @@ export function describeEffect(effect: GameChangerEffect): string {
         ? `Nächster Transfer +${Math.round(effect.amount / 1_000_000)}M`
         : `Nächster Transfer ${Math.round(effect.amount / 1_000_000)}M`;
     case "next_match_zone_delta":
-      return `${effect.delta >= 0 ? "+" : ""}${effect.delta} in Zone ${effect.zone ?? "(Auswahl)"} im nächsten Spiel`;
+      return `${effect.delta >= 0 ? "+" : ""}${effect.delta} ${inZone(effect.zone)} im nächsten Spiel`;
     case "next_match_draw_dice_bonus":
       return `+${effect.bonus} Würfelbonus bei Unentschieden`;
     case "next_match_lineup_locked":
@@ -275,7 +282,7 @@ export function describeEffect(effect: GameChangerEffect): string {
     case "match_zone_boost":
       return effect.choice === "zone"
         ? `+${effect.stars} auf ein beliebiges Drittel`
-        : `+${effect.stars} in Zone ${effect.zone ?? "(Auswahl)"}`;
+        : `+${effect.stars} ${inZone(effect.zone)}`;
     case "man_marking":
       return `Manndeckung: Gegner-Angriff -${effect.per_star_attack_penalty} pro Verteidiger-Stern`;
     case "captain_reassign":

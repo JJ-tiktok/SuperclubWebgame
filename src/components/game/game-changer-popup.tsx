@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bandage, Skull, Sparkles, Swords } from "lucide-react";
 import type { ClubPendingEffectSnapshot, LobbyClub, MatchNewsSnapshot } from "@/lib/lobby/types";
+import { CardArt } from "@/components/game/art/game-art";
 import { Button } from "@/components/ui/button";
 import {
   describePendingEffect,
@@ -156,7 +157,9 @@ export function GameChangerPopup({
         className={`relative z-10 flex max-h-[calc(100dvh-1.5rem)] w-full max-w-md flex-col overflow-hidden rounded-2xl border-2 shadow-2xl ${style.bg} ${style.border}`}
         role="dialog"
       >
-        <div className="overflow-y-auto p-4 sm:p-6">
+        <div className="overflow-y-auto">
+          <CardArt className="h-44 w-full sm:h-60" name={cardTitle} />
+          <div className="p-4 sm:p-6">
           <div className="flex items-start gap-3">
             <div className={`rounded-lg border p-2 ${style.border} bg-black/20`}>
               <Icon className={`h-7 w-7 ${style.accent}`} aria-hidden />
@@ -183,6 +186,7 @@ export function GameChangerPopup({
               <p className="mt-1 text-sm text-zinc-200">{describePendingEffect(linkedEffect)}</p>
             </div>
           ) : null}
+          </div>
         </div>
 
         <div className="flex flex-col gap-2 border-t border-white/10 bg-black/20 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
@@ -243,7 +247,8 @@ function EventSummaryDialog({
             const style = getCategoryStyle(item.category);
             const clubName = resolveClubName(clubs, item.club_id);
             return (
-              <li className="py-3" key={item.id}>
+              <li className="flow-root py-3" key={item.id}>
+                <CardArt className="float-right ml-3 h-[4.5rem] w-24 rounded-lg" name={parseGameChangerHeadline(item.headline)} sizes="96px" />
                 <div className="flex flex-wrap items-center gap-2">
                   <span className={`rounded border px-1.5 py-0.5 text-xs font-semibold ${style.chipBg} ${style.chipBorder} ${style.chipText}`}>
                     {style.label}

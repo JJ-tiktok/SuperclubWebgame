@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { resolveGameChangerChoiceAction } from "@/app/games/actions/game-changers";
+import { CardArt } from "@/components/game/art/game-art";
 import { BottomStackItem } from "@/components/game/shared/bottom-stack";
 import { OPEN_CHOICE_EVENT } from "@/components/game/tasks/task-ui";
 import { Button } from "@/components/ui/button";
@@ -237,6 +238,7 @@ function ChoiceDialog({
           </button>
         </div>
         <div className="overflow-y-auto px-4 pb-4 pt-3 sm:px-6">
+        {payload.type === "pick_offseason_card" ? null : <CardArt className="mb-3 h-36 w-full rounded-lg sm:h-48" name={choice.card.display_name} />}
         <p className="text-sm text-zinc-200">
           {payload.type === "pick_offseason_card"
             ? "Wähle eine von zwei Game-Changer-Karten (positive Ereignisse & Geheimwaffen)."
@@ -262,11 +264,14 @@ function ChoiceDialog({
                   type="submit"
                   name="card_id"
                   value={candidate.card_id}
-                  className={`flex w-full flex-col rounded border px-3 py-3 text-left transition hover:brightness-110 ${candidateStyle.bg} ${candidateStyle.border}`}
+                  className={`flex w-full items-start gap-3 rounded border px-3 py-3 text-left transition hover:brightness-110 ${candidateStyle.bg} ${candidateStyle.border}`}
                 >
-                  <span className={`text-[11px] font-semibold uppercase ${candidateStyle.accent}`}>{candidateStyle.label}</span>
-                  <span className="mt-1 text-sm font-semibold text-zinc-50">{candidate.display_name}</span>
-                  <span className="mt-1 text-xs text-zinc-300">{candidate.description}</span>
+                  <CardArt className="h-[4.5rem] w-24 shrink-0 rounded-lg" name={candidate.display_name} sizes="96px" />
+                  <span className="flex min-w-0 flex-col">
+                    <span className={`text-[11px] font-semibold uppercase ${candidateStyle.accent}`}>{candidateStyle.label}</span>
+                    <span className="mt-1 text-sm font-semibold text-zinc-50">{candidate.display_name}</span>
+                    <span className="mt-1 text-xs text-zinc-300">{candidate.description}</span>
+                  </span>
                 </button>
               );
             })}

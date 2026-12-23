@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ClubGameChangerSnapshot, ClubPendingEffectSnapshot } from "@/lib/lobby/types";
+import { CardArt } from "@/components/game/art/game-art";
 import { Badge } from "@/components/ui/badge";
 import {
   describePendingEffect,
@@ -186,8 +187,9 @@ export function DrawnGameChangersList({
                 key={gc.id}
                 className={`rounded-md border p-3 text-sm ${style.chipBg} ${style.chipBorder}`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
+                <div className="flex items-start gap-3">
+                  <CardArt className="h-12 w-16 shrink-0 rounded" name={gc.card.display_name} sizes="64px" />
+                  <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="font-semibold text-zinc-100">{gc.card.display_name}</p>
                       <span className={`text-xs font-medium ${style.accent}`}>{style.label}</span>

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { playMatchCardAction } from "@/app/games/actions/match";
+import { CardArt } from "@/components/game/art/game-art";
 import { Button } from "@/components/ui/button";
 import { getCategoryStyle } from "@/lib/game/game-changer-ui";
 import type { MatchCardChoiceKind } from "@/lib/game/game-changer-effects";
@@ -68,6 +69,7 @@ export function MatchCardChoiceModal({ gameId, roomCode, fixtureId, playWindow, 
         type="button"
         variant="outline"
       >
+        <CardArt className="h-8 w-11 shrink-0 rounded" name={card.card.display_name} sizes="44px" />
         {card.card.display_name}
       </Button>
 
@@ -75,6 +77,7 @@ export function MatchCardChoiceModal({ gameId, roomCode, fixtureId, playWindow, 
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-black/70" onClick={() => setOpen(false)} />
           <div className={`relative z-10 w-full max-w-md rounded-lg border-2 max-h-[calc(100dvh-2rem)] overflow-y-auto p-4 shadow-2xl sm:p-6 ${style.bg} ${style.border}`}>
+            <CardArt className="mb-3 h-36 w-full rounded-lg sm:h-48" name={card.card.display_name} />
             <p className={`text-xs font-semibold uppercase tracking-wide ${style.accent}`}>Geheimwaffe · Auswahl nötig</p>
             <h2 className="mt-1 text-lg font-bold text-zinc-50">{card.card.display_name}</h2>
             <p className="mt-2 text-sm text-zinc-300">{card.card.description}</p>

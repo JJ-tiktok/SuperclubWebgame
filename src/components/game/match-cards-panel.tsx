@@ -1,6 +1,7 @@
 "use client";
 
 import { playMatchCardAction, playSecretWeaponAction } from "@/app/games/actions/match";
+import { CardArt } from "@/components/game/art/game-art";
 import { Button } from "@/components/ui/button";
 import { describeGameChangerEffects, getMatchCardChoiceKind, parseEffects } from "@/lib/game/game-changer-effects";
 import type { ClubGameChangerSnapshot, ClubPlayerSnapshot } from "@/lib/lobby/types";
@@ -94,6 +95,7 @@ export function MatchCardsPanel({
                 type="submit"
                 variant="outline"
               >
+                <CardArt className="h-8 w-11 shrink-0 rounded" name={card.card.display_name} sizes="44px" />
                 {card.card.display_name}
               </Button>
             </form>

@@ -60,7 +60,7 @@ import {
 } from "@/lib/lobby/endgame-facilities";
 import { ArchetypeMatchupGuide } from "@/components/game/shared/archetype-matchup-guide";
 import { AccountStatementPanel } from "@/components/game/account-statement-panel";
-import { BuildingArt, StadiumArt } from "@/components/game/art/game-art";
+import { BuildingArt, CardArt, StadiumArt, StaffArt } from "@/components/game/art/game-art";
 import { ViewGuidePanel } from "@/components/game/shared/view-guide-panel";
 import { SquadArchetypeOverview } from "@/components/game/shared/squad-archetype-overview";
 import { Metric, SmallInfo } from "@/components/game/shared/metric";
@@ -1357,8 +1357,9 @@ export function ClubCardsPanel({
           <div className="space-y-2">
             {overview.staff.map((staff) => (
               <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3" key={staff.id}>
-                <div className="flex items-start justify-between gap-3">
-                  <div>
+                <div className="flex items-start gap-3">
+                  <StaffArt className="h-20 w-16 shrink-0 rounded-lg" name={staff.card.display_name} />
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-zinc-100">{staff.card.display_name}</p>
                     <p className="mt-1 text-xs text-zinc-400">{describeStaffEffects(staff.card.effects)}</p>
                   </div>
@@ -1444,14 +1445,15 @@ export function StaffMarketView({
         {offer.offered_cards.map((card) => {
           const canAfford = ownClub.money >= card.price;
           return (
-            <div className="rounded-md border border-zinc-700 bg-zinc-900/70 p-4" key={card.id}>
+            <div className="flex flex-col overflow-hidden rounded-md border border-zinc-700 bg-zinc-900/70 p-4" key={card.id}>
+              <StaffArt className="-mx-4 -mt-4 mb-4 aspect-[5/4] sm:aspect-square" name={card.display_name} sizes="(min-width: 640px) 480px, 100vw" />
               <div className="flex items-start justify-between gap-3">
                 <p className="font-semibold text-zinc-50">{card.display_name}</p>
                 <Badge className={canAfford ? "" : "opacity-50"}>{formatMoney(card.price)}</Badge>
               </div>
               <p className="mt-2 text-sm text-zinc-300">{describeStaffEffects(card.effects)}</p>
               {!canAfford && <p className="mt-2 text-xs text-rose-400">Nicht genug Geld</p>}
-              <form action={recruitStaffResolveAction} className="mt-4">
+              <form action={recruitStaffResolveAction} className="mt-auto pt-4">
                 <input name="game_id" type="hidden" value={snapshot.game.id} />
                 <input name="room_code" type="hidden" value={snapshot.game.room_code} />
                 <input name="club_id" type="hidden" value={ownClub.id} />
@@ -1496,11 +1498,16 @@ export function CardList({
     <div className="space-y-2">
       {items.map((item) => (
         <div className="rounded-md border border-zinc-800 bg-zinc-900/70 p-3" key={item.id}>
-          <div className="flex items-start justify-between gap-3">
-            <p className="font-semibold text-zinc-100">{item.title}</p>
-            <Badge>{item.meta}</Badge>
+          <div className="flex items-start gap-3">
+            <CardArt className="h-12 w-16 shrink-0 rounded" name={item.title} sizes="64px" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-semibold text-zinc-100">{item.title}</p>
+                <Badge>{item.meta}</Badge>
+              </div>
+              <p className="mt-1 text-xs text-zinc-400">{item.detail}</p>
+            </div>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">{item.detail}</p>
         </div>
       ))}
     </div>

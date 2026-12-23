@@ -143,6 +143,17 @@ export function PlayerArt({ className, name, position }: { className?: string; n
   );
 }
 
+/** Picture of a game-changer card by its name; nothing while the file is missing or for other news. */
+export function CardArt({ className, name, sizes = "448px" }: { className?: string; name: string; sizes?: string }) {
+  const id = `cards/${toArtSlug(name)}`;
+  return getArtSrc(id) ? <GameArt className={className} fallback={null} fit="cover" id={id} sizes={sizes} /> : null;
+}
+
+export function StaffArt({ className, name, sizes = "96px" }: { className?: string; name: string; sizes?: string }) {
+  const id = `staff/${toArtSlug(name)}`;
+  return getArtSrc(id) ? <GameArt className={cn("[&_img]:object-top", className)} fallback={null} fit="cover" id={id} sizes={sizes} /> : null;
+}
+
 export function SponsorArt({ className, name }: { className?: string; name: string }) {
   const hue = pickVariant(name, 12) * 30;
   return (

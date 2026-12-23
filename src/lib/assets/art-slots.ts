@@ -6,6 +6,7 @@
  */
 import { SPONSOR_DEALS } from "@/lib/lobby/sponsor-deals";
 import { getSeasonSponsorOptions } from "@/lib/lobby/superclub2";
+import { CUP_CREST_MOTIFS, EXTRA_PORTRAIT_LOOKS, GAME_CHANGER_MOTIFS, STAFF_MOTIFS } from "./card-motifs";
 import { ART_FILES } from "./manifest.generated";
 
 export type ArtSlot = {
@@ -62,7 +63,8 @@ const POSITIONS = [
   { id: "mid", label: "Mittelfeld", pose: "Mittelfeldspieler, Ball am Fuß, Blick nach vorn" },
   { id: "att", label: "Angriff", pose: "Stürmer, jubelnd mit erhobener Faust" },
 ];
-export const PORTRAITS_PER_POSITION = 3;
+const BASE_PORTRAITS = 3;
+export const PORTRAITS_PER_POSITION = BASE_PORTRAITS + EXTRA_PORTRAIT_LOOKS.length;
 
 /** One scene per level; the index is the level minus 1. */
 const BUILDINGS: Array<{ id: string; label: string; scenes: string[] }> = [
@@ -99,6 +101,14 @@ export const ART_GROUPS: ArtGroup[] = [
         height: 512,
         transparent: true,
         prompt: `Fußballwappen als Schild, Motiv: ${crest.motif}. Farben: ${crest.colors}. Frontal, mittig, füllt 90 % der Fläche, auch bei 32 Pixeln gut erkennbar, transparenter Hintergrund. ${STYLE}`,
+      })),
+      ...Object.entries(CUP_CREST_MOTIFS).map(([name, motif]) => ({
+        id: `crests/${toArtSlug(name)}`,
+        title: `Wappen ${name}`,
+        width: 512,
+        height: 512,
+        transparent: true,
+        prompt: `Erfundenes Fußballwappen als Schild, Motiv: ${motif}. Frontal, mittig, auch bei 32 Pixeln gut erkennbar, transparenter Hintergrund. Darf keinem echten Vereinswappen ähneln. ${STYLE}`,
       })),
       ...CREST_SYMBOLS.map((symbol, index) => ({
         id: `crest-kit/symbol-${index + 1}`,
@@ -169,7 +179,7 @@ export const ART_GROUPS: ArtGroup[] = [
         width: 512,
         height: 640,
         transparent: true,
-        prompt: `Halbfigur, ${position.pose}, neutrales graues Trikot, Gesicht nur als stilisierte Silhouette, Variante ${index + 1} mit anderer Frisur und Statur, transparenter Hintergrund. ${STYLE}`,
+        prompt: `Halbfigur, ${position.pose}, neutrales graues Trikot, Gesicht nur als stilisierte Silhouette, ${EXTRA_PORTRAIT_LOOKS[index - BASE_PORTRAITS] ?? `Variante ${index + 1} mit anderer Frisur und Statur`}, transparenter Hintergrund. ${STYLE}`,
       })),
     ),
   },
@@ -219,6 +229,32 @@ export const ART_GROUPS: ArtGroup[] = [
       height: 540,
       transparent: false,
       prompt: `${scene}, gleiche Landschaft, Abendstimmung und Malweise wie die Stadionbilder, gleiche Kamera in allen Stufen eines Gebäudes, Gebäude mittig und ganz sichtbar. ${STYLE}`,
+    })),
+  },
+  {
+    id: "G9",
+    title: "Game-Changer-Karten",
+    where: "Kartenmeldung, Entscheidungen, Spieltag und Vereinsgelände",
+    slots: Object.entries(GAME_CHANGER_MOTIFS).map(([name, motif]) => ({
+      id: `cards/${toArtSlug(name)}`,
+      title: name,
+      width: 800,
+      height: 600,
+      transparent: false,
+      prompt: `Humorvolles Kartenbild: ${motif}. Ein klarer Blickfang, füllt das ganze Bild, ohne Rahmen. ${STYLE}`,
+    })),
+  },
+  {
+    id: "G10",
+    title: "Mitarbeiter",
+    where: "Mitarbeitermarkt und Mitarbeiterliste im Vereinsgelände",
+    slots: Object.entries(STAFF_MOTIFS).map(([name, motif]) => ({
+      id: `staff/${toArtSlug(name)}`,
+      title: name,
+      width: 480,
+      height: 600,
+      transparent: false,
+      prompt: `Halbfigur einer erfundenen Person: ${motif}. Freundliche Karikatur, Kopf ganz sichtbar, unscharfes dunkelgrünes Stadion dahinter. ${STYLE}`,
     })),
   },
 ];
